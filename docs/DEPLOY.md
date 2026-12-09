@@ -124,8 +124,8 @@ Attribution "Powered by Esri" + imagery providers is shown in the map credits an
 3. Check that `https://data.crudeatlas.app/current.json` opens in a browser.
 
 **b. API token for the deploy**
-1. *My Profile* → *API Tokens* → *Create Token* → *Create Custom Token*: permission
-   **Account → Cloudflare Pages → Edit**, account resources: your account. Copy the token.
+1. *Manage account* → *Account API tokens* → *Create a token*: *Entire Account*, permission
+   **Developer Platform → Pages → Edit**, no IP filter. Copy the token.
 2. GitHub → *Settings → Secrets and variables → Actions*:
    * Secret `CLOUDFLARE_API_TOKEN` = the token
    * Variable `CF_PAGES_PROJECT` = `crude-atlas`
@@ -135,7 +135,8 @@ Attribution "Powered by Esri" + imagery providers is shown in the map credits an
 **c. First deploy and the domain**
 1. *Actions → Deploy to GitHub Pages → Run workflow*. With `CF_PAGES_PROJECT` set, the workflow builds for the
    domain root and deploys to Cloudflare Pages instead (creating the project on the first run); the GitHub
-   Pages jobs are skipped. The site is then on `https://crude-atlas.pages.dev`.
+   Pages jobs are skipped. The site is then on `https://<project>-<suffix>.pages.dev` (here `https://crude-atlas-5np.pages.dev`; the
+   suffix is added when the plain name is taken).
 2. *Workers & Pages* → `crude-atlas` → *Custom domains* → *Set up a custom domain* → `crudeatlas.app`, then
    again for `www.crudeatlas.app` (add a *Redirect Rule* www → apex if you like).
 3. ArcGIS dashboard → the API key → *Referrers*: add `https://crudeatlas.app` (and `https://www.crudeatlas.app`).
