@@ -98,7 +98,7 @@ The satellite button uses Esri World Imagery. Without a key it reads Esri's old 
 not cleared for commercial apps. For launch:
 1. Create a free account at <https://location.arcgis.com> (ArcGIS Location Platform).
 2. Developer dashboard → *API keys* → *New API key*: privilege **Basemaps** only; under *Referrers* add the
-   app's origins (e.g. `https://crudeatlas.com`, `https://magnuok.github.io`, `http://localhost:5173`) so the
+   app's origins (e.g. `https://crudeatlas.app`, `https://magnuok.github.io`, `http://localhost:5173`) so the
    key – which is visible in the browser – cannot be used elsewhere. Set an expiry reminder if the dashboard
    asks for one (keys can expire; a new key = update the secret and redeploy).
 3. GitHub → *Settings → Secrets and variables → Actions → Secrets*: `ARCGIS_KEY` = the key. Redeploy.
@@ -110,13 +110,41 @@ Cost: tile usage beyond the free tier (Esri's pricing page: ~2 M tiles/month fre
 check the current figures). A satellite session loads a few hundred tiles. Set a usage alert in the dashboard.
 Attribution "Powered by Esri" + imagery providers is shown in the map credits and must stay.
 
-### 6. Later: app on Cloudflare Pages (needed if the repository becomes private)
-GitHub Pages on a private repository needs a paid GitHub plan; Cloudflare Pages is free for private
-repositories. Cloudflare dashboard → *Workers & Pages* → *Create* → *Pages* → connect the repository:
-build command `npm run build`, output directory `dist`, environment variables `VITE_DATA_URL=<bucket URL>`
-and `NODE_VERSION=22`. Add the `*.pages.dev` origin to the bucket's CORS policy and disable the GitHub Pages
-workflow. The data workflow stays on GitHub Actions (2 000 free minutes/month for private repositories; a
-refresh takes ~15–20).
+### 6. Own domain: crudeatlas.app on Cloudflare Pages, data on data.crudeatlas.app
+`.app` domains only work over HTTPS (browsers enforce it); Cloudflare provides the certificates.
+
+**a. Data bucket on its own domain** (replaces the rate-limited `r2.dev` URL)
+1. R2 → bucket → *Settings* → *Custom Domains* → *Connect Domain* → `data.crudeatlas.app`. Wait until it
+   shows *Active*.
+2. Same page → *CORS policy* → add the new origins (keep the old ones until GitHub Pages is switched off):
+   ```json
+   "AllowedOrigins": ["https://crudeatlas.app", "https://www.crudeatlas.app", "https://magnuok.github.io",
+                      "http://localhost:5173", "http://localhost:4173"]
+   ```
+3. Check that `https://data.crudeatlas.app/current.json` opens in a browser.
+
+**b. API token for the deploy**
+1. *My Profile* → *API Tokens* → *Create Token* → *Create Custom Token*: permission
+   **Account → Cloudflare Pages → Edit**, account resources: your account. Copy the token.
+2. GitHub → *Settings → Secrets and variables → Actions*:
+   * Secret `CLOUDFLARE_API_TOKEN` = the token
+   * Variable `CF_PAGES_PROJECT` = `crude-atlas`
+   * Variable `SITE_URL` = `https://crudeatlas.app`
+   * Variable `DATA_URL` = `https://data.crudeatlas.app` (replaces the `r2.dev` URL)
+
+**c. First deploy and the domain**
+1. *Actions → Deploy to GitHub Pages → Run workflow*. With `CF_PAGES_PROJECT` set, the workflow builds for the
+   domain root and deploys to Cloudflare Pages instead (creating the project on the first run); the GitHub
+   Pages jobs are skipped. The site is then on `https://crude-atlas.pages.dev`.
+2. *Workers & Pages* → `crude-atlas` → *Custom domains* → *Set up a custom domain* → `crudeatlas.app`, then
+   again for `www.crudeatlas.app` (add a *Redirect Rule* www → apex if you like).
+3. ArcGIS dashboard → the API key → *Referrers*: add `https://crudeatlas.app` (and `https://www.crudeatlas.app`).
+4. Check: the map loads, satellite works, `https://crudeatlas.app` shows a padlock.
+5. When all is well: GitHub → *Settings → Pages* → disable GitHub Pages, and remove `https://magnuok.github.io`
+   from the CORS policy and the ArcGIS referrers.
+
+Rolling back = delete the `CF_PAGES_PROJECT` variable and redeploy (GitHub Pages again; set `DATA_URL` back if
+the old domain is still wanted).
 
 ## Operating
 * The monthly run builds the group `scheduled` (every source except those marked `manual` in

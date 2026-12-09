@@ -1,5 +1,11 @@
 name: Deploy to GitHub Pages
 
+# Two targets, chosen with the repository variable CF_PAGES_PROJECT:
+#  - unset: GitHub Pages at https://<owner>.github.io/<repo>/ (jobs build + deploy)
+#  - set (e.g. crude-atlas): Cloudflare Pages, served at the custom domain (crudeatlas.app) – job cloudflare.
+#    Needs the secret CLOUDFLARE_API_TOKEN (Account → Cloudflare Pages: Edit) and reuses R2_ACCOUNT_ID.
+#    docs/DEPLOY.md step 6.
+
 on:
   push:
     branches: [main]
@@ -16,6 +22,7 @@ concurrency:
 
 jobs:
   build:
+    if: vars.CF_PAGES_PROJECT == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,3 +58,36 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  cloudflare:
+    if: vars.CF_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: cloudflare-pages
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - if: vars.DATA_URL == ''
+        run: npm run data:tiles
+      # served from the domain root
+      - run: npm run build
+        env:
+          BASE: /
+          SITE_URL: ${{ vars.SITE_URL }}
+          VITE_DATA_URL: ${{ vars.DATA_URL }}
+          VITE_BASEMAP: ${{ vars.BASEMAP }}
+          VITE_ARCGIS_KEY: ${{ secrets.ARCGIS_KEY }}
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        run: |
+          # the first deploy creates the project (an existing one is left alone)
+          npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main 2>/dev/null || true
+          npx --yes wrangler@4 pages deploy dist --project-name "$PROJECT" --branch main --commit-dirty=true
