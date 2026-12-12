@@ -81,9 +81,15 @@ export function basinOf(region, lon, lat) {
  * as units of their own, the company assets or development phases inside it ("Spraberry (Trend Area) - Pioneer
  * … Oil and Gas Asset", "South Pars (Phase 6-8) Gas Phase"), each with its own production estimate. Summing
  * both counts that production twice. A unit is taken for a part of a field when its name says asset or phase
- * and a producing field nearby carries the same name stem – those are left out of the basin totals.
+ * and a producing field nearby carries the same name stem – those are left out of the basin totals. Texas-style
+ * operator units without "asset" in the name ("Spraberry (Trend Area) - Oxyrock Operating") are parts too, but
+ * only of a whole field with the same stem, never of another operator's unit.
  */
 const SUBUNIT = /\b(asset|phase)$|\(phase\b/i;
+// Texas Railroad Commission style operator units, "Spraberry (Trend Area) - Oxyrock Operating": one operator's
+// share of a field GEM may also list whole. They stay parents of their own "… Oil and Gas Asset" units.
+const OPERATOR_UNIT = /\([^)]+\)[^()]*\s-\s+\S/;
+const partLike = (name) => SUBUNIT.test(name) || OPERATOR_UNIT.test(name);
 const stem = (name) =>
   name.toLowerCase().split(/\s+\(|\s+-\s+/)[0].replace(/\s+(trend|field|area|unit)$/, '').trim();
 
@@ -103,9 +109,15 @@ export function subunitIds(points) {
   const near = (a, b) => Math.abs(a.lon - b.lon) < 1.5 && Math.abs(a.lat - b.lat) < 1.5;
   const out = new Map();
   for (const p of points) {
-    if (!SUBUNIT.test(p.name)) continue;
+    if (!partLike(p.name)) continue;
     const lower = p.name.toLowerCase();
-    const own = (parents.get(stem(p.name)) ?? []).filter((q) => q !== p && near(p, q));
+    // an operator unit sits only inside the whole field, never inside another operator's unit
+    const opUnit = !SUBUNIT.test(p.name);
+    const own = (parents.get(stem(p.name)) ?? []).filter((q) => q !== p && near(p, q) && !(opUnit && OPERATOR_UNIT.test(q.name)));
+    if (opUnit) {
+      if (own.length) out.set(p.id, own.reduce((a, b) => (d2(p, b) < d2(p, a) ? b : a)).id);
+      continue;
+    }
     // "North Field Bravo Oil and Gas Asset" inside "North Field"
     const cands = own.length ? own : [...parents.values()].flat().filter((q) => near(p, q) && lower.startsWith(`${q.name.toLowerCase()} `));
     if (cands.length) out.set(p.id, cands.reduce((a, b) => (d2(p, b) < d2(p, a) ? b : a)).id);
