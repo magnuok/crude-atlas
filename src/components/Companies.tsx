@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from 'recharts';
 import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
+import { fmtCutoff } from '../lib/sourceCredits';
 import type { CompaniesFile, Company } from '../types';
 
 type Metric = 'equity12' | 'operated12' | 'remainingNet';
@@ -39,8 +40,6 @@ export function CompanyList({ data, onPick, scope = 'world', onScope, scopeLabel
 
   const total = ranked.reduce((s, c) => s + c[metric], 0);
   const top = (n: number) => ranked.slice(0, n).reduce((s, c) => s + c[metric], 0) / total;
-  // Herfindahl–Hirschman index (0–10 000) – a standard market concentration measure
-  const hhi = ranked.reduce((s, c) => s + ((c[metric] / total) * 100) ** 2, 0);
   const rankOf = new Map(
     [...data.companies].sort((a, b) => b.equity12 - a.equity12).map((c, i) => [c.id, i] as const),
   );
@@ -71,7 +70,7 @@ export function CompanyList({ data, onPick, scope = 'world', onScope, scopeLabel
           <button key={x.id} className={metric === x.id ? 'on' : ''} onClick={() => setMetric(x.id)}>{x.label}</button>
         ))}
       </div>
-      <p className="muted small">{m.hint}. Data up to {data.cutoff}.</p>
+      <p className="muted small" title={`Latest month per source: ${data.cutoff}`}>{m.hint}. {latestData(data.cutoff)}</p>
 
       <div className="tiles">
         <div className="tile big">
@@ -82,9 +81,9 @@ export function CompanyList({ data, onPick, scope = 'world', onScope, scopeLabel
           <div className="tile-v">{ranked.length}</div>
           <div className="tile-l">companies</div>
         </div>
-        <div className="tile" title="Herfindahl–Hirschman index: <1500 unconcentrated, >2500 highly concentrated">
-          <div className="tile-v">{fmt(hhi, 0)}</div>
-          <div className="tile-l">HHI concentration</div>
+        <div className="tile">
+          <div className="tile-v">{fmt(top(10) * 100, 0)} %</div>
+          <div className="tile-l">held by top 10</div>
         </div>
       </div>
 
@@ -126,13 +125,18 @@ function TreeCell(props: any) {
   const { x, y, width, height, name, fill, id, size, onPick, total } = props;
   if (width <= 0 || height <= 0) return null;
   const pct = total ? (size / total) * 100 : 0;
+  // dark text on light tiles, white on dark ones; names cut to the tile's width (about 7 px a letter)
+  const ink = luminance(String(fill)) > 0.45 ? '#0b1220' : '#ffffff';
+  const room = Math.floor((width - 10) / 7);
+  const label = String(name).length > room ? `${String(name).slice(0, Math.max(1, room - 1)).trimEnd()}…` : String(name);
   return (
     <g onClick={() => id && onPick(id)} style={{ cursor: id ? 'pointer' : 'default' }}>
       <rect x={x} y={y} width={width} height={height} fill={fill} fillOpacity={0.85} stroke="var(--panel-solid)" strokeWidth={2} rx={4} />
+      <title>{`${name} · ${fmt(pct, 1)} %`}</title>
       {width > 46 && height > 28 && (
         <>
-          <text x={x + 6} y={y + 16} fill="#0b1220" fontSize={12} fontWeight={700}>{name}</text>
-          <text x={x + 6} y={y + 30} fill="#0b1220" fontSize={11} opacity={0.8}>{fmt(pct, pct < 10 ? 1 : 0)} %</text>
+          <text x={x + 6} y={y + 16} fill={ink} stroke="none" fontSize={12} fontWeight={700}>{label}</text>
+          {height > 36 && <text x={x + 6} y={y + 30} fill={ink} stroke="none" fontSize={11} opacity={0.85}>{fmt(pct, pct < 10 ? 1 : 0)} %</text>}
         </>
       )}
     </g>
@@ -229,4 +233,18 @@ export function CompanyDetail({
       <div className="small muted right">net kboe/d</div>
     </div>
   );
+}
+
+/** Relative luminance (0–1) of a #rrggbb colour */
+function luminance(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return 0;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** "2026-09 / 2026-08 / 2025" → "Latest data: Sep 2026." */
+function latestData(cutoff: string): string {
+  const latest = cutoff.split('/').map((s) => s.trim()).filter(Boolean).sort().at(-1);
+  return latest ? `Latest data: ${fmtCutoff(latest)}.` : '';
 }

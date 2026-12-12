@@ -1,3 +1,4 @@
+import { groupOf } from '../lib/companyGroups.mjs';
 import { niceName, niceText } from '../lib/names.mjs';
 import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
@@ -846,11 +847,13 @@ function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<str
       r.fields++;
       byRegion.set(f.region, r);
     }
-    if (f.operator && f.oe12 > 0) {
-      const o = byOperator.get(f.operator) ?? { name: f.operator, oe12: 0, fields: 0 };
+    if (f.operator && f.oe12 > 0 && !/^(unknown|--|n\/a)\b/i.test(f.operator)) {
+      // one row per company group ("Equinor Energy AS", "Equinor UK Limited" → Equinor), as in Companies
+      const g = groupOf(f.operator);
+      const o = byOperator.get(g.id) ?? { name: g.name, oe12: 0, fields: 0 };
       o.oe12 += f.oe12;
       o.fields++;
-      byOperator.set(f.operator, o);
+      byOperator.set(g.id, o);
     }
   }
   return {
