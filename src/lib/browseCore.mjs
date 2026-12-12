@@ -18,9 +18,9 @@ export const FACILITY_TYPES = [
   { id: 'ships', label: 'FPSOs & ships' },
   { id: 'platforms', label: 'Platforms' },
   { id: 'onshore', label: 'Onshore plants' },
-  { id: 'lng', label: 'LNG plants' },
+  { id: 'lng', label: 'LNG terminals' },
   { id: 'refinery', label: 'Refineries' },
-  { id: 'terminal', label: 'Terminals' },
+  { id: 'terminal', label: 'Oil terminals' },
   { id: 'gasplant', label: 'Gas plants' },
 ];
 
@@ -41,7 +41,7 @@ export const TOP_LISTS = [
   { id: 'newest-fields', label: 'Newest on stream', q: { what: 'fields', where: 'world', sort: 'start', filters: { producing: true } } },
   { id: 'newest-discoveries', label: 'Newest discoveries', q: { what: 'discoveries', where: 'world', sort: 'disc' } },
   { id: 'largest-basins', label: 'Largest basins', q: { what: 'basins', where: 'world', sort: 'kboed' } },
-  { id: 'largest-lng', label: 'Largest LNG plants', q: { what: 'facilities', type: 'lng', where: 'world', sort: 'cap' } },
+  { id: 'largest-lng', label: 'Largest LNG terminals', q: { what: 'facilities', type: 'lng', where: 'world', sort: 'cap' } },
   { id: 'largest-refineries', label: 'Largest refineries', q: { what: 'facilities', type: 'refinery', where: 'world', sort: 'cap' } },
   { id: 'longest-pipelines', label: 'Longest pipelines', q: { what: 'pipelines', where: 'world', sort: 'km', filters: { inService: true } } },
 ];

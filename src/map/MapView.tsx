@@ -730,11 +730,14 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     if (!map || !flyTo) return;
     const [w, s, e, n] = flyTo.bbox;
     const desktop = window.innerWidth > 800;
-    const bottom = desktop ? 80 : Math.min(insetRef.current + 30, window.innerHeight - 140);
+    // a sheet still on its way down from full height would leave no map to fit into: keep ~30% of it
+    const bottom = desktop ? 80 : Math.min(insetRef.current + 30, window.innerHeight - 130 - Math.max(160, window.innerHeight * 0.3));
     const pad = { top: desktop ? 120 : 130, bottom, left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 };
     // shared links jump straight there: an animated flight loads tiles for every zoom level on the way
     const duration = flyTo.instant ? 0 : 1200;
-    if (w === e && s === n) map.flyTo({ center: [w, s], zoom: flyTo.zoom ?? Math.max(map.getZoom(), 10), padding: pad, duration });
+    // a point: offset, not padding – flyTo keeps its padding on the map, and the next fitBounds adds to it until nothing fits
+    const offset: [number, number] = [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2];
+    if (w === e && s === n) map.flyTo({ center: [w, s], zoom: flyTo.zoom ?? Math.max(map.getZoom(), 10), offset, duration });
     else map.fitBounds([w, s, e, n], { padding: pad, maxZoom: 11, duration });
   }, [flyTo]);
 

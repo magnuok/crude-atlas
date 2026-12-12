@@ -72,3 +72,11 @@ export function loadBasins(index: TileIndex): Promise<BasinsFile | null> {
     .then((r) => (r.ok ? (r.json() as Promise<BasinsFile>) : null))
     .catch(() => null);
 }
+
+/** Rows of the Explore lists (tiles/lookup/browse.json, ~1 MB compressed) – fetched when a list is first opened. Null for older data. */
+export function loadBrowse(index: TileIndex): Promise<import('./browseCore.mjs').BrowseFile | null> {
+  if (!('browse' in index.lookupBytes)) return Promise.resolve(null);
+  return fetch(`${DATA_BASE}/tiles/lookup/browse.json?v=${index.version}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+}

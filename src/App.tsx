@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import MapView from './map/MapView';
 import { clusteredView } from './map/layers';
 import { isOn, normalizeLens, resolveLayers, setToggle } from './lib/lensCore.mjs';
@@ -15,6 +15,8 @@ import LensChips from './components/LensChips';
 import MapLegend from './components/MapLegend';
 import MoreMenu from './components/MoreMenu';
 import Emissions from './components/Emissions';
+import Browse, { needsIndex, queryTitle } from './components/Browse';
+import { queryFromParams, queryToParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
 import VesselDetail from './components/VesselDetail';
@@ -30,7 +32,7 @@ import { useIsMobile } from './lib/useMobile';
 import { useSheet } from './lib/sheet';
 import { loadExtraSources, type ExtraSource } from './lib/extras';
 import { countryName, type CountryOption } from './lib/countryNames';
-import { loadBasins, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex } from './lib/tiles';
+import { loadBasins, loadBrowse, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex } from './lib/tiles';
 import type { BasinsFile } from './map/basins';
 import { loadSearchMain, loadSearchMore, searchEntry, type SearchEntry } from './lib/search';
 import { groupOf } from './lib/companyGroups.mjs';
@@ -185,7 +187,7 @@ export default function App() {
   const [companyScope, setCompanyScope] = useState<'world' | 'view'>('world');
   const [countryData, setCountryData] = useState<CountriesFile | null>(null);
   const [countryDataError, setCountryDataError] = useState<string | null>(null);
-  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens'));
+  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse'));
   const [tab, setTab] = useState<Tab>(params.get('company') ? 'companies' : params.get('tab') === 'nearby' ? 'nearby' : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
@@ -200,6 +202,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [layersOpenDesktop]);
   const [companyId, setCompanyId] = useState<string | null>(params.get('company'));
+  /** Explore (Oil & gas): the start page (null), the "In view" statistics, or a list (Where · What · Sort) */
+  const [browse, setBrowse] = useState<BrowseQuery | 'inview' | null>(() => queryFromParams(params));
+  const browseList = browse && browse !== 'inview' ? browse : null;
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
   /** country in focus on the map (from search): its infrastructure in colour, the rest dimmed */
   const [focusCountry, setFocusCountry] = useState<string | null>(params.get('focus'));
@@ -330,8 +335,17 @@ export default function App() {
     return () => { active = false; };
   }, [dataVersion]);
 
+  // the browse index (tiles/lookup/browse.json): loaded the first time a list needs it
+  const [browseFile, setBrowseFile] = useState<BrowseFile | 'missing' | null>(null);
+  const browseWanted = !!browseList && (needsIndex(browseList) || browseList.where !== 'world' || browseList.what === 'countries');
+  useEffect(() => {
+    if (!browseWanted || !tileIndex || browseFile) return;
+    loadBrowse(tileIndex).then((f) => setBrowseFile(f ?? 'missing'));
+  }, [browseWanted, tileIndex, browseFile]);
+  useEffect(() => setBrowseFile(null), [tileIndex]);
+
   // company files (equity per field) are only needed for the Companies tab
-  const companiesWanted = tab === 'companies' || !!companyId;
+  const companiesWanted = tab === 'companies' || !!companyId || browseList?.what === 'companies';
   useEffect(() => {
     if (!companiesWanted) return;
     let active = true;
@@ -393,11 +407,13 @@ export default function App() {
     // History and a country carry their lens in ?year= / ?country=
     if (lens !== 'oilgas' && lens !== 'history' && !(lens === 'energy' && countryCode)) u.searchParams.set('lens', lens);
     else u.searchParams.delete('lens');
+    for (const k of ['browse', 'where', 'sort', 'type']) u.searchParams.delete(k);
+    if (browseList && tab === 'explore' && lens === 'oilgas') for (const [k, v] of Object.entries(queryToParams(browseList))) u.searchParams.set(k, v);
     if (aboutOpen) u.searchParams.set('tab', 'data');
     else if (tab === 'nearby') u.searchParams.set('tab', tab);
     else u.searchParams.delete('tab');
     history.replaceState(null, '', u);
-  }, [selectedId, companyId, focusCountry, countryCode, tab, lens, hist.year, aboutOpen]);
+  }, [selectedId, companyId, focusCountry, countryCode, tab, lens, hist.year, aboutOpen, browseList]);
 
   // --- History timeline -------------------------------------------------------
   const historyOn = lens === 'history';
@@ -723,6 +739,35 @@ export default function App() {
     setFlyTo({ bbox: regionById(id).bbox, key: Date.now() });
   }, [limitSheet]);
 
+  // --- Explore lists ------------------------------------------------------------------------------
+  /** where the list was scrolled when a row was opened – restored on "← back" */
+  const listScroll = useRef<number | null>(null);
+  const onPickRow = useCallback((kind: 'field' | 'discovery' | 'facility' | 'pipeline', r: BrowseRow) => {
+    listScroll.current = sheet.scrollRef.current?.scrollTop ?? 0;
+    pick(r.id, { id: r.id, name: r.name, kind, region: r.region ?? '', bbox: [r.lon, r.lat, r.lon, r.lat], country: r.country ?? '', sub: '', weight: 0, key: '' });
+  }, [pick, sheet.scrollRef]);
+  useLayoutEffect(() => {
+    if (selectedId || listScroll.current == null || !sheet.scrollRef.current) return;
+    sheet.scrollRef.current.scrollTop = listScroll.current;
+    listScroll.current = null;
+  }, [selectedId, sheet.scrollRef]);
+  /** A list's place on the map: a country's infrastructure in focus, a basin framed. */
+  const showPlace = useCallback((where: string) => {
+    limitSheet('half');
+    if (where.startsWith('c:')) {
+      const code = where.slice(2);
+      setFocusCountry(code);
+      setCompanyId(null);
+      const pts = browseFile && browseFile !== 'missing' ? rowsOf(browseFile, 'fields').filter((f) => f.country === code).map((f) => [f.lon, f.lat, f.lon, f.lat] as [number, number, number, number]) : [];
+      const box = coreBox(pts.length ? pts : searchEntriesRef.current.filter((e) => e.kind === 'field' && e.country === code).map((e) => e.bbox));
+      if (box) setFlyTo({ bbox: box, key: Date.now() });
+    } else if (where.startsWith('b:')) {
+      const b = basins?.basins.find((x) => x.id === where.slice(2));
+      if (b) setFlyTo({ bbox: b.bbox, key: Date.now() });
+    }
+  }, [browseFile, basins, limitSheet]);
+  const iso3ByIso2 = useMemo(() => new Map([...iso2ByIso3].map(([iso3, iso2]) => [iso2, iso3])), [iso2ByIso3]);
+
   const onSearchPick = useCallback((p: SearchPick) => {
     // infrastructure picked while its switch is off (a field from Energy & trade): to the lens it belongs to,
     // rather than one more change on top of a lens about something else
@@ -917,13 +962,13 @@ export default function App() {
             <VesselDetail
               mmsi={vesselMmsi}
               data={ais.data}
-              backLabel={tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]}
+              backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]}
               onClose={() => setSelectedId(null)}
               onPickSite={(id) => pick(id)}
               onFly={(lon, lat) => { limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
             />
           ) : selected ? (
-            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => setSelectedId(null)} backLabel={tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
+            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => setSelectedId(null)} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
               <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} />
@@ -976,8 +1021,31 @@ export default function App() {
                 scopeLabel={view && view.regions.length && view.zoom >= 2.5 ? (view.regions.length === 1 ? regionById(view.regions[0].id).name : `${view.regions.length} regions in view`) : null}
               />
             )
+          ) : tab === 'explore' && lens === 'oilgas' && browse !== 'inview' ? (
+            <Browse
+              query={browseList}
+              onQuery={(q) => { setBrowse(q); sheet.scrollRef.current?.scrollTo({ top: 0 }); }}
+              onInView={() => setBrowse('inview')}
+              view={view}
+              index={browseFile}
+              basins={basins}
+              countries={countryOptions}
+              companies={allCompanies}
+              onPickRow={onPickRow}
+              onPickCompany={(id) => pickCompany(id)}
+              onShowPlace={showPlace}
+              onEnergy={(iso2) => { const iso3 = iso3ByIso2.get(iso2); if (iso3) pickCountry(iso3, true, false); }}
+              nearMe={mobile && !nearPromptDismissed && geo.status === 'off' ? (
+                <div className="near-prompt">
+                  <span className="near-prompt-text">📍 Fields and platforms near you</span>
+                  <button className="btn small primary" onClick={() => { dismissNearPrompt(); onLocate(); }}>Show</button>
+                  <button className="near-prompt-x" onClick={dismissNearPrompt} aria-label="Not now" title="Not now">✕</button>
+                </div>
+              ) : null}
+            />
           ) : (
             <Explore
+              onBack={lens === 'oilgas' ? () => setBrowse(null) : undefined}
               view={view}
               summaries={summaries}
               onPick={pick}
