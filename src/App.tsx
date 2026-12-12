@@ -8,7 +8,8 @@ import Countries from './components/Countries';
 import History from './components/History';
 import TimelineBar from './components/TimelineBar';
 import Search, { type SearchPick } from './components/Search';
-import Settings from './components/Settings';
+import SettingsMenu from './components/SettingsMenu';
+import AboutData from './components/AboutData';
 import QuickFilters from './components/QuickFilters';
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
@@ -81,8 +82,8 @@ const TAB_HINTS: Record<Tab, string> = {
   history: 'Oil & gas production through time',
   nearby: 'What is near your current location',
 };
-/** Panels shown over the current tab: settings (theme + data sources) and – on phones – the map layers. */
-type Overlay = 'settings' | 'layers';
+/** Panel shown over the current tab – on phones – the map layers. */
+type Overlay = 'layers';
 const svg = (d: React.ReactNode) => (
   <svg className="tab-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>
 );
@@ -140,8 +141,11 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(
     params.get('company') ? 'companies' : params.get('country') ? 'countries' : params.get('year') ? 'history' : params.get('tab') === 'nearby' ? 'nearby' : 'explore',
   );
-  // ?tab=data is the old link to the Data tab – it now lives in Settings
-  const [overlay, setOverlay] = useState<Overlay | null>(['data', 'settings'].includes(params.get('tab') ?? '') ? 'settings' : null);
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
+  const [menuOpen, setMenuOpen] = useState(params.get('tab') === 'settings');
+  /** "About the data" – ?tab=data, also the old link to the Data tab */
+  const [aboutOpen, setAboutOpen] = useState(params.get('tab') === 'data');
   const [layersOpenDesktop, setLayersOpenDesktop] = useState(false);
   const [companyId, setCompanyId] = useState<string | null>(params.get('company'));
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
@@ -334,11 +338,11 @@ export default function App() {
     else u.searchParams.delete('country');
     if (tab === 'history') u.searchParams.set('year', String(hist.year));
     else u.searchParams.delete('year');
-    if (overlay === 'settings') u.searchParams.set('tab', 'settings');
+    if (aboutOpen) u.searchParams.set('tab', 'data');
     else if (tab === 'nearby') u.searchParams.set('tab', tab);
     else u.searchParams.delete('tab');
     history.replaceState(null, '', u);
-  }, [selectedId, companyId, focusCountry, countryCode, tab, hist.year, overlay]);
+  }, [selectedId, companyId, focusCountry, countryCode, tab, hist.year, aboutOpen]);
 
   // --- History timeline -------------------------------------------------------
   const historyOn = tab === 'history';
@@ -722,18 +726,11 @@ export default function App() {
     setOverlay('layers');
     sheet.setSnap('half');
   };
-  const toggleSettings = () => {
-    if (overlay === 'settings' && !selected && panelOpen) {
-      setOverlay(null);
-      return;
-    }
-    setSelectedId(null);
-    setOverlay('settings');
-    setPanelOpen(true);
-    ensureSheet('full');
-  };
+  const toggleSettings = () => setMenuOpen((o) => !o);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const closeAbout = useCallback(() => setAboutOpen(false), []);
   const overlayShown = !selected && overlay;
-  const panelTitle = selected ? null : overlay === 'settings' ? 'Settings' : overlay === 'layers' ? 'Layers' : TAB_LABELS[tab];
+  const panelTitle = selected ? null : overlay === 'layers' ? 'Layers' : TAB_LABELS[tab];
 
   return (
     <div
@@ -791,7 +788,7 @@ export default function App() {
               </button>
             );
           })}
-          <button className={`rail-btn rail-bottom${overlay === 'settings' && panelOpen && !selected ? ' on' : ''}`} onClick={toggleSettings} title="Settings and data sources">
+          <button className={`rail-btn rail-bottom${menuOpen ? ' on' : ''}`} onClick={toggleSettings} title="Settings, feedback and about the data" aria-expanded={menuOpen}>
             <GearIcon />
             <span>Settings</span>
           </button>
@@ -813,7 +810,7 @@ export default function App() {
             if (layers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true);
           }}
           leading={mobile ? (
-            <button className="search-lead" onClick={toggleSettings} aria-label="Menu: settings and data sources" title="Settings and data sources">
+            <button className="search-lead" onClick={toggleSettings} aria-label="Menu: settings, feedback and about the data" title="Settings, feedback and about the data" aria-expanded={menuOpen}>
               <MenuIcon />
             </button>
           ) : null}
@@ -886,21 +883,13 @@ export default function App() {
             <VesselDetail
               mmsi={vesselMmsi}
               data={ais.data}
-              backLabel={overlay === 'layers' && mobile ? 'Layers' : overlay === 'settings' ? 'Settings' : TAB_LABELS[tab]}
+              backLabel={overlay === 'layers' && mobile ? 'Layers' : TAB_LABELS[tab]}
               onClose={() => setSelectedId(null)}
               onPickSite={(id) => pick(id)}
               onFly={(lon, lat) => { limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
             />
           ) : selected ? (
-            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => setSelectedId(null)} backLabel={overlay === 'layers' && mobile ? 'Layers' : overlay === 'settings' ? 'Settings' : TAB_LABELS[tab]} />
-          ) : overlay === 'settings' ? (
-            <Settings
-              basemap={layers.basemap}
-              onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))}
-              onBack={() => setOverlay(null)}
-              backLabel={TAB_LABELS[tab]}
-              onDataRefreshed={onDataRefreshed}
-            />
+            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => setSelectedId(null)} backLabel={overlay === 'layers' && mobile ? 'Layers' : TAB_LABELS[tab]} />
           ) : overlay === 'layers' && mobile ? (
             <div className="panel-body">
               <div className="overlay-head">
@@ -1012,6 +1001,16 @@ export default function App() {
           <div className="muted small">{hover.sub}</div>
         </div>
       )}
+
+      {menuOpen && (
+        <SettingsMenu
+          basemap={layers.basemap}
+          onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))}
+          onAboutData={() => setAboutOpen(true)}
+          onClose={closeMenu}
+        />
+      )}
+      {aboutOpen && <AboutData onClose={closeAbout} onDataRefreshed={onDataRefreshed} />}
     </div>
   );
 }
