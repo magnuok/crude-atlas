@@ -150,6 +150,8 @@ export async function build() {
   const fieldShapes = readShapefile(await shapefile(shapeLinks, /field delin/i, 'fields'), { project: ED50_UTM31 });
   const installations = readShapefile(await shapefile(shapeLinks, /installation/i, 'installations'));
   const licenceShapes = readShapefile(await shapefile(shapeLinks, /licen/i, 'licences'), { project: ED50_UTM31 });
+  // exploration and appraisal wells – ED50 lon/lat; the agency has not updated the file since Aug 2019
+  const wellShapes = readShapefile(await shapefile(shapeLinks, /exploration.*wells/i, 'wells'), { project: (p) => toWgs84(p, 'ED50') });
   log(`shapes: ${fieldShapes.length} fields, ${installations.length} installations, ${licenceShapes.length} licences`);
 
   // ownership from Global Energy Monitor (the DEA publishes operators only)
@@ -283,7 +285,35 @@ export async function build() {
   }))));
   const pplFeatures = await gemPipelines(REGION, { exclude: new Set(nationalCountryNames('dk')) });
   await write('pipelines.geojson', fc(pplFeatures));
-  await write('wellbores.geojson', fc([]));
+  const ymd = (v) => (/^\d{8}$/.test(String(v ?? '')) ? `${String(v).slice(0, 4)}-${String(v).slice(4, 6)}-${String(v).slice(6, 8)}` : null);
+  const seenWells = new Set();
+  const wlbFeatures = wellShapes.filter((w) => w.geometry && w.properties.Well_Name).map((w) => {
+    const p = w.properties;
+    let id = `dk-wellbore-${slug(p.Well_Name.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''))}`;
+    while (seenWells.has(id)) id += '-x';
+    seenWells.add(id);
+    return feature(w.geometry, {
+      id,
+      kind: 'wellbore',
+      country: 'DK',
+      name: p.Well_Name.trim(),
+      alias: p.Well_Numb?.trim() || null,
+      purpose: p.Classifica?.trim().toUpperCase() || null,
+      wellType: null,
+      status: null,
+      content: null,
+      entry: ymd(p.Spud_Date),
+      completion: ymd(p.Comp_Date),
+      field: null,
+      operator: company(p.Operator?.replace(/Denamrk/i, 'Denmark')),
+      licence: p.Licence?.trim() || null,
+      rig: p.Rig?.trim() || null,
+      onshore: /ONSHORE/i.test(p.Location ?? '') || null,
+      url: null,
+    });
+  });
+  log(`wells: ${wlbFeatures.length} exploration/appraisal (${wlbFeatures.filter((f) => f.properties.onshore).length} onshore)`);
+  await write('wellbores.geojson', fc(wlbFeatures));
   await write('quadrants.geojson', fc([]));
 
   // ---- companies & summary ------------------------------------------------------------------------------
@@ -310,7 +340,7 @@ export async function build() {
       activeFacilities: fclFeatures.filter((f) => f.properties.active).length,
       pipelines: pplFeatures.length,
       discoveries: 0,
-      wellbores: 0,
+      wellbores: wlbFeatures.length,
     },
     last12: t,
     yearly: yearlyTotals(prodById),

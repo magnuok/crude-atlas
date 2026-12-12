@@ -101,6 +101,7 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Facilities | Shapefile "offshore installations" (66): name, category, function, operator, start year, status, water depth |
 | Licences / ownership | Shapefile "licences" (operator only) – shares from Global Energy Monitor where GEM has the field |
 | Pipelines | Global Energy Monitor |
+| Wells | Shapefile "exploration and appraisal wells" (371, 1935–2019, ED50 lon/lat): name, well number, licence, operator, rig, spud/completion, onshore/offshore. The agency has not updated the file since Aug 2019 and has no development wells |
 | Script | `scripts/fetch-ens.mjs` → `public/data/dk/`; Denmark leaves the GEM "Rest of Europe" region while enabled |
 
 ### 🟡 Netherlands – NLOG (TNO)
@@ -115,6 +116,7 @@ use the downloads they offer under "Models, maps and datasets".
 | Fields | Field & Reserves appendix A (field ↔ area/block ↔ lease, 1 486 fields), appendix C (278 field names, e.g. MARS-URSA = MC807). Outlines = the field's lease blocks from `Mapping/Files/Blocks.gdb.zip`, merged into one polygon |
 | Facilities | `Platforms.gdb.zip` (7 317 structures with install/removal dates), `platstru` (type: TLP, spar, semi, FPSO, fixed, caisson, well protector) and `platloc` (names such as "A (Mars)") |
 | Pipelines | `Pipelines.gdb.zip` (15 589 segments; product, size, status, operator). Service lines (gas lift, umbilicals, chemicals, water) and removed segments are left out → ~11 500 |
+| Wells | BSEE borehole register `Well/Files/5010delimit.zip` (~55 000 boreholes since 1947, updated weekly). Boreholes are grouped per well (first 10 digits of the API number; sidetracks counted) → ~37 500 wells at the original surface location; cancelled and permitted-but-not-drilled ones are left out. Type (development / exploration / relief), status (P&A, TA, completed, drilling), spud and TD dates, deepest MD, water depth, bottom lease, operator (company register) and field (bottom field code) |
 | Companies | Current lease owners (`lseown`, normalised per lease – ownership is recorded per aliquot) + company register, weighted by what each lease of a field produced in the last two years |
 | Files | Esri File Geodatabases are read by `scripts/filegdb.mjs` (no GDAL). Coordinates are NAD27 as published |
 | Overlap | The `gom` entry in `scripts/sources.mjs` has an `area` (US, Gulf bbox, offshore): GEM "federal offshore" units, OOGPs and OGIM platforms there are left to this region; GEM keeps onshore and state waters |
@@ -126,7 +128,8 @@ use the downloads they offer under "Models, maps and datasets".
 |---|---|
 | Production | *Produção de petróleo e gás natural por poço* – **monthly per well since 1941**, one CSV per period for offshore (`pm/producao-mar-*.csv`) and onshore (`pt/…/producao-terra-*-trim.csv`), ~130 files linked from <https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/fase-de-desenvolvimento-e-producao>. Oil, condensate (m³), associated + non-associated gas ("Mm³" = thousand m³), water, injection; field, basin, state and production unit (FPSO) per row |
 | Fields | `informacoes-sobre-campos/extracao-campo.csv` (register: operator, contract, round, status, start), `extracao-vertices.csv` (outline vertices, D:M:S), `extracao-campo-concessionarios.csv` (**licensees with shares** and operator flag) |
-| Not available | Platform/FPSO positions (units are placed on the field they produce most from, flagged as approximate), reserves per field, wellbores (a well shapefile exists: `shapefile-de-pocos.zip`) |
+| Wells | `arquivos-acervo-de-dados-tecnicos/tabela-pocos.csv` (12 MB, `;`-separated): **all ~30 500 wells**, onshore and offshore, SIRGAS 2000 base coordinates – category (development, wildcat, appraisal, injection …), status (producing, injecting, shut in, P&A …), result (commercial producer, dry with shows …) → content, spud/completion, operator, field, block, basin, measured depth, water depth, formation at TD, rig, pre-salt flag |
+| Not available | Platform/FPSO positions (units are placed on the field they produce most from, flagged as approximate), reserves per field |
 | Quirks handled | Some files are Latin-1, some quote every whole line; overlapping periods are read once; renamed/unitised fields (Lula → Tupi, Baleia Azul/Franca → Jubarte) and "_ECO" surplus contracts (Búzios, Sépia, Itapu) are folded into the base field with licensee shares weighted by output |
 | Licence | ANP open data (attribution) |
 | Script | `scripts/fetch-anp.mjs` → `public/data/br/` (pipelines from GEM). Brazil is removed from the GEM `sa` region automatically while the source is enabled |

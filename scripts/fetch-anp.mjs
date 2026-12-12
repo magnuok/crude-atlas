@@ -35,6 +35,7 @@ const URLS = {
   fields: `${FILES}/informacoes-sobre-campos/extracao-campo.csv`,
   vertices: `${FILES}/informacoes-sobre-campos/extracao-vertices.csv`,
   licensees: `${FILES}/informacoes-sobre-campos/extracao-campo-concessionarios.csv`,
+  wells: `${BASE}/arquivos/arquivos-acervo-de-dados-tecnicos/tabela-pocos.csv`,
 };
 const CACHE = path.resolve('.cache/anp');
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' };
@@ -114,6 +115,81 @@ const RENAMED = {
   'BALEIA FRANCA': 'JUBARTE',
 };
 const fieldName = (s) => titleCase(String(s).trim()).replace(/\b(De|Do|Da|Dos|Das|E)\b/g, (w) => w.toLowerCase());
+
+// ---- wells ------------------------------------------------------------------------------------
+
+/** ANP well category (CATEGORIA) → purpose in the vocabulary used for Norway / UK */
+const WELL_CATEGORY = [
+  [/^Desenvolvimento/i, 'DEVELOPMENT'], [/^Pioneiro Adjacente/i, 'WILDCAT (ADJACENT)'], [/^Pioneiro/i, 'WILDCAT'], [/^Extens/i, 'APPRAISAL'],
+  [/^Inje/i, 'INJECTION'], [/^Estratigr/i, 'STRATIGRAPHIC'], [/^Jazida Mais Profunda/i, 'DEEPER POOL TEST'], [/^Jazida Mais Rasa/i, 'SHALLOWER POOL TEST'],
+  [/^Especial/i, 'SPECIAL'],
+];
+const WELL_STATUS = [
+  [/^PRODUZINDO/, 'Producing'], [/^INJETANDO/, 'Injecting'], [/^FECHADO/, 'Shut in'], [/^ABANDONADO PERMANENTEMENTE/, 'Plugged and abandoned'],
+  [/^ABANDONADO TEMPORARIAMENTE/, 'Temporarily abandoned'], [/^ABANDONADO AGUARDANDO/, 'Awaiting abandonment'], [/^ARRASADO/, 'Abandoned (wellhead removed)'],
+  [/^DEVOLVIDO/, 'Relinquished'], [/^CEDIDO PARA A CAPTA/, 'Converted to water well'], [/^ABANDONADO/, 'Abandoned'],
+  [/^EM PERFURA/, 'Drilling'], [/^EM COMPLETA/, 'Completing'],
+];
+/** RECLASSIFICACAO (the well's result) → result text + hydrocarbon content */
+function wellResult(s) {
+  const t = String(s ?? '').toUpperCase();
+  const oil = /PETR[OÓ]LEO/.test(t), gas = /G[AÁ]S NATURAL/.test(t), cond = /CONDENSADO/.test(t);
+  const content = /^SECO/.test(t) ? 'DRY'
+    : oil && gas ? 'OIL/GAS' : gas && cond ? 'GAS/CONDENSATE' : oil ? 'OIL' : gas ? 'GAS' : null;
+  const result = /^PRODUTOR COMERCIAL/.test(t) ? 'Commercial producer' : /^PRODUTOR SUBCOMERCIAL/.test(t) ? 'Sub-commercial producer'
+    : /^DESCOBRIDOR DE CAMPO/.test(t) ? 'Field discovery' : /^DESCOBRIDOR DE NOVA JAZIDA/.test(t) ? 'New pool discovery'
+      : /^PORTADOR/.test(t) ? 'Hydrocarbon bearing' : /^EXTENS/.test(t) ? 'Extension' : /^SECO COM IND/.test(t) ? 'Dry with shows'
+        : /^SECO/.test(t) ? 'Dry' : /^INJE[ÇC][AÃ]O DE [AÁ]GUA/.test(t) ? 'Water injection' : /^INJE[ÇC][AÃ]O DE VAPOR/.test(t) ? 'Steam injection'
+          : /^INJE[ÇC][AÃ]O DE G[AÁ]S/.test(t) ? 'Gas injection' : /^OBSERVA/.test(t) ? 'Observation'
+            : /^ABANDONADO POR ACIDENTE/.test(t) ? 'Abandoned – mechanical problems' : /^ABANDONADO/.test(t) ? 'Abandoned' : null;
+  return { content, result };
+}
+
+/** ANP's register of ~30 000 wells (onshore and offshore, 1922–today, SIRGAS 2000 ≈ WGS84). */
+async function wellFeatures(fieldFeatures) {
+  const fieldByKey = new Map(fieldFeatures.map((f) => [key(f.properties.name), f.properties.name]));
+  const seen = new Set();
+  const out = [];
+  const [head, ...body] = parseCsv(await download(URLS.wells, { fresh: true }), ';');
+  for (const r of body.filter((x) => x.length > 10).map((x) => Object.fromEntries(head.map((h, i) => [h.trim(), x[i]])))) {
+    const name = String(r.POCO ?? '').trim();
+    const lat = br(r.LATITUDE_BASE_DD), lon = br(r.LONGITUDE_BASE_DD);
+    if (!name || !lat || !lon || Math.abs(lat) > 40 || Math.abs(lon) > 80) continue;
+    let id = `br-wellbore-${slug(key(name))}`;
+    while (seen.has(id)) id += '-x';
+    seen.add(id);
+    const campo = String(r.CAMPO ?? '').trim().replace(/_ECO$/i, '');
+    const fk = campo ? RENAMED[key(campo)] ?? key(campo) : null;
+    const { content, result } = wellResult(r.RECLASSIFICACAO);
+    const num = (v) => (String(v ?? '').trim() ? round(br(v), 0) : null);
+    out.push(feature({ type: 'Point', coordinates: [round(lon, 6), round(lat, 6)] }, {
+      id,
+      kind: 'wellbore',
+      country: 'BR',
+      name,
+      alias: String(r.POCO_OPERADOR ?? '').trim() || null,
+      purpose: WELL_CATEGORY.find(([re]) => re.test(r.CATEGORIA ?? ''))?.[1] ?? null,
+      wellType: null,
+      result,
+      status: WELL_STATUS.find(([re]) => re.test(String(r.SITUACAO ?? '').toUpperCase()))?.[1] ?? (titleCase(String(r.SITUACAO ?? '').toLowerCase()) || null),
+      content,
+      entry: ptDate(r.INICIO),
+      completion: ptDate(r.CONCLUSAO) ?? ptDate(r.TERMINO),
+      field: fk ? fieldByKey.get(fk) ?? (/^[AÁ]REA D/i.test(campo) ? null : fieldName(campo)) : null,
+      operator: String(r.OPERADOR ?? '').trim() ? company(r.OPERADOR) : null,
+      licence: String(r.BLOCO ?? '').trim() || null,
+      basin: String(r.BACIA ?? '').trim() || null,
+      totalDepth: num(r.PROFUNDIDADE_MEDIDA_M) || null,
+      waterDepth: r.TERRA_MAR === 'M' ? num(r.LAMINA_D_AGUA_M) : null,
+      formationTd: String(r.GEOLOGIA_FORMACAO_FINAL ?? '').trim() || null,
+      rig: String(r.NOM_SONDA ?? '').trim() || null,
+      onshore: r.TERRA_MAR === 'T' || null,
+      preSalt: r.ATINGIU_PRESAL === 'S' || null,
+      url: null,
+    }));
+  }
+  return out;
+}
 
 /** ANP legal entity → company group used across the app (licensees are legal entities). */
 const COMPANY_ALIASES = [
@@ -385,7 +461,9 @@ export async function build() {
   await write('pipelines.geojson', fc(pplFeatures));
   const fclFeatures = [...(await gemPlatforms(REGION, fieldFeatures)), ...installationFeatures(instProd, fieldFeatures, cutIdx)];
   await write('facilities.geojson', fc(fclFeatures));
-  await write('wellbores.geojson', fc([]));
+  const wlbFeatures = await wellFeatures(fieldFeatures);
+  log(`wells: ${wlbFeatures.length} (${wlbFeatures.filter((f) => f.properties.onshore).length} onshore, ${wlbFeatures.filter((f) => f.properties.status === 'Producing').length} producing)`);
+  await write('wellbores.geojson', fc(wlbFeatures));
   await write('licences.geojson', fc([]));
   await write('quadrants.geojson', fc([]));
 
@@ -411,7 +489,7 @@ export async function build() {
       activeFacilities: fclFeatures.filter((f) => f.properties.active).length,
       pipelines: pplFeatures.length,
       discoveries: 0,
-      wellbores: 0,
+      wellbores: wlbFeatures.length,
     },
     last12: tot,
     yearly: yearlyTotals(prodById),

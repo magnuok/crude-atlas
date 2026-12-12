@@ -435,7 +435,56 @@ export async function build() {
   }
   log(`pipelines: ${pplFeatures.length} segments (of ${ppl.length})`);
   await write('pipelines.geojson', fc(pplFeatures));
-  await write('wellbores.geojson', fc([]));
+  // ---- wells: BSEE borehole register (one row per borehole; sidetracks share the API's first 10 digits) ----
+  const FT = 0.3048;
+  const WELL_TYPE = { D: 'DEVELOPMENT', E: 'EXPLORATION', R: 'RELIEF' };
+  const WELL_STATUS = {
+    PA: 'Plugged and abandoned', TA: 'Temporarily abandoned', COM: 'Completed', ST: 'Sidetracked', DSI: 'Drilling suspended', DRL: 'Drilling',
+  };
+  const ymd = (v) => (/^\d{8}$/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : null);
+  const wells = new Map(); // API10 → boreholes
+  for (const r of delimited(await zipText('/Well/Files/5010delimit.zip', { fresh: true }))) {
+    if (r.length < 29 || ['CNL', 'APD', 'AST'].includes(r[18])) continue; // cancelled / permitted but not drilled
+    const lon = Number(r[20]), lat = Number(r[21]);
+    if (!lon || !lat) continue;
+    const api10 = r[0].slice(0, 10);
+    if (!wells.has(api10)) wells.set(api10, []);
+    wells.get(api10).push(r);
+  }
+  const wlbFeatures = [];
+  for (const [api10, bores] of wells) {
+    // the latest borehole describes the well today; the original holds the surface location
+    bores.sort((a, b) => a[0].localeCompare(b[0]));
+    const first = bores[0], last = bores[bores.length - 1];
+    const fieldCode = [...bores].reverse().map((b) => b[4]).find((c) => c && c !== 'WILD');
+    const field = fieldCode ? fieldById.get(fieldId(fieldCode)) : null;
+    const area = first[11].slice(0, 2).trim(), block = Number(first[11].slice(2)) || first[11].slice(2).trim();
+    const md = Math.max(...bores.map((b) => Number(b[8]) || 0));
+    const status = WELL_STATUS[last[18]] ?? last[18] ?? null;
+    wlbFeatures.push(feature({ type: 'Point', coordinates: [round(Number(first[20]), 6), round(Number(first[21]), 6)] }, {
+      id: `gom-wellbore-${api10}`,
+      kind: 'wellbore',
+      country: 'US',
+      name: `${area} ${block} #${first[1] || '?'}`,
+      alias: `API ${api10}`,
+      purpose: WELL_TYPE[first[16]] ?? null,
+      wellType: null,
+      sidetracks: bores.length - 1 || null,
+      status: status === 'Sidetracked' ? 'Plugged and abandoned' : status,
+      content: null,
+      entry: ymd(first[5]),
+      completion: ymd(last[14]),
+      field: field?.name ?? null,
+      operator: companies.has(last[3]) ? company(companies.get(last[3])) : null,
+      licence: last[6] || null,
+      totalDepth: md ? Math.round(md * FT) : null,
+      waterDepth: Number(first[19]) ? Math.round(Number(first[19]) * FT) : null,
+      rig: null,
+      url: null,
+    }));
+  }
+  log(`wells: ${wlbFeatures.length} (from ${[...wells.values()].reduce((n, b) => n + b.length, 0)} boreholes; ${wlbFeatures.filter((f) => f.properties.field).length} on a field, ${wlbFeatures.filter((f) => f.properties.operator).length} with operator)`);
+  await write('wellbores.geojson', fc(wlbFeatures));
   await write('licences.geojson', fc([]));
   await write('quadrants.geojson', fc([]));
 
@@ -462,7 +511,7 @@ export async function build() {
       activeFacilities: fclFeatures.filter((f) => f.properties.active).length,
       pipelines: pplFeatures.length,
       discoveries: 0,
-      wellbores: 0,
+      wellbores: wlbFeatures.length,
     },
     last12: t,
     yearly: yearlyTotals(prodById),

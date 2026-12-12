@@ -24,7 +24,7 @@ const MAIN_LAYERS: { id: LayerId; label: string; hint?: string }[] = [
 const MORE_LAYERS: { id: LayerId; label: string; hint?: string }[] = [
   { id: 'subsea', label: 'Subsea templates' },
   { id: 'flaring', label: 'Gas flaring', hint: 'satellite, size = volume' },
-  { id: 'wellbores', label: 'Wellbores', hint: '~10k points' },
+  { id: 'wellbores', label: 'Wellbores', hint: 'NO, UK, DK, Brazil, US Gulf' },
   { id: 'licences', label: 'Production licences' },
   { id: 'grid', label: 'Quadrant grid' },
 ];
