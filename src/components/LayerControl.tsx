@@ -52,13 +52,16 @@ interface Props {
   countryOptions?: CountryOption[];
   /** live tanker data (AIS) */
   ais?: Ais;
+  /** back to the default layers – shown when the layers differ from them */
+  onReset?: () => void;
+  isDefault?: boolean;
 }
 
 /**
  * Floating "Layers" button top-right. On desktop it drops down a panel; on phones the parent shows
  * {@link LayersPanel} inside the bottom sheet instead, so the map and its buttons stay visible.
  */
-export default function LayerControl({ state, onChange, open, onToggle, inline, extras, countryOptions, ais }: Props & { inline: boolean }) {
+export default function LayerControl({ state, onChange, open, onToggle, inline, extras, countryOptions, ais, onReset, isDefault }: Props & { inline: boolean }) {
   const filters = activeFilterCount(state);
   const showDrop = open && !inline;
   return (
@@ -71,7 +74,7 @@ export default function LayerControl({ state, onChange, open, onToggle, inline, 
       </button>
       {showDrop && (
         <div className="layers-body">
-          <LayersPanel state={state} onChange={onChange} extras={extras} countryOptions={countryOptions} ais={ais} />
+          <LayersPanel state={state} onChange={onChange} extras={extras} countryOptions={countryOptions} ais={ais} onReset={onReset} isDefault={isDefault} />
         </div>
       )}
     </div>
@@ -79,7 +82,7 @@ export default function LayerControl({ state, onChange, open, onToggle, inline, 
 }
 
 /** Everything that changes what the map draws: mode, background, layers, colouring, filters, legend. */
-export function LayersPanel({ state, onChange, extras = [], countryOptions = [], ais }: { state: LayerState; onChange: (s: LayerState) => void; extras?: ExtraSource[]; countryOptions?: CountryOption[]; ais?: Ais }) {
+export function LayersPanel({ state, onChange, extras = [], countryOptions = [], ais, onReset, isDefault = true }: { state: LayerState; onChange: (s: LayerState) => void; extras?: ExtraSource[]; countryOptions?: CountryOption[]; ais?: Ais; onReset?: () => void; isDefault?: boolean }) {
   const set = (patch: Partial<LayerState>) => onChange({ ...state, ...patch });
   const toggle = (id: LayerId) => set({ visible: { ...state.visible, [id]: !state.visible[id] } });
   const moreOn = MORE_LAYERS.filter((l) => state.visible[l.id]).length + (state.showInactive ? 1 : 0);
@@ -225,6 +228,10 @@ export function LayersPanel({ state, onChange, extras = [], countryOptions = [],
             </details>
           )}
         </>
+      )}
+      {/* layer choices are remembered between visits – this is the way back to what a first visit shows */}
+      {onReset && !isDefault && (
+        <button className="link-btn layers-reset" onClick={onReset}>Reset layers to default</button>
       )}
     </div>
   );
