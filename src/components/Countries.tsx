@@ -142,7 +142,7 @@ const edition = (source: string) => {
 function Sources({ data, trade }: { data: CountriesFile; trade: TradeFile | null }) {
   return (
     <p className="source small muted">
-      Source: <a href="https://www.energyinst.org/statistical-review" target="_blank" rel="noreferrer">Energy Institute Statistical Review of World Energy{edition(data.source)}</a>, extended with U.S. EIA data and processed by <a href={data.sourceUrl} target="_blank" rel="noreferrer">Our World in Data</a>.
+      Production and consumption – source: <a href={data.sourceUrl} target="_blank" rel="noreferrer">U.S. Energy Information Administration, International Energy Statistics</a> (public domain).
       {trade && (
         <> Trade flows – source: <a href={trade.sourceUrl} target="_blank" rel="noreferrer">Energy Institute Statistical Review of World Energy{edition(trade.source)}</a> (oil {trade.years.oil}, gas {trade.years.gas}).</>
       )}

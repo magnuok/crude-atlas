@@ -96,6 +96,8 @@ let basemapFailed = false;
 
 /** The Energy Institute's requested citation for Statistical Review data (world energy, trade flows, history). */
 const EI_CREDIT = 'Source: <a href="https://www.energyinst.org/statistical-review" target="_blank">Energy Institute Statistical Review of World Energy</a>';
+/** Country production / consumption on the world choropleth (public domain). */
+const EIA_CREDIT = '<a href="https://www.eia.gov/international/data/world" target="_blank">U.S. EIA International Energy Statistics</a>';
 const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecification | string =>
   new URLSearchParams(location.search).get('basemap') === 'none'
     ? blank()
@@ -289,8 +291,9 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
   function setAttribution(map: MLMap) {
     const regionConfigs = regionIdsRef.current.map((id) => REGIONS.find((x) => x.id === id) ?? regionById(id));
     const credits = [
-      // World energy / History: country figures and trade flows come from the Energy Institute – credited first
+      // World energy / History: trade flows and history come from the Energy Institute – credited first; country figures from the EIA
       ...(layersRef.current.mode !== 'regions' || historyRef.current ? [EI_CREDIT] : []),
+      ...(layersRef.current.mode !== 'regions' && !historyRef.current ? [EIA_CREDIT] : []),
       ...regionConfigs.map((r) => `Data © <a href="${r.sourceUrl ?? '#'}" target="_blank">${r.sourceShort ?? r.source ?? ''}</a>${r.licence ? ` (${r.licence})` : ''}`),
       ...extrasRef.current
         .filter((e) => regionIdsRef.current.some((r) => e.regions.includes(r)))

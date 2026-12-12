@@ -1,73 +1,90 @@
 #!/usr/bin/env node
 /**
- * Builds an annual country-level oil and gas production/consumption snapshot.
- * Values are energy-equivalent TWh/year from Our World in Data's fossil fuels dataset.
+ * Annual country-level oil and gas production and consumption, energy-equivalent TWh/year.
+ *
+ * Source: U.S. Energy Information Administration, International Energy Statistics – the bulk file
+ * https://www.eia.gov/opendata/bulk/INTL.zip (no API key needed; US federal government data, public
+ * domain). Series used, in quadrillion Btu (× 293.071 = TWh):
+ *   INTL.4415-1-<ISO3>-QBTU.A  total energy production from petroleum and other liquids
+ *   INTL.4415-2-<ISO3>-QBTU.A  total energy consumption from petroleum and other liquids
+ *   INTL.4413-1-<ISO3>-QBTU.A  total energy production from natural gas
+ *   INTL.4413-2-<ISO3>-QBTU.A  total energy consumption from natural gas
+ * Until Dec 2026 this came from Our World in Data (Energy Institute Statistical Review), whose terms do
+ * not allow commercial reuse without permission – see docs/LICENSING.md.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDir, makeLog, parseCsv, round, runIfMain } from './lib.mjs';
+import { dataDir, makeLog, round, runIfMain } from './lib.mjs';
+import { zipEntries } from './xlsx.mjs';
 
 const OUT = dataDir('countries.json');
 const log = makeLog('countries');
-const SERIES = [
-  ['oil', 'production', 'oilProductionTwh', 'oilProductionYear'],
-  ['oil', 'consumption', 'oilConsumptionTwh', 'oilConsumptionYear'],
-  ['gas', 'production', 'gasProductionTwh', 'gasProductionYear'],
-  ['gas', 'consumption', 'gasConsumptionTwh', 'gasConsumptionYear'],
-];
+const URL = 'https://www.eia.gov/opendata/bulk/INTL.zip';
+const CACHE = path.resolve('.cache/eia/INTL.zip');
+const TWH_PER_QUAD = 293.071;
+const SERIES = {
+  '4415-1': ['oilProductionTwh', 'oilProductionYear'],
+  '4415-2': ['oilConsumptionTwh', 'oilConsumptionYear'],
+  '4413-1': ['gasProductionTwh', 'gasProductionYear'],
+  '4413-2': ['gasConsumptionTwh', 'gasConsumptionYear'],
+};
 
-async function fetchSeries(fuel, metric, valueKey, yearKey) {
-  const url = `https://ourworldindata.org/grapher/fossil-fuels.csv?fuel=${fuel}&metric=${metric}&per_capita=total`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  const rows = parseCsv(await response.text());
-  const header = rows.shift();
-  const entityIndex = header.indexOf('Entity');
-  const codeIndex = header.indexOf('Code');
-  const yearIndex = header.indexOf('Year');
-  const valueIndex = header.findIndex((column) => column.toLowerCase() === fuel);
-  if ([entityIndex, codeIndex, yearIndex, valueIndex].some((index) => index < 0)) {
-    throw new Error(`${url}: unexpected CSV columns`);
+/** The bulk file is ~25 MB and changes a few times a year: re-download when older than a week. */
+async function bulkFile() {
+  const fresh = existsSync(CACHE) && Date.now() - (await stat(CACHE)).mtimeMs < 7 * 86400e3;
+  if (!fresh) {
+    log('downloading', URL);
+    const r = await fetch(URL, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
+    if (!r.ok) throw new Error(`${URL}: HTTP ${r.status}`);
+    await mkdir(path.dirname(CACHE), { recursive: true });
+    await writeFile(CACHE, Buffer.from(await r.arrayBuffer()));
   }
-
-  const latest = new Map();
-  for (const row of rows) {
-    const [name, code, yearText, valueText] = [row[entityIndex], row[codeIndex], row[yearIndex], row[valueIndex]];
-    const year = Number(yearText);
-    const value = Number(valueText);
-    if (!/^[A-Z]{3}$/.test(code ?? '') || !Number.isInteger(year) || !Number.isFinite(value)) continue;
-    const prev = latest.get(code);
-    if (!prev || year > prev.year) latest.set(code, { name, year, value: round(value, 3) });
-  }
-  log(`${fuel} ${metric}: ${latest.size} countries, latest year ${Math.max(...[...latest.values()].map((x) => x.year))}`);
-  return { valueKey, yearKey, latest };
+  const [[, read]] = zipEntries(await readFile(CACHE));
+  return read().toString('utf8');
 }
 
 export async function build() {
-  const series = await Promise.all(SERIES.map(([fuel, metric, valueKey, yearKey]) => fetchSeries(fuel, metric, valueKey, yearKey)));
+  const text = await bulkFile();
   const countries = new Map();
-  for (const { valueKey, yearKey, latest } of series) {
-    for (const [code, row] of latest) {
-      if (!countries.has(code)) countries.set(code, { code, name: row.name });
-      const country = countries.get(code);
-      if (row.year > (country[yearKey] ?? 0)) {
-        country[yearKey] = row.year;
-        country[valueKey] = row.value;
-      }
-    }
+  let series = 0, latestYear = 0;
+  for (const line of text.split('\n')) {
+    if (!line.includes('-QBTU.A"')) continue;
+    const s = JSON.parse(line);
+    const m = String(s.series_id ?? '').match(/^INTL\.(\d+-\d+)-([A-Z]{3})-QBTU\.A$/);
+    if (!m || !SERIES[m[1]] || !Array.isArray(s.data)) continue;
+    const [valueKey, yearKey] = SERIES[m[1]];
+    // newest year with a number ("--", "NA" … mark missing values)
+    const [year, value] = s.data
+      .map(([y, v]) => [Number(y), typeof v === 'number' ? v : Number(v)])
+      .filter(([y, v]) => Number.isInteger(y) && Number.isFinite(v))
+      .sort((a, b) => b[0] - a[0])[0] ?? [];
+    if (!year) continue;
+    const name = String(s.name).split(',').slice(1, -1).join(',').trim();
+    if (!countries.has(m[2])) countries.set(m[2], { code: m[2], name });
+    const c = countries.get(m[2]);
+    c[yearKey] = year;
+    c[valueKey] = round(value * TWH_PER_QUAD, 3);
+    series++;
+    latestYear = Math.max(latestYear, year);
   }
+  if (countries.size < 150) throw new Error(`only ${countries.size} countries in ${URL} – format changed?`);
+  // EIA also has groups (World, OPEC, regions) with three-letter codes – keep only countries that have a name
+  // …and historical entities (East Germany, USSR …) that stopped reporting long ago
+  const current = (c) => Math.max(...Object.entries(c).filter(([k]) => k.endsWith('Year')).map(([, v]) => v)) >= 2000;
+  const list = [...countries.values()].filter(current).filter((c) => !/^(World|OPEC|Non-OPEC|OECD|Non-OECD|Africa|Asia|Europe|Eurasia|Middle East|.*America|Australia and Oceania|IEO|.*Union|Persian Gulf|Former)/i.test(c.name));
   const snapshot = {
-    source: 'Energy Institute Statistical Review of World Energy (2026), extended with U.S. EIA data and processed by Our World in Data',
-    sourceUrl: 'https://ourworldindata.org/fossil-fuels',
-    licence: 'CC BY 4.0 (Our World in Data); original sources credited by OWID',
+    source: 'U.S. Energy Information Administration (EIA), International Energy Statistics',
+    sourceUrl: 'https://www.eia.gov/international/data/world',
+    licence: 'Public domain (U.S. government data)',
     fetchedAt: new Date().toISOString(),
     unit: 'TWh/year',
-    note: 'Latest available annual values. Reference years can differ by country and by series; oil and gas are energy-equivalent totals, not physical volumes.',
-    countries: [...countries.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    note: 'Latest available annual values (EIA "total energy production/consumption from petroleum and other liquids / natural gas", quadrillion Btu converted to TWh). Reference years can differ by country and series; oil and gas are energy-equivalent totals, not physical volumes.',
+    countries: list.sort((a, b) => a.name.localeCompare(b.name)),
   };
   await mkdir(path.dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify(snapshot));
-  log(`wrote ${snapshot.countries.length} countries → ${OUT}`);
+  log(`${series} series, ${list.length} countries, latest year ${latestYear} → ${OUT}`);
 }
 
 runIfMain(import.meta.url, build);
