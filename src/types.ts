@@ -333,6 +333,8 @@ export interface ViewStats {
   oe12: number;
   regions: { id: string; oe12: number; fields: number }[];
   operators: { name: string; oe12: number; fields: number }[];
+  /** the company or country in focus: only its fields are counted – a company's at its equity share */
+  focus?: { name: string; equity: boolean };
 }
 
 export interface ViewField {

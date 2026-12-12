@@ -29,6 +29,8 @@ import { loadBasins, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type Ti
 import type { BasinsFile } from './map/basins';
 import { loadSearchMain, loadSearchMore, searchEntry, type SearchEntry } from './lib/search';
 import { groupOf } from './lib/companyGroups.mjs';
+import { fmt, msm3ToKboed } from './lib/format';
+import type { MapFocus } from './map/focus';
 import { invalidateData, loadCompanies, loadCountries, loadCountryOutlines, loadHistory, loadSummary } from './lib/data';
 import type { BaseProps, CompaniesFile, Company, CountriesFile, HistoryFile, HistoryState, LayerState, MapMode, Summary, ViewStats, WorldLayers } from './types';
 
@@ -143,6 +145,8 @@ export default function App() {
   const [layersOpenDesktop, setLayersOpenDesktop] = useState(false);
   const [companyId, setCompanyId] = useState<string | null>(params.get('company'));
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
+  /** country in focus on the map (from search): its infrastructure in colour, the rest dimmed */
+  const [focusCountry, setFocusCountry] = useState<string | null>(params.get('focus'));
   const [selectedId, setSelectedId] = useState<string | null>(() => params.get('id'));
   const [flyTo, setFlyTo] = useState<{ bbox: [number, number, number, number]; key: number; zoom?: number; instant?: boolean } | null>(null);
   const [historyData, setHistoryData] = useState<HistoryFile | null>(null);
@@ -245,6 +249,8 @@ export default function App() {
   // --- global search index --------------------------------------------------------------------------
   const [searchEntries, setSearchEntries] = useState<SearchEntry[]>([]);
   const [searchMoreLoading, setSearchMoreLoading] = useState(false);
+  const searchEntriesRef = useRef(searchEntries);
+  searchEntriesRef.current = searchEntries;
   const searchRequested = useRef<TileIndex | null>(null);
   const ensureSearch = useCallback(() => {
     if (!tileIndex || searchRequested.current === tileIndex) return;
@@ -320,8 +326,10 @@ export default function App() {
     u.searchParams.delete('region');
     if (selectedId) u.searchParams.set('id', selectedId);
     else u.searchParams.delete('id');
-    if (companyId && tab === 'companies') u.searchParams.set('company', companyId);
+    if (companyId) u.searchParams.set('company', companyId);
     else u.searchParams.delete('company');
+    if (focusCountry) u.searchParams.set('focus', focusCountry);
+    else u.searchParams.delete('focus');
     if (countryCode && tab === 'countries') u.searchParams.set('country', countryCode);
     else u.searchParams.delete('country');
     if (tab === 'history') u.searchParams.set('year', String(hist.year));
@@ -330,7 +338,7 @@ export default function App() {
     else if (tab === 'nearby') u.searchParams.set('tab', tab);
     else u.searchParams.delete('tab');
     history.replaceState(null, '', u);
-  }, [selectedId, companyId, countryCode, tab, hist.year, overlay]);
+  }, [selectedId, companyId, focusCountry, countryCode, tab, hist.year, overlay]);
 
   // --- History timeline -------------------------------------------------------
   const historyOn = tab === 'history';
@@ -408,7 +416,11 @@ export default function App() {
     setOverlay(null);
     setSelectedId(null);
     setPanelOpen(true);
-    if (next !== 'companies') setCompanyId(null);
+    // a company or country in focus stays when moving between tabs – the timeline shows the past instead
+    if (next === 'history') {
+      setCompanyId(null);
+      setFocusCountry(null);
+    }
     if (next !== 'history') setHist((h) => (h.playing ? { ...h, playing: false } : h));
     // both are about countries: start from the whole world, wherever the map was (like History always did)
     if ((next === 'history' && historyData) || next === 'countries') setFlyTo({ bbox: WORLD_BBOX, key: Date.now() });
@@ -446,13 +458,19 @@ export default function App() {
   }, [setPanelOpen, limitSheet]);
 
   const rankById = new Map((allCompanies?.companies ?? []).map((c, i) => [c.id, i] as const));
-  const company = companyId && tab === 'companies' ? allCompanies?.companies.find((c) => c.id === companyId) ?? null : null;
-  const companyShares = company ? Object.fromEntries(company.fields.map((f) => [f.id, f.share])) : null;
+  const company = companyId ? allCompanies?.companies.find((c) => c.id === companyId) ?? null : null;
+  const companyShares = useMemo(() => (company ? Object.fromEntries(company.fields.map((f) => [f.id, f.share])) : null), [company]);
+  const focus = useMemo<MapFocus | null>(() => {
+    if (company) return { kind: 'company', id: company.id, name: company.short, fieldIds: company.fields.map((f) => f.id) };
+    if (focusCountry) return { kind: 'country', code: focusCountry, name: countryName(focusCountry) };
+    return null;
+  }, [company, focusCountry]);
 
   const pickCompany = useCallback(
     (id: string, entry?: SearchEntry) => {
       setTab('companies');
       setCompanyId(id);
+      setFocusCountry(null);
       setSelectedId(null);
       setOverlay(null);
       setPanelOpen(true);
@@ -574,6 +592,19 @@ export default function App() {
     [],
   );
   const showWorld = useCallback(() => setFlyTo({ bbox: WORLD_BBOX, key: Date.now() }), []);
+  /** Fly to a country's outline (or, for far-flung ones, its label point). */
+  const flyToCountry = useCallback((code: string) => {
+    loadCountryOutlines()
+      .then((fc) => {
+        const f = fc.features.find((x) => x.properties.code === code);
+        if (!f) return;
+        const b = bbox(f.geometry);
+        // far-flung territories (France, USA, Russia across the antimeridian) make the outline bbox useless
+        const wide = b[2] - b[0] > 100;
+        setFlyTo({ bbox: wide ? [f.properties.lx, f.properties.ly, f.properties.lx, f.properties.ly] : b, key: Date.now(), zoom: wide ? 3.5 : undefined });
+      })
+      .catch(() => undefined);
+  }, []);
   /**
    * Country picked on the map, in the Countries list or in search: open its detail and fly there. From the
    * map and the list the choropleth is switched on; from search the map stays as it is.
@@ -590,18 +621,46 @@ export default function App() {
       if (showChoropleth) setLayers((l) => (l.world.countries ? l : { ...l, world: { ...l.world, countries: true } }));
       if (!fly) return;
       limitSheet('half');
-      loadCountryOutlines()
-        .then((fc) => {
-          const f = fc.features.find((x) => x.properties.code === code);
-          if (!f) return;
-          const b = bbox(f.geometry);
-          // far-flung territories (France, USA, Russia across the antimeridian) make the outline bbox useless
-          const wide = b[2] - b[0] > 100;
-          setFlyTo({ bbox: wide ? [f.properties.lx, f.properties.ly, f.properties.lx, f.properties.ly] : b, key: Date.now(), zoom: wide ? 3.5 : undefined });
-        })
-        .catch(() => undefined);
+      flyToCountry(code);
     },
-    [setPanelOpen, limitSheet],
+    [setPanelOpen, limitSheet, flyToCountry],
+  );
+  /**
+   * Country picked in search: its infrastructure in focus on the map, Explore with its numbers. Search names
+   * countries by ISO3 (energy data), the infrastructure by ISO2 – matched by name. A country without any
+   * infrastructure in the data opens its energy panel instead.
+   */
+  const iso2ByIso3 = useMemo(() => {
+    const byName = new Map(countryOptions.map((o) => [o.name.toLowerCase(), o.code]));
+    const out = new Map<string, string>(Object.entries(ISO3_EXCEPTIONS));
+    for (const c of countryData?.countries ?? []) {
+      const iso2 = byName.get(c.name.toLowerCase());
+      if (iso2 && !out.has(c.code)) out.set(c.code, iso2);
+    }
+    return out;
+  }, [countryOptions, countryData]);
+  const focusIso3 = focusCountry ? [...iso2ByIso3].find(([, v]) => v === focusCountry)?.[0] ?? null : null;
+  const focusOnCountry = useCallback(
+    (iso3: string) => {
+      const code = iso2ByIso3.get(iso3);
+      if (!code || !countryOptions.some((o) => o.code === code)) {
+        pickCountry(iso3, true, false);
+        return;
+      }
+      setFocusCountry(code);
+      setCompanyId(null);
+      setSelectedId(null);
+      setOverlay(null);
+      setTab('explore');
+      setLayers((l) => (l.mode === 'world' ? { ...l, mode: 'regions' } : l));
+      setPanelOpen(true);
+      limitSheet('half');
+      // to where its fields are – the outline would take in Svalbard, Alaska or overseas territories
+      const box = coreBox(searchEntriesRef.current.filter((e) => e.kind === 'field' && e.country === code).map((e) => e.bbox));
+      if (box) setFlyTo({ bbox: box, key: Date.now() });
+      else flyToCountry(iso3);
+    },
+    [setPanelOpen, limitSheet, flyToCountry, iso2ByIso3, countryOptions, pickCountry],
   );
   const flyRegion = useCallback((id: string) => {
     limitSheet('half');
@@ -612,7 +671,7 @@ export default function App() {
     if (p.type === 'feature') pick(p.entry.id, p.entry);
     else if (p.type === 'well') pick(p.id);
     else if (p.type === 'company') pickCompany(p.entry.id, p.entry);
-    else if (p.type === 'country') pickCountry(p.code, true, false);
+    else if (p.type === 'country') focusOnCountry(p.code);
     else if (p.type === 'region') {
       setTab('explore');
       setSelectedId(null);
@@ -620,7 +679,7 @@ export default function App() {
       setPanelOpen(true);
       flyRegion(p.id);
     }
-  }, [pick, pickCompany, pickCountry, flyRegion, setPanelOpen]);
+  }, [pick, pickCompany, focusOnCountry, flyRegion, setPanelOpen]);
 
   const selectedRegion = selected && typeof selected.region === 'string' ? selected.region : (selectedId && regionOfId(selectedId)) || 'no';
 
@@ -698,6 +757,7 @@ export default function App() {
         flyTo={flyTo}
         onHover={setHover}
         companyShares={companyShares}
+        focus={focus}
         history={historyOn && historyData ? { data: historyData, year: hist.year, fuel: hist.fuel, eventId: activeEvent?.id ?? null } : null}
         onPickEvent={pickEvent}
         dataVersion={dataVersion}
@@ -763,18 +823,31 @@ export default function App() {
         )}
         {company && (
           <div className="focus-chip">
-            Showing fields of <b>{company.short}</b>
-            <button onClick={() => setCompanyId(null)} aria-label="Clear company focus">✕</button>
+            <button className="chip-link" onClick={() => pickCompany(company.id)} title="Company profile">
+              <b>{company.short}</b>
+            </button>
+            <span className="chip-more">
+              {' '}· {company.fields.length} field{company.fields.length === 1 ? '' : 's'} · {fmtKboed(msm3ToKboed(company.equity12, 365))} equity
+            </span>
+            <button onClick={() => setCompanyId(null)} aria-label="Clear company focus" title="Show everything again">✕</button>
           </div>
         )}
-        {!company && historyOn && (
+        {!company && focusCountry && (
+          <div className="focus-chip">
+            <b>{countryName(focusCountry)}</b>
+            <span className="chip-more"> · infrastructure in the country</span>{' '}
+            {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)}>Energy &amp; trade ›</button>}
+            <button onClick={() => setFocusCountry(null)} aria-label="Clear country focus" title="Show everything again">✕</button>
+          </div>
+        )}
+        {!focus && historyOn && (
           <div className="focus-chip">
             <b>History · {hist.year}</b>{' '}
             <span className="chip-more">{hist.year < timelineTo ? '· only infrastructure dated to this year or earlier is shown' : '· present day'}</span>
             <button onClick={() => openTab('explore')} aria-label="Back to today" title="Back to today">✕</button>
           </div>
         )}
-        {!company && !historyOn && layers.mode !== 'regions' && (
+        {!focus && !historyOn && layers.mode !== 'regions' && (
           <div className="focus-chip">
             <b>World energy</b>{' '}
             <span className="chip-more">{layers.mode === 'world' ? '· infrastructure hidden' : '· on top of infrastructure'}</span>
@@ -1000,6 +1073,24 @@ function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
     note: [...new Set(files.map((file) => file.note))].join(' '),
     companies: companies.sort((a, b) => b.equity12 - a.equity12),
   };
+}
+
+/** The box around most of `boxes` – the outer 3 % on each side left out, so a far-off outlier doesn't count. */
+function coreBox(boxes: [number, number, number, number][]): [number, number, number, number] | null {
+  if (!boxes.length) return null;
+  const q = (i: number, p: number) => {
+    const v = boxes.map((b) => b[i]).sort((a, b) => a - b);
+    return v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))];
+  };
+  return [q(0, 0.03), q(1, 0.03), q(2, 0.97), q(3, 0.97)];
+}
+
+/** ISO3 → the ISO2 the infrastructure data uses, where the country names differ between the two sources */
+const ISO3_EXCEPTIONS: Record<string, string> = { GBR: 'UK', CIV: 'CI', COG: 'CG', MMR: 'MM', TUR: 'TR', BIH: 'BA', TTO: 'TT' };
+
+/** "1.4 Mboe/d" / "85 kboe/d" */
+function fmtKboed(v: number): string {
+  return v >= 1000 ? `${fmt(v / 1000, 1)} Mboe/d` : `${fmt(v, 0)} kboe/d`;
 }
 
 /** Bounding box of a circle of `km` around a point. */
