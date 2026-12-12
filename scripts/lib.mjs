@@ -68,7 +68,8 @@ export async function arcgisQuery(layerUrl, { outFields = '*', where = '1=1', ge
   return all;
 }
 
-export function parseCsv(text) {
+/** Minimal RFC 4180 parser; `sep` is ',' by default (';' for many European/Brazilian exports). */
+export function parseCsv(text, sep = ',') {
   const rows = [];
   let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -78,7 +79,7 @@ export function parseCsv(text) {
       else if (c === '"') q = false;
       else cell += c;
     } else if (c === '"') q = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === sep) { row.push(cell); cell = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(cell); rows.push(row); row = []; cell = '';
