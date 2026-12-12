@@ -33,6 +33,7 @@ import vtpbf from 'vt-pbf';
 import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
 import { basinOf, subunitIds } from './basins.mjs';
+import { browseRecord, buildBrowse } from './browse.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
 import { niceName, sameName } from '../src/lib/names.mjs';
 import { isMain, makeLog } from './lib.mjs';
@@ -366,6 +367,8 @@ export async function build({ ifMissing = false } = {}) {
   let anchored = 0;
   /** slim global search index: named features of every region + companies (see searchRecord) */
   const search = [];
+  /** rows of the Explore lists (scripts/browse.mjs) */
+  const browse = [];
   const companies = new Map();
   for (const region of regions) {
     const lookup = { main: [], wells: [] };
@@ -432,6 +435,8 @@ export async function build({ ifMissing = false } = {}) {
           if (!spec.lookupFile) {
             const rec = searchRecord(lp, b);
             if (rec) search.push(rec);
+            const row = browseRecord(lp, b);
+            if (row) browse.push(row);
           }
         }
       }
@@ -496,6 +501,10 @@ export async function build({ ifMissing = false } = {}) {
   // (fetch-gem marks them with `sub`; snapshots from before that are matched here by the same name rule)
   const subunits = new Set([...producing.filter((pt) => pt.sub).map((pt) => pt.id), ...subunitIds(producing).keys()]);
   const counted = producing.filter((pt) => !subunits.has(pt.id));
+  const browseFile = buildBrowse(browse, subunits);
+  const browseJson = JSON.stringify(browseFile);
+  await writeFile(path.join(STAGE, 'lookup', 'browse.json'), browseJson);
+  log(`browse index: ${['fields', 'discoveries', 'facilities', 'pipelines'].map((k) => `${k} ${browseFile[k].length}`).join(', ')} · ${Math.round(gzipSync(browseJson).length / 1e3)} kB gzip`);
   // the density glow: installations (n) and production (p, kboe/d) per cell – production is what shows where the
   // big basins are; counting installations alone made well-documented areas (US, North Sea) outshine the Gulf
   const prodCells = new Map();

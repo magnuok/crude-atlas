@@ -20,6 +20,8 @@ interface Props {
   /** the map is limited to some countries (Layers → Filters → Countries) */
   countryFilter?: { names: string[] } | null;
   onClearCountries?: () => void;
+  /** back to the Explore start page */
+  onBack?: () => void;
 }
 
 /** "In view": what the map currently shows – production, largest fields and operators, and the data regions behind it. */
@@ -28,7 +30,7 @@ const kb = (oe12: number) => {
   return fmt(v, v > 0 && v < 10 ? 1 : 0);
 };
 
-export default function Explore({ view, summaries, onPick, onPickField, onFlyRegion, nearMe, countryFilter, onClearCountries }: Props) {
+export default function Explore({ view, summaries, onPick, onPickField, onFlyRegion, nearMe, countryFilter, onClearCountries, onBack }: Props) {
   const [regionId, setRegionId] = useState<string | null>(null);
   if (regionId && summaries[regionId]) {
     return <Overview summary={summaries[regionId]} onPick={onPick} onBack={() => setRegionId(null)} onShowOnMap={() => onFlyRegion(regionId)} />;
@@ -50,6 +52,7 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
 
   return (
     <div className="panel-body explore">
+      {onBack && <button className="back" onClick={onBack}>← Explore</button>}
       {countryFilter && (
         <div className="country-banner">
           <div><b>{countryFilter.names.length <= 3 ? countryFilter.names.join(', ') : `${countryFilter.names.length} countries`}</b></div>
