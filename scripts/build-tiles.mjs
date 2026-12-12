@@ -108,7 +108,9 @@ const RANKED = {
           (/SATELLITE-DETECTED/i.test(String(p.type ?? '')) ? 0 : 10),
   },
   // diameter in inches; named trunk lines and long lines first
-  pipelines: { perTile: 64, maxZoom: 7, score: (p, b) => (Number(p.dimension) || 0) + (p.label ? 40 : 0) + Math.min(60, Math.hypot(b[2] - b[0], b[3] - b[1]) * 10) },
+  // none at world zoom (z 0–2: the basins tell that story); from z 3 every tile – every continent – has its own top 64.
+  // Planned and proposed lines are hidden on the map unless "Shut down" is on: they take no ranking slot.
+  pipelines: { perTile: 64, minZoom: 3, maxZoom: 7, unranked: (p) => String(p.phase ?? '').toUpperCase() !== 'IN SERVICE', unrankedMinzoom: 6, score: (p, b) => (Number(p.dimension) || 0) + (p.label ? 40 : 0) + Math.min(60, Math.hypot(b[2] - b[0], b[3] - b[1]) * 10) },
   // flared volume (million m³ in the latest year)
   flares: { perTile: 40, maxZoom: 7, score: (p) => Number(p.latest) || 0 },
   // Mt CO₂e in the latest year
@@ -132,10 +134,10 @@ function hash(id) {
 }
 
 /** items: { score, lon, lat, id } → minimum zoom per item (same order). */
-function rankedMinzooms(items, { perTile, maxZoom }) {
+function rankedMinzooms(items, { perTile, maxZoom, minZoom = 0 }) {
   const out = new Array(items.length).fill(maxZoom);
   const order = items.map((it, i) => ({ i, s: it.score + hash(it.id) * 1e-6 })).sort((a, b) => b.s - a.s);
-  for (let z = 0; z < maxZoom; z++) {
+  for (let z = minZoom; z < maxZoom; z++) {
     const taken = new Map(); // tile → features ranked so far (all of them, also those already in)
     for (const { i } of order) {
       const k = tileOf(items[i].lon, items[i].lat, z);
@@ -476,12 +478,15 @@ export async function build({ ifMissing = false } = {}) {
       return { id: String(p.id ?? ''), lon: (b[0] + b[2]) / 2, lat: (b[1] + b[3]) / 2, score: spec.score(p, b) };
     });
     // shut-down / removed features stay out of the ranking (hidden unless "Show shut down" is on)
-    const active = items.map((it, i) => i).filter((i) => !list[i].inactive && Number.isFinite(items[i].lon));
+    const unranked = (i) => list[i].inactive || !!spec.unranked?.(list[i].p);
+    const active = items.map((it, i) => i).filter((i) => !unranked(i) && Number.isFinite(items[i].lon));
     const zooms = rankedMinzooms(active.map((i) => items[i]), spec);
     const zoomOf = new Map(active.map((i, j) => [i, zooms[j]]));
     const hist = {};
     list.forEach(({ feature, p, inactive }, i) => {
-      const z = inactive ? minzoomOf(LAYERS[layer], p) : zoomOf.get(i) ?? LAYERS[layer].minzoom(p);
+      const z = inactive
+        ? minzoomOf(LAYERS[layer], p)
+        : zoomOf.get(i) ?? Math.max(spec.minZoom ?? 0, spec.unranked?.(p) ? spec.unrankedMinzoom ?? 0 : 0, LAYERS[layer].minzoom(p));
       hist[z] = (hist[z] ?? 0) + 1;
       add(layer, feature, z);
     });

@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { LABEL_FONT } from './basemap';
+import { TERMINALS } from '../config/terminals';
 
 /**
  * The zoomed-out overview: one labelled bubble per big producing basin ("Permian Basin · 12.2 Mboe/d"),
@@ -52,6 +53,41 @@ export function basinFeatures(file: BasinsFile): GeoJSON.FeatureCollection {
       properties: { id: b.id, name: b.name, kboed: b.kboed, value: fmtMboed(b.kboed), fields: b.fields, top: b.top.join(', '), bb: b.bbox.join(',') } satisfies BasinFeatureProps,
     })),
   };
+}
+
+export const TERMINAL_SOURCE = 'export-terminals';
+export const TERMINAL_LAYER_IDS = ['terminals-icon'];
+
+/** The largest export terminals and LNG plants (src/config/terminals.ts) as points. */
+export function terminalFeatures(): GeoJSON.FeatureCollection<GeoJSON.Point, { name: string; kind: string; country: string }> {
+  return {
+    type: 'FeatureCollection',
+    features: TERMINALS.map((t) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [t.lon, t.lat] }, properties: { name: t.name, kind: t.kind, country: t.country } })),
+  };
+}
+
+/** Small terminal icons with names, at world zoom only (they hand over to the facilities with the basins). */
+export function terminalLayers(dark: boolean): LayerSpecification[] {
+  return [
+    {
+      id: 'terminals-icon',
+      type: 'symbol',
+      source: TERMINAL_SOURCE,
+      maxzoom: BASIN_UNTIL,
+      layout: {
+        'icon-image': ['match', ['get', 'kind'], 'lng', 'fc-lng', 'fc-terminal'] as unknown as ExpressionSpecification,
+        'icon-size': 0.5,
+        'icon-allow-overlap': true,
+        'text-field': ['step', ['zoom'], '', 2, ['get', 'name']] as unknown as ExpressionSpecification,
+        'text-font': LABEL_FONT,
+        'text-size': 10,
+        'text-offset': [0, 0.9],
+        'text-anchor': 'top',
+        'text-optional': true,
+      },
+      paint: { 'text-color': dark ? '#cbd5e1' : '#475569', 'text-halo-color': dark ? '#0b1020' : '#ffffff', 'text-halo-width': 1.2 },
+    },
+  ];
 }
 
 export function basinLayers(dark: boolean): LayerSpecification[] {

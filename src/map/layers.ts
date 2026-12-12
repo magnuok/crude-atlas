@@ -159,6 +159,7 @@ export function fieldFill(mode: LayerState['fieldColor'], inFocus?: ExpressionSp
   if (inFocus !== undefined) {
     return (inFocus === false ? COMPANY_GREY : ['case', inFocus, fieldFill(mode), COMPANY_GREY]) as unknown as ExpressionSpecification;
   }
+  if (mode === 'faint') return '#94a3b8' as unknown as ExpressionSpecification;
   if (mode === 'production') {
     return ['interpolate', ['linear'], ['coalesce', ['get', 'oe12'], 0], ...PROD_RAMP.flat()] as unknown as ExpressionSpecification;
   }
@@ -192,7 +193,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
   // size by capacity (kboe/d): 0.8× for a small terminal, up to 1.2× for the largest refineries and LNG plants
   const capScale = ['min', 1.2, ['+', 0.8, ['/', ['coalesce', ['get', 'cap'], 0], 1000]]];
 
-  return [
+  const specs: { group: LayerId; layer: LayerSpecification }[] = [
     // --- Infrastructure density – a glow where platforms and plants cluster, fading out as they appear -------
     {
       group: 'density',
@@ -233,6 +234,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
       group: 'grid',
       layer: {
         id: 'grid-line',
+        minzoom: ZOOM_RUNGS.closest,
         type: 'line',
         source: 'grid',
         paint: { 'line-color': dark ? '#334155' : '#94a3b8', 'line-width': 0.6, 'line-opacity': 0.8 },
@@ -244,7 +246,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         id: 'grid-label',
         type: 'symbol',
         source: 'grid',
-        minzoom: 5,
+        minzoom: ZOOM_RUNGS.closest,
         layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': textFont },
         paint: { 'text-color': dark ? '#64748b' : '#64748b' },
       },
@@ -254,6 +256,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
       group: 'licences',
       layer: {
         id: 'licences-fill',
+        minzoom: ZOOM_RUNGS.closest,
         type: 'fill',
         source: 'licences',
         paint: { 'fill-color': '#60a5fa', 'fill-opacity': hover(0.18, 0.05) },
@@ -263,6 +266,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
       group: 'licences',
       layer: {
         id: 'licences-line',
+        minzoom: ZOOM_RUNGS.closest,
         type: 'line',
         source: 'licences',
         paint: { 'line-color': '#60a5fa', 'line-width': selected(2.5, 0.8), 'line-opacity': 0.7 },
@@ -306,7 +310,9 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
           // with a company in focus: stronger the larger its share; fields it only operates at the usual strength
           'fill-opacity': company
             ? hover(0.9, ['case', inCompany, ['interpolate', ['linear'], ['to-number', ['feature-state', 'cshare'], 0], 0, 0.35, 100, 0.9], 0.6])
-            : hover(0.85, ['case', ['==', ['get', 'status'], 'Shut down'], 0.25, 0.6]),
+            : state.fieldColor === 'faint'
+              ? hover(0.5, 0.18)
+              : hover(0.85, ['case', ['==', ['get', 'status'], 'Shut down'], 0.25, 0.6]),
         },
       },
     },
@@ -330,6 +336,8 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         id: 'pipelines-line',
         type: 'line',
         source: 'pipelines',
+        // no pipelines at world zoom: from the region rung on (the tiles hold none below it either)
+        minzoom: ZOOM_RUNGS.region,
         filter: pipelines,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
@@ -365,6 +373,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
       group: 'wellbores',
       layer: {
         id: 'wellbores-circle',
+        minzoom: ZOOM_RUNGS.closest,
         type: 'circle',
         source: 'wellbores',
         paint: {
@@ -391,7 +400,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         id: 'subsea-halo',
         type: 'circle',
         source: 'facilities',
-        minzoom: 5,
+        minzoom: ZOOM_RUNGS.closest,
         filter: subsea,
         paint: {
           'circle-radius': 9,
@@ -407,7 +416,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         id: 'subsea-icon',
         type: 'symbol',
         source: 'facilities',
-        minzoom: 5,
+        minzoom: ZOOM_RUNGS.closest,
         filter: subsea,
         layout: {
           'icon-image': 'fc-subsea',
@@ -701,7 +710,15 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
       },
     },
   ];
+  // Emissions: the fields are only a faint background – no names competing with the flares
+  return state.fieldColor === 'faint' ? specs.filter((s) => s.layer.id !== 'fields-label') : specs;
 }
+
+/**
+ * The zoom ladder: what appears where, the same in every lens. World (below `region`): basin bubbles;
+ * region: fields, production, trunk pipelines; near: platforms and plants; closest: wells, subsea, licences.
+ */
+export const ZOOM_RUNGS = { region: 3, near: 4, closest: 7 } as const;
 
 /** Click priority: points first, then lines, then polygons. */
 export const INTERACTIVE_LAYERS = [
