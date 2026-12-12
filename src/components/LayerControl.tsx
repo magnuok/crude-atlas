@@ -106,14 +106,13 @@ export function LayersPanel({ state, onChange, extras = [], countryOptions = [],
         <button className={state.imagery === 'satellite' ? 'on' : ''} onClick={() => set({ imagery: 'satellite' })}>Satellite</button>
       </div>
 
-      <div className="sep" />
-      <TankerControls state={state} set={set} ais={ais} />
-
       {state.mode === 'world' && (
         <>
           <div className="sep" />
           <p className="small muted">The map shows world energy (country production, consumption and trade) – its settings are in the World energy tab.</p>
           <button className="btn" onClick={() => set({ mode: 'both' })}>Show fields &amp; platforms too</button>
+          <div className="sep" />
+          <TankerControls state={state} set={set} ais={ais} />
         </>
       )}
 
@@ -133,6 +132,10 @@ export function LayersPanel({ state, onChange, extras = [], countryOptions = [],
               <span>Shut down / removed</span>
             </label>
           </details>
+
+          {/* live ships after the infrastructure: most visits are about fields and platforms */}
+          <div className="sep" />
+          <TankerControls state={state} set={set} ais={ais} />
 
           <div className="sep" />
           <div className="kicker">Colour fields by</div>

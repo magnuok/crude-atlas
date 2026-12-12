@@ -147,6 +147,12 @@ export default function App() {
   /** "About the data" – ?tab=data, also the old link to the Data tab */
   const [aboutOpen, setAboutOpen] = useState(params.get('tab') === 'data');
   const [layersOpenDesktop, setLayersOpenDesktop] = useState(false);
+  useEffect(() => {
+    if (!layersOpenDesktop) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setLayersOpenDesktop(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [layersOpenDesktop]);
   const [companyId, setCompanyId] = useState<string | null>(params.get('company'));
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
   /** country in focus on the map (from search): its infrastructure in colour, the rest dimmed */
@@ -431,6 +437,7 @@ export default function App() {
   };
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {
+    setLayersOpenDesktop(false);
     if (panelOpenDesktop && tab === next && !selectedId && !overlay) {
       setPanelOpenDesktop(false);
       return;
@@ -443,6 +450,8 @@ export default function App() {
   };
 
   const select = useCallback((p: BaseProps | null) => {
+    // a click on the map closes the layers drop-down (desktop) – it covered the map until closed by hand
+    setLayersOpenDesktop(false);
     clicked.current = p;
     setSelectedId(p?.id ?? null);
     if (p) setPanelOpen(true);
