@@ -137,6 +137,8 @@ export interface Company {
   operatedFields: number;
   fields: CompanyField[];
   yearly: { y: number; oe: number }[];
+  /** the names this company appears under in the sources (merged into one group, src/lib/companyGroups.mjs) */
+  members?: string[];
 }
 export interface CompaniesFile {
   cutoff: string;

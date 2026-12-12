@@ -28,6 +28,7 @@ import { countryName, type CountryOption } from './lib/countryNames';
 import { loadBasins, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex } from './lib/tiles';
 import type { BasinsFile } from './map/basins';
 import { loadSearchMain, loadSearchMore, searchEntry, type SearchEntry } from './lib/search';
+import { groupOf } from './lib/companyGroups.mjs';
 import { invalidateData, loadCompanies, loadCountries, loadCountryOutlines, loadHistory, loadSummary } from './lib/data';
 import type { BaseProps, CompaniesFile, Company, CountriesFile, HistoryFile, HistoryState, LayerState, MapMode, Summary, ViewStats, WorldLayers } from './types';
 
@@ -278,6 +279,12 @@ export default function App() {
   }, [dataVersion, companiesWanted]);
   const viewRegionKey = view?.regions.map((r) => r.id).sort().join(',') ?? '';
   const allCompanies = useMemo(() => (companyFiles ? mergeCompanies(Object.values(companyFiles)) : null), [companyFiles]);
+  // links from before company groups name a legal entity (?company=equinor-energy-as): go to its group
+  useEffect(() => {
+    if (!companyId || !companyFiles || !allCompanies || allCompanies.companies.some((c) => c.id === companyId)) return;
+    const entity = Object.values(companyFiles).flatMap((f) => f.companies).find((c) => c.id === companyId);
+    if (entity) setCompanyId(groupOf(entity.name).id);
+  }, [companyId, companyFiles, allCompanies]);
   const companies = useMemo(() => {
     if (!companyFiles || companyScope === 'world' || !viewRegionKey) return allCompanies;
     return mergeCompanies(viewRegionKey.split(',').map((r) => companyFiles[r]).filter(Boolean));
@@ -952,33 +959,46 @@ function bbox(g: GeoJSON.Geometry): [number, number, number, number] {
   return [w, s, e, n];
 }
 
+/**
+ * The companies of several regions as one list, with every company merged into its group: "Equinor Energy
+ * AS", "Equinor UK Limited" and "Equinor Canada" become one "Equinor". A field held by two members of a
+ * group counts once, with their shares added.
+ */
 function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
-  if (files.length === 1) return files[0];
-  const merged = new Map<string, Company>();
+  const merged = new Map<string, Company & { byField: Map<string, Company['fields'][number]>; years: Map<number, number> }>();
   for (const file of files) {
     for (const company of file.companies) {
-      const previous = merged.get(company.id);
-      if (!previous) {
-        merged.set(company.id, company);
-        continue;
+      const g = groupOf(company.name);
+      if (!g.id) continue;
+      let m = merged.get(g.id);
+      if (!m) {
+        m = { id: g.id, name: g.name, short: g.name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], members: [], byField: new Map(), years: new Map() };
+        merged.set(g.id, m);
       }
-      const yearly = new Map<number, number>();
-      for (const row of [...previous.yearly, ...company.yearly]) yearly.set(row.y, (yearly.get(row.y) ?? 0) + row.oe);
-      merged.set(company.id, {
-        ...previous,
-        equity12: previous.equity12 + company.equity12,
-        operated12: previous.operated12 + company.operated12,
-        remainingNet: previous.remainingNet + company.remainingNet,
-        operatedFields: previous.operatedFields + company.operatedFields,
-        fields: [...previous.fields, ...company.fields].sort((a, b) => b.oe12 * b.share - a.oe12 * a.share),
-        yearly: [...yearly.entries()].sort((a, b) => a[0] - b[0]).map(([y, oe]) => ({ y, oe })),
-      });
+      m.equity12 += company.equity12;
+      m.operated12 += company.operated12;
+      m.remainingNet += company.remainingNet;
+      if (!m.members!.includes(company.name)) m.members!.push(company.name);
+      for (const row of company.yearly) m.years.set(row.y, (m.years.get(row.y) ?? 0) + row.oe);
+      for (const f of company.fields) {
+        const prev = m.byField.get(f.id);
+        m.byField.set(f.id, prev ? { ...prev, share: Math.min(100, prev.share + f.share), operator: prev.operator || f.operator } : { ...f });
+      }
     }
   }
+  const companies: Company[] = [...merged.values()].map(({ byField, years, ...c }) => {
+    const fields = [...byField.values()].sort((a, b) => b.oe12 * b.share - a.oe12 * a.share);
+    return {
+      ...c,
+      fields,
+      operatedFields: fields.filter((f) => f.operator).length,
+      yearly: [...years.entries()].sort((a, b) => a[0] - b[0]).map(([y, oe]) => ({ y, oe })),
+    };
+  });
   return {
     cutoff: [...new Set(files.map((file) => file.cutoff))].join(' / '),
     note: [...new Set(files.map((file) => file.note))].join(' '),
-    companies: [...merged.values()].sort((a, b) => b.equity12 - a.equity12),
+    companies: companies.sort((a, b) => b.equity12 - a.equity12),
   };
 }
 
