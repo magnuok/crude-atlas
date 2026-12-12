@@ -51,14 +51,14 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Script | `scripts/fetch-gem.mjs <region>|all` → `public/data/<region>/`; `npm run fetch:gem` rebuilds all regions |
 | Update | GOGET feed rebuilt daily from GEM's database; GEM publishes releases ~2×/year. Re-run `npm run fetch:gem` (delete `.cache/gem` to force re-download) |
 
-### ✅ Country production and consumption – Energy Institute / U.S. EIA via Our World in Data
+### ✅ Country production and consumption – U.S. EIA International Energy Statistics
 | | |
 |---|---|
-| Data | OWID's public fossil-fuels Grapher CSV, parameterized for annual oil and gas production and consumption |
-| Underlying sources | Energy Institute *Statistical Review of World Energy*; U.S. EIA data extends coverage and recent years. OWID documents processing and citations on its [fossil fuels page](https://ourworldindata.org/fossil-fuels) |
-| Measure | TWh/year, an energy-equivalent measure that allows oil and gas to be compared and summed; it is not a physical barrel or cubic-metre volume |
-| Coverage | 219 country/territory codes in the current snapshot; each series uses its latest available year, which can vary |
-| Licence | OWID charts/data CC BY 4.0; original source credits are included in the snapshot |
+| Data | EIA's international bulk file [`INTL.zip`](https://www.eia.gov/opendata/bulk/INTL.zip) (~25 MB zip, JSON lines; no API key). Series in quadrillion Btu, annual: `INTL.4415-1-<ISO3>-QBTU.A` / `4415-2` total energy production / consumption from petroleum and other liquids, `INTL.4413-1` / `4413-2` from natural gas |
+| Measure | TWh/year (quad Btu × 293.071), an energy-equivalent measure that allows oil and gas to be compared and summed; it is not a physical barrel or cubic-metre volume. EIA's "petroleum and other liquids" includes NGL, biofuels and refinery gain, so oil figures run ~5 % above the Energy Institute's (USA 10 778 vs 10 350 TWh in 2024) |
+| Coverage | 218 countries/territories with a value since 2000 (EIA aggregates such as World, OPEC and regions, and stopped entities such as East Germany, are dropped); each series uses its latest year (2024 in the Nov 2026 file) |
+| Licence | U.S. federal government data, public domain (the copyright field is "None" for every series) – replaced OWID / Energy Institute in Dec 2026 because the EI terms do not allow commercial reuse without permission |
+| Cache | `.cache/eia/INTL.zip`, re-downloaded when older than a week |
 | Script | `scripts/fetch-countries.mjs` → `public/data/countries.json`; run `npm run fetch:countries` |
 | In the app | Countries tab (rankings by production, consumption, net exports, net imports; country detail) and the **World energy → Producers & consumers** map layer: a choropleth of net balance / production / consumption for oil, gas or both, joined at runtime with the Natural Earth outlines below |
 
@@ -221,7 +221,7 @@ Production at field (or well) level is published by regulators. Priority order f
 | Kazakhstan, Russia, Africa, rest of Asia, Americas | rarely published at field level → GEM-based regions (`fetch-gem.mjs`: `cis`, `af`, `asia`, `ca`, `us`, `mx`, `sa`, `au`, `eu`) | annual | partial (GEM outlines, GEM pipelines, satellite platforms) | CC BY 4.0 | ✅ |
 
 Country-level production and consumption are shown in the Countries tab and as a world choropleth,
-and oil/gas trade flows as animated arcs, from the OWID and Energy Institute datasets described above.
+and oil/gas trade flows as animated arcs, from the EIA and Energy Institute datasets described above.
 
 **Company dimension:** national regulators publish licence shares (Sodir, NSTA, DEA, BOEM lease
 ownership, ANP). GEM adds parent-company mapping. Equity production in the app = field production ×

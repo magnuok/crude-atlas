@@ -5,7 +5,7 @@ import { LABEL_FONT } from './basemap';
 
 /**
  * Global "World energy" layers: a country choropleth (production / consumption / net balance from
- * Our World in Data) and animated oil & gas trade flows (Energy Institute). They are independent of
+ * U.S. EIA) and animated oil & gas trade flows (Energy Institute). They are independent of
  * the selected regions and are only loaded when switched on.
  */
 export const WORLD_SOURCES = {
@@ -52,7 +52,7 @@ export interface CountryFeatureProps extends CountryOutlineProps {
   hasGas: boolean;
 }
 
-/** Joins the Natural Earth outlines with the OWID energy table (both keyed on ISO3). */
+/** Joins the Natural Earth outlines with the EIA energy table (both keyed on ISO3). */
 export function buildCountriesData(
   outlines: GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, CountryOutlineProps>,
   energy: CountriesFile,

@@ -97,7 +97,7 @@ const ALL = [
 
   // ---- world energy (country level) -------------------------------------------------------
   {
-    id: 'countries', label: 'Country production & consumption – OWID / Energy Institute', kind: 'global', group: 'world',
+    id: 'countries', label: 'Country production & consumption – U.S. EIA', kind: 'global', group: 'world',
     script: './fetch-countries.mjs', outputs: ['countries.json'], staleAfterDays: 180,
   },
   {
