@@ -179,8 +179,14 @@ export function CompanyDetail({
       </div>
       <p className="small muted">
         Partner in <b>{c.fields.length}</b> fields, operator of <b>{c.operatedFields}</b>. Fields where the company holds a share are
-        highlighted on the map; bubble size = net production.
+        highlighted on the map with the facilities and pipelines it operates or that serve its fields; bubble size = net production.
       </p>
+      {(c.members?.length ?? 0) > 1 && (
+        <p className="small muted" title={c.members!.join('\n')}>
+          Listed in the sources as {c.members!.slice(0, 4).join(', ')}
+          {c.members!.length > 4 ? ` and ${c.members!.length - 4} more` : ''}.
+        </p>
+      )}
 
       {history.some((h) => h.v > 0) && (
         <>

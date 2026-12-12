@@ -137,6 +137,8 @@ export interface Company {
   operatedFields: number;
   fields: CompanyField[];
   yearly: { y: number; oe: number }[];
+  /** the names this company appears under in the sources (merged into one group, src/lib/companyGroups.mjs) */
+  members?: string[];
 }
 export interface CompaniesFile {
   cutoff: string;
@@ -331,6 +333,8 @@ export interface ViewStats {
   oe12: number;
   regions: { id: string; oe12: number; fields: number }[];
   operators: { name: string; oe12: number; fields: number }[];
+  /** the company or country in focus: only its fields are counted – a company's at its equity share */
+  focus?: { name: string; equity: boolean };
 }
 
 export interface ViewField {

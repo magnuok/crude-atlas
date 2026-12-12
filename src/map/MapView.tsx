@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { withFocus, type MapFocus } from './focus';
 import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
 import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, basinFeatures, basinLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
@@ -52,6 +53,8 @@ interface Props {
   onHover: (info: { name: string; sub: string; x: number; y: number } | null) => void;
   /** field id → company share (0–100) when a company is in focus */
   companyShares: Record<string, number> | null;
+  /** company or country in focus: the rest of the map is dimmed (focus.ts) */
+  focus?: MapFocus | null;
   /** null = timeline off */
   history: MapHistory | null;
   /** a storyline marker was clicked */
@@ -109,7 +112,7 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
+export default function MapView({ initialBounds, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
@@ -148,6 +151,10 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
   const appliedCountry = useRef<string | null>(null);
   const sharesRef = useRef(companyShares);
   sharesRef.current = companyShares;
+  const viewDirty = useRef(true);
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const focusKey = focus ? (focus.kind === 'company' ? `c:${focus.id}:${focus.fieldIds.length}` : `k:${focus.code}`) : '';
   const cb = useRef({ onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView });
   cb.current = { onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView };
   const imageryBtn = useRef<HTMLButtonElement | null>(null);
@@ -276,13 +283,13 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     });
 
     // what is in view: recomputed when the map comes to rest after a move or new tiles
-    let viewDirty = true;
-    map.on('moveend', () => { viewDirty = true; });
-    map.on('sourcedata', (e) => { if (e.sourceId === ATLAS && e.isSourceLoaded) viewDirty = true; });
+    viewDirty.current = true;
+    map.on('moveend', () => { viewDirty.current = true; });
+    map.on('sourcedata', (e) => { if (e.sourceId === ATLAS && e.isSourceLoaded) viewDirty.current = true; });
     map.on('idle', () => {
-      if (!viewDirty || !map.getSource(ATLAS)) return;
-      viewDirty = false;
-      const v = viewStats(map);
+      if (!viewDirty.current || !map.getSource(ATLAS)) return;
+      viewDirty.current = false;
+      const v = viewStats(map, focusRef.current, sharesRef.current);
       const key = v.regions.map((r) => r.id).join(',');
       if (key !== regionIdsRef.current.join(',')) {
         regionIdsRef.current = v.regions.map((r) => r.id);
@@ -322,7 +329,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
   /** The zoomed-out overview is on: basins below BASIN_UNTIL instead of hub bubbles, platform icons and tankers. */
   const overviewOn = () => {
     const state = layersRef.current;
-    return !!basinsRef.current?.basins.length && state.mode !== 'world' && !historyRef.current && state.visible.bubbles && clusteredView(state, !!sharesRef.current);
+    return !!basinsRef.current?.basins.length && state.mode !== 'world' && !historyRef.current && state.visible.bubbles && clusteredView(state, !!focusRef.current);
   };
 
   /** (Re)creates all sources & layers – called on style load and on layer state changes. */
@@ -330,7 +337,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     if (!styleReady.current) return;
     const state = layersRef.current;
     const history = historyRef.current;
-    const specs = buildLayers(state, !!sharesRef.current, history ? { year: history.year, present: history.data.to } : undefined);
+    const specs = buildLayers(state, focusRef.current, history ? { year: history.year, present: history.data.to } : undefined);
     const showRegions = state.mode !== 'world';
     // the timeline replaces the present-day world layers with its own bubbles
     const showWorld = state.mode !== 'regions' && !history;
@@ -365,7 +372,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     // world layers go underneath the regional data, the timeline on top
     const allSpecs = [
       ...worldSpecs.map((layer) => ({ group: 'world' as const, layer })),
-      ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(overview ? withOverview(layer) : layer) })) : []),
+      ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(withFocus(overview ? withOverview(layer) : layer, focusRef.current)) })) : []),
       ...(overview ? basinLayers(darkMap(state)).map((layer) => ({ group: 'bubbles' as const, layer })) : []),
       ...historySpecs.map((layer) => ({ group: 'history' as const, layer })),
     ];
@@ -485,9 +492,9 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     const history = historyRef.current;
     if (!history || !styleReady.current || !map.getSource(HISTORY_SOURCES.bubbles)) return;
     syncHistorySources(map, history);
-    const specs = buildLayers(layersRef.current, !!sharesRef.current, { year: history.year, present: history.data.to });
+    const specs = buildLayers(layersRef.current, focusRef.current, { year: history.year, present: history.data.to });
     for (const { layer } of specs) {
-      const l = toAtlas(layer);
+      const l = toAtlas(withFocus(layer, focusRef.current));
       if (map.getLayer(l.id) && 'filter' in l) map.setFilter(l.id, l.filter as FilterSpecification);
     }
   }
@@ -605,8 +612,11 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     } else {
       syncLayers(map);
     }
+    // Explore counts only what is in focus
+    viewDirty.current = true;
+    map.triggerRepaint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, !!companyShares, !!history, history?.fuel, basins]);
+  }, [layers, focusKey, !!history, history?.fuel, basins]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -788,7 +798,7 @@ function safeJson(v: string): unknown {
  * Fields in view, from the production bubbles in the loaded tiles (whatever layers are shown). At low
  * zoom the tiles hold only the larger fields (scripts/build-tiles.mjs), which carry almost all output.
  */
-function viewStats(map: MLMap): ViewStats {
+function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<string, number> | null = null): ViewStats {
   const b = map.getBounds();
   const w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
   const lonIn = (x: number) => {
@@ -811,11 +821,19 @@ function viewStats(map: MLMap): ViewStats {
     const [x, y] = f.geometry.coordinates;
     if (y < s || y > n || !lonIn(x)) continue;
     if (p.status === 'Shut down') continue;
+    // a company in focus: its fields at its equity share (and those it operates without one); a country: its fields
+    let oe12 = Number(p.oe12) || 0;
+    if (focus?.kind === 'country' && p.country !== focus.code) continue;
+    if (focus?.kind === 'company') {
+      const share = shares?.[id] ?? 0;
+      if (!(share > 0) && p.opg !== focus.id) continue;
+      oe12 *= share / 100;
+    }
     if (p.sub) {
-      if (Number(p.sub) === 1 && p.operator) parts.push({ oe12: Number(p.oe12) || 0, operator: String(p.operator) });
+      if (Number(p.sub) === 1 && p.operator) parts.push({ oe12, operator: String(p.operator) });
       continue;
     }
-    fields.push({ id, name: String(p.name ?? ''), hc: String(p.hc ?? ''), oe12: Number(p.oe12) || 0, operator: p.operator ? String(p.operator) : null, region: String(p.region ?? ''), country: p.country ? String(p.country) : null, lon: x, lat: y });
+    fields.push({ id, name: String(p.name ?? ''), hc: String(p.hc ?? ''), oe12, operator: p.operator ? String(p.operator) : null, region: String(p.region ?? ''), country: p.country ? String(p.country) : null, lon: x, lat: y });
   }
   fields.sort((a, b) => b.oe12 - a.oe12);
   const byRegion = new Map<string, { id: string; oe12: number; fields: number }>();
@@ -844,6 +862,7 @@ function viewStats(map: MLMap): ViewStats {
     oe12: fields.reduce((a, f) => a + f.oe12, 0),
     regions: [...byRegion.values()].sort((a, b) => b.oe12 - a.oe12 || b.fields - a.fields),
     operators: [...byOperator.values()].sort((a, b) => b.oe12 - a.oe12).slice(0, 10),
+    focus: focus ? { name: focus.name, equity: focus.kind === 'company' } : undefined,
   };
 }
 

@@ -138,6 +138,13 @@ of its fields ("Permian Basin · 10.8 Mboe/d", `tiles/lookup/basins.json`, a few
 lists its largest fields; a click flies in. Per-hub bubbles, platform icons and tankers take over from zoom 4. GEM units
 that are parts of another field (company assets, development phases) are left out of these and all other production
 sums (Explore, region totals, hub bubbles, company equity) so they are not counted twice. With a filter, a company in focus or the timeline the basins step aside and every field is shown on its own.
+**Company and country focus.** Searching a company or a country puts it in focus (`src/map/focus.ts`): its fields,
+the facilities and pipelines it operates or that serve its fields – or everything in the country – keep their colours,
+the rest of the map is dimmed to a backdrop and only the focus keeps its labels; *Explore* counts only the focus (a
+company's fields at its equity share). Company names from the different sources are merged into groups
+(`src/lib/companyGroups.mjs`: "Equinor Energy AS", "Equinor UK Limited", "Statoil ASA" → Equinor; a hand-made list for
+the ~50 largest, legal suffixes stripped for the rest; `node --test scripts/companyGroups.test.mjs`). The tiles carry
+`opg` (operator group) and, for facilities, `fid` (the field they serve) for this. Links: `?company=equinor`, `?focus=NO`.
 Zoomed out, a **density** heatmap (production per 0.25° cell, plus a weaker share for active platforms & plants, log-scaled)
 shows where the oil and gas come from and where the hidden detail is; it fades out by zoom 7 and can be switched off under *Layers*. Measured with an iPhone profile: whole world at start
 ≈ 350 kB of data, Norway ≈ 420 kB (before: 7.4 MB compressed / 44 MB parsed for the whole world).

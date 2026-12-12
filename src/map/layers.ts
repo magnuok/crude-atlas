@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { focusFilter, type MapFocus } from './focus';
 import { EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
 import type { LayerId, LayerState } from '../types';
 import { LABEL_FONT } from './basemap';
@@ -128,11 +129,11 @@ const fieldFilter = (state: LayerState, time?: TimeFilter): ExpressionSpecificat
   ] as unknown as ExpressionSpecification;
 
 /**
- * Zoomed out, production is shown merged (basins, then hubs) – unless a filter, a company in focus or the
+ * Zoomed out, production is shown merged (basins, then hubs) – unless a filter, a company or country in focus or the
  * timeline asks for the individual fields.
  */
-export const clusteredView = (state: LayerState, company: boolean, time?: TimeFilter) =>
-  !company && !time && (state.hcFilter ?? 'all') === 'all' && !state.minProductionKboed && !state.minAreaKm2 && !(state.countries?.length);
+export const clusteredView = (state: LayerState, focus: boolean, time?: TimeFilter) =>
+  !focus && !time && (state.hcFilter ?? 'all') === 'all' && !state.minProductionKboed && !state.minAreaKm2 && !(state.countries?.length);
 
 /** History mode: only show features that existed in `year` (at `present` everything is shown). */
 export interface TimeFilter {
@@ -153,9 +154,10 @@ function existedBy(time: TimeFilter | undefined, ...candidates: unknown[]): unkn
 const withTime = (filter: unknown, time: TimeFilter | undefined, ...candidates: unknown[]): ExpressionSpecification =>
   ['all', filter, existedBy(time, ...candidates)] as unknown as ExpressionSpecification;
 
-export function fieldFill(mode: LayerState['fieldColor'], company = false): ExpressionSpecification {
-  if (company) {
-    return ['case', inCompany, fieldFill(mode), COMPANY_GREY] as unknown as ExpressionSpecification;
+/** Field colour; with a company in focus (`inFocus`: its fields, see focus.ts) the other fields are grey. */
+export function fieldFill(mode: LayerState['fieldColor'], inFocus?: ExpressionSpecification | false): ExpressionSpecification {
+  if (inFocus !== undefined) {
+    return (inFocus === false ? COMPANY_GREY : ['case', inFocus, fieldFill(mode), COMPANY_GREY]) as unknown as ExpressionSpecification;
   }
   if (mode === 'production') {
     return ['interpolate', ['linear'], ['coalesce', ['get', 'oe12'], 0], ...PROD_RAMP.flat()] as unknown as ExpressionSpecification;
@@ -166,7 +168,8 @@ export function fieldFill(mode: LayerState['fieldColor'], company = false): Expr
 const textFont = LABEL_FONT;
 
 /** Map layers, grouped by UI layer id. Order = draw order (bottom first). */
-export function buildLayers(state: LayerState, company = false, time?: TimeFilter): { group: LayerId; layer: LayerSpecification }[] {
+export function buildLayers(state: LayerState, focus: MapFocus | null = null, time?: TimeFilter): { group: LayerId; layer: LayerSpecification }[] {
+  const company = focus?.kind === 'company';
   const dark = darkMap(state);
   const halo = dark ? '#0b1020' : '#ffffff';
   const text = dark ? '#e2e8f0' : '#1e293b';
@@ -182,7 +185,7 @@ export function buildLayers(state: LayerState, company = false, time?: TimeFilte
     ['get', 'startup'],
   );
   // merged bubbles only carry production, name and type: with a filter or a company in focus every field is shown on its own
-  const clustered = clusteredView(state, company, time);
+  const clustered = clusteredView(state, !!focus, time);
   const downstream = withTime(['all', ['in', ['get', 'category'], ['literal', DOWNSTREAM]], state.showInactive ? true : ['get', 'active']], time, ['get', 'startup']);
   // size by capacity (kboe/d): 0.8× for a small terminal, up to 1.2× for the largest refineries and LNG plants
   const capScale = ['min', 1.2, ['+', 0.8, ['/', ['coalesce', ['get', 'cap'], 0], 1000]]];
@@ -297,9 +300,10 @@ export function buildLayers(state: LayerState, company = false, time?: TimeFilte
         source: 'fields',
         filter: fields,
         paint: {
-          'fill-color': fieldFill(state.fieldColor, company),
+          'fill-color': fieldFill(state.fieldColor, company ? focusFilter('fields', focus) : undefined),
+          // with a company in focus: stronger the larger its share; fields it only operates at the usual strength
           'fill-opacity': company
-            ? hover(0.9, ['case', inCompany, ['interpolate', ['linear'], ['to-number', ['feature-state', 'cshare'], 0], 0, 0.35, 100, 0.9], 0.25])
+            ? hover(0.9, ['case', inCompany, ['interpolate', ['linear'], ['to-number', ['feature-state', 'cshare'], 0], 0, 0.35, 100, 0.9], 0.6])
             : hover(0.85, ['case', ['==', ['get', 'status'], 'Shut down'], 0.25, 0.6]),
         },
       },

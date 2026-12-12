@@ -69,7 +69,7 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
         </div>
       )}
 
-      <div className="kicker">In view</div>
+      <div className="kicker">In view{view?.focus ? ` · ${view.focus.name} only` : ''}</div>
       <h2>{place}</h2>
       {view && view.regions.length === 0 ? (
         <p className="muted">No oil or gas fields in this part of the map. Zoom out, or search for a field, company or country.</p>
@@ -78,11 +78,11 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
           <div className="tiles">
             <div className="tile big">
               <div className="tile-v">{kboed >= 1000 ? fmt(kboed / 1000, 2) : fmt(kboed, 0)}</div>
-              <div className="tile-l">{kboed >= 1000 ? 'million boe/d' : 'kboe/d'} produced</div>
+              <div className="tile-l">{kboed >= 1000 ? 'million boe/d' : 'kboe/d'} {view.focus?.equity ? 'equity production' : 'produced'}</div>
             </div>
             <div className="tile">
               <div className="tile-v">{fmt(view.producing, 0)}</div>
-              <div className="tile-l">producing fields</div>
+              <div className="tile-l">producing fields{view.focus?.equity ? ' with a share' : ''}</div>
             </div>
             <div className="tile">
               <div className="tile-v">{fmt(view.countries, 0)}</div>
@@ -93,7 +93,7 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
 
           {top.length > 0 && (
             <>
-              <h3>Largest fields here <span className="muted small">(kboe/d, last 12 months)</span></h3>
+              <h3>Largest fields here <span className="muted small">({view.focus?.equity ? `${view.focus.name}'s share, ` : ''}kboe/d, last 12 months)</span></h3>
               <ol className="rank">
                 {top.map((f) => (
                   <li key={f.id} onClick={() => onPickField(f)}>
@@ -111,7 +111,7 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
             </>
           )}
 
-          {view.operators.length > 1 && (
+          {view.operators.length > 1 && !view.focus?.equity && (
             <>
               <h3>Largest operators here <span className="muted small">(gross, kboe/d)</span></h3>
               <ol className="rank static">

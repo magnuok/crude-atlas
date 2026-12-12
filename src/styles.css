@@ -278,6 +278,10 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .portfolio li:hover { background: var(--hover); }
 .focus-chip { background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 999px; padding: 6px 8px 6px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 .focus-chip button { background: var(--hover); border: 0; color: var(--text); border-radius: 50%; width: 22px; height: 22px; cursor: pointer; }
+.focus-chip { gap: 4px; }
+.focus-chip button.chip-link { width: auto; height: auto; border-radius: 6px; background: none; padding: 2px 4px; font: inherit; color: var(--accent, #60a5fa); }
+.focus-chip button.chip-link b { color: var(--text); }
+.focus-chip button.chip-link:hover { background: var(--hover); }
 .gallery { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 2px; scroll-snap-type: x mandatory; padding-bottom: 4px; }
 .gallery-item { flex: none; width: 168px; height: 112px; padding: 0; border: 0; border-radius: 9px; overflow: hidden; cursor: zoom-in; background: var(--card); scroll-snap-align: start; }
 .gallery-item:first-child { width: 100%; max-width: 368px; height: 190px; }
@@ -409,6 +413,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   /* --- focus chip under the search box --- */
   .focus-chip { max-width: 100%; font-size: 12.5px; padding: 4px 6px 4px 12px; min-height: 40px; border-radius: 14px; line-height: 1.3; }
   .focus-chip button { width: 30px; height: 30px; flex: none; }
+  .focus-chip button.chip-link { width: auto; height: auto; flex: initial; }
 
   /* --- map controls ride on top of the sheet --- */
   .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 0px); transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
