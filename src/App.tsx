@@ -759,7 +759,8 @@ export default function App() {
         onPickEvent={pickEvent}
         dataVersion={dataVersion}
         vessels={ais.data}
-        bottomInset={mobile ? sheet.height : 0}
+        // the history timeline floats above the sheet: flights keep their target clear of both
+        bottomInset={mobile ? sheet.height + (historyOn ? 72 : 0) : 0}
         userLocation={geo.location}
         locateStatus={geo.status}
         onLocate={onLocate}
