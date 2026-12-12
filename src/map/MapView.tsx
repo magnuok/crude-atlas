@@ -32,6 +32,8 @@ export interface MapHistory {
 interface Props {
   /** where the map starts when the URL has no #map= position */
   initialBounds: [number, number, number, number];
+  /** with a point as initialBounds: start there at this zoom */
+  initialZoom?: number;
   /** px of the map covered on the left by the side panel (desktop) */
   leftInset?: number;
   /** what is in view (fields, production, regions) – reported when the map comes to rest */
@@ -114,7 +116,7 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
+export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
@@ -190,7 +192,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
       style: styleFor(layers),
       // a shared #map= position wins; read once at load, since a first map instance (React strict mode)
       // rewrites the hash with its own start view before the real one is created
-      ...(START_CAMERA ? { center: START_CAMERA.center, zoom: START_CAMERA.zoom, bearing: START_CAMERA.bearing, pitch: START_CAMERA.pitch } : { bounds: initialBounds }),
+      ...(START_CAMERA ? { center: START_CAMERA.center, zoom: START_CAMERA.zoom, bearing: START_CAMERA.bearing, pitch: START_CAMERA.pitch } : initialZoom != null ? { center: [initialBounds[0], initialBounds[1]] as [number, number], zoom: initialZoom } : { bounds: initialBounds }),
       fitBoundsOptions: { padding: desktop ? { top: 110, bottom: 40, left: leftRef.current + 40, right: 40 } : { top: 120, bottom: insetRef.current + 20, left: 16, right: 16 } },
       // phones: no accidental rotation/tilt with two fingers, and keep the canvas light on retina screens
       pitchWithRotate: desktop,
