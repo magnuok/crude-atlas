@@ -19,6 +19,7 @@ export const BASINS = [
   { id: 'appalachia', name: 'Appalachia (Marcellus)', box: [-84.5, 37, -74, 43.5] },
   { id: 'rockies', name: 'Rocky Mountains', box: [-112.5, 35, -102, 45.5] },
   { id: 'wcsb', name: 'Western Canada', box: [-125, 49, -99, 60.5] },
+  { id: 'grandbanks', name: 'Grand Banks (Newfoundland)', box: [-53, 44, -45, 49.5] },
   { id: 'northslope', name: 'Alaska North Slope', box: [-166, 68, -140, 72.5] },
   { id: 'campeche', name: 'Campeche (Mexico)', box: [-95.5, 17, -89.5, 21.8] },
   // --- South America ---------------------------------------------------------------------------------------
