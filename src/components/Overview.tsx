@@ -1,3 +1,4 @@
+import { niceName } from '../lib/names.mjs';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { Summary } from '../types';
@@ -65,7 +66,7 @@ export default function Overview({ summary, onPick, onBack, onShowOnMap }: Props
           <li key={f.id} onClick={() => onPick(f.id)}>
             <span className="rank-name">
               <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
-              {f.name}
+              {niceName(f.name)}
             </span>
             <span className="rank-bar">
               <span style={{ width: `${(f.oe12 / max) * 100}%`, background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />

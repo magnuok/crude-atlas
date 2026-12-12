@@ -1,3 +1,4 @@
+import { niceName, niceOperator, niceText } from './names.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
@@ -202,12 +203,15 @@ function bboxDistanceOk(g: GeoJSON.Geometry, project: (c: number[]) => [number, 
 }
 
 function describe(p: BaseProps): string {
-  const s = (v: unknown) => (typeof v === 'string' && v ? v : null);
+  const s = (v: unknown) => (typeof v === 'string' && v ? niceText(v) : null);
+  // "Onshore facility · in service": only the first part starts with a capital (codes like FPSO stay)
+  const join = (parts: (string | null)[]) =>
+    parts.filter(Boolean).map((x, i) => (i && /^\p{Lu}\p{Ll}/u.test(x!) ? x!.charAt(0).toLowerCase() + x!.slice(1) : x)).join(' · ');
   switch (p.kind) {
-    case 'field': return [s(p.hc) ?? s(p.hcType), s(p.status)].filter(Boolean).join(' · ') || 'Field';
-    case 'discovery': return ['Discovery', s(p.hc) ?? s(p.hcType)].filter(Boolean).join(' · ');
-    case 'facility': return [s(p.category) === 'subsea' ? 'Subsea' : s(p.type) ?? s(p.category) ?? 'Facility', s(p.phase)].filter(Boolean).join(' · ');
-    case 'pipeline': return ['Pipeline', s(p.medium)].filter(Boolean).join(' · ');
+    case 'field': return join([s(p.hc) ?? s(p.hcType), s(p.status)]) || 'Field';
+    case 'discovery': return join(['Discovery', s(p.hc) ?? s(p.hcType)]);
+    case 'facility': return join([s(p.category) === 'subsea' ? 'Subsea' : s(p.type) ?? s(p.category) ?? 'Facility', s(p.phase)]);
+    case 'pipeline': return join(['Pipeline', s(p.medium)]);
     default: return p.kind;
   }
 }
@@ -270,9 +274,9 @@ export async function findNearby(loc: { lon: number; lat: number }, radiusKm: nu
             id: p.id,
             region: String(p.region ?? ''),
             kind: p.kind,
-            name: p.name || (p.kind === 'facility' ? 'Unnamed platform' : 'Unnamed'),
+            name: niceName(p.name) || (p.kind === 'facility' ? 'Unnamed platform' : 'Unnamed'),
             detail: describe(p),
-            operator: p.operator ?? null,
+            operator: p.operator ? niceOperator(p.operator) : null,
             km,
             bearing: hit.inside ? null : ((Math.atan2(hit.p[0], hit.p[1]) * 180) / Math.PI + 360) % 360,
             inside: hit.inside,

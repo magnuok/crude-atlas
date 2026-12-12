@@ -1,3 +1,4 @@
+import { niceName } from '../lib/names.mjs';
 import { useState } from 'react';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { regionById } from '../config/regions';
@@ -49,18 +50,6 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
 
   return (
     <div className="panel-body explore">
-      {nearMe && (
-        <div className="near-prompt">
-          <div className="near-prompt-text">
-            <b>What's around you?</b>
-            <div className="small muted">See the nearest fields, platforms and pipelines – with distance and direction.</div>
-          </div>
-          <div className="near-prompt-actions">
-            <button className="btn primary" onClick={nearMe.onStart}>Show near me</button>
-            <button className="btn" onClick={nearMe.onDismiss}>Not now</button>
-          </div>
-        </div>
-      )}
       {countryFilter && (
         <div className="country-banner">
           <div><b>{countryFilter.names.length <= 3 ? countryFilter.names.join(', ') : `${countryFilter.names.length} countries`}</b></div>
@@ -90,6 +79,14 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
             </div>
           </div>
           {view.zoom < 4 && <p className="small muted">Zoomed out the map shows the larger fields only; smaller ones appear as you zoom in.</p>}
+          {/* a one-line offer under the numbers: the panel opens on what is in view, not on a prompt */}
+          {nearMe && (
+            <div className="near-prompt">
+              <span className="near-prompt-text">📍 Fields and platforms near you</span>
+              <button className="btn small primary" onClick={nearMe.onStart}>Show</button>
+              <button className="near-prompt-x" onClick={nearMe.onDismiss} aria-label="Not now" title="Not now">✕</button>
+            </div>
+          )}
 
           {top.length > 0 && (
             <>
@@ -99,7 +96,7 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
                   <li key={f.id} onClick={() => onPickField(f)}>
                     <span className="rank-name">
                       <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
-                      {f.name}
+                      {niceName(f.name)}
                     </span>
                     <span className="rank-bar">
                       <span style={{ width: `${(f.oe12 / max) * 100}%`, background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />

@@ -67,6 +67,17 @@ const DEFAULT_LAYERS: LayerState = {
 };
 
 const WORLD_BBOX: [number, number, number, number] = [-170, -55, 180, 75];
+/**
+ * A portrait phone cannot show the whole world: the map never zooms out further than the world's height, and
+ * fitting WORLD_BBOX centred it on 0°, cut the Americas and filled the bottom with Antarctica. Phones start
+ * a little closer, from the Americas to the Gulf, further north (a point with a zoom, as flyTo takes it).
+ */
+const PHONE_WORLD = { center: [-32, 22] as [number, number], zoom: 0.45 };
+const phonePortrait = () => window.innerWidth <= 800 && window.innerHeight > window.innerWidth;
+const worldBbox = (): [number, number, number, number] =>
+  phonePortrait() ? [PHONE_WORLD.center[0], PHONE_WORLD.center[1], PHONE_WORLD.center[0], PHONE_WORLD.center[1]] : WORLD_BBOX;
+/** "Show the whole world" as a flyTo target */
+const worldFly = () => ({ bbox: worldBbox(), key: Date.now(), ...(phonePortrait() ? { zoom: PHONE_WORLD.zoom } : {}) });
 const ALL_REGION_IDS = REGIONS.filter((r) => r.available).map((r) => r.id);
 /** Width of the navigation rail and the side panel on desktop (px) – keep in step with styles.css. */
 const RAIL_W = 72;
@@ -122,7 +133,7 @@ const regionOfId = (id: string) => {
 /** Where the map starts without a #map= position: old ?region= links frame those regions, else the world. */
 function startBounds(params: URLSearchParams): [number, number, number, number] {
   const requested = (params.get('region') ?? '').split(',').filter((id) => ALL_REGION_IDS.includes(id));
-  if (!requested.length) return WORLD_BBOX;
+  if (!requested.length) return worldBbox();
   return requested.map((id) => regionById(id).bbox).reduce((b, r) => [Math.min(b[0], r[0]), Math.min(b[1], r[1]), Math.max(b[2], r[2]), Math.max(b[3], r[3])]);
 }
 
@@ -147,6 +158,12 @@ export default function App() {
   /** "About the data" – ?tab=data, also the old link to the Data tab */
   const [aboutOpen, setAboutOpen] = useState(params.get('tab') === 'data');
   const [layersOpenDesktop, setLayersOpenDesktop] = useState(false);
+  useEffect(() => {
+    if (!layersOpenDesktop) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setLayersOpenDesktop(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [layersOpenDesktop]);
   const [companyId, setCompanyId] = useState<string | null>(params.get('company'));
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
   /** country in focus on the map (from search): its infrastructure in colour, the rest dimmed */
@@ -353,7 +370,7 @@ export default function App() {
         setHistoryData(data);
         setHistoryError(null);
         // first time the timeline opens: the story is global, so start from the whole world
-        setFlyTo({ bbox: WORLD_BBOX, key: Date.now() });
+        setFlyTo(worldFly());
       })
       .catch((error) => {
         console.error('Unable to load history data', error);
@@ -427,10 +444,11 @@ export default function App() {
     }
     if (next !== 'history') setHist((h) => (h.playing ? { ...h, playing: false } : h));
     // both are about countries: start from the whole world, wherever the map was (like History always did)
-    if ((next === 'history' && historyData) || next === 'countries') setFlyTo({ bbox: WORLD_BBOX, key: Date.now() });
+    if ((next === 'history' && historyData) || next === 'countries') setFlyTo(worldFly());
   };
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {
+    setLayersOpenDesktop(false);
     if (panelOpenDesktop && tab === next && !selectedId && !overlay) {
       setPanelOpenDesktop(false);
       return;
@@ -443,6 +461,8 @@ export default function App() {
   };
 
   const select = useCallback((p: BaseProps | null) => {
+    // a click on the map closes the layers drop-down (desktop) – it covered the map until closed by hand
+    setLayersOpenDesktop(false);
     clicked.current = p;
     setSelectedId(p?.id ?? null);
     if (p) setPanelOpen(true);
@@ -595,7 +615,7 @@ export default function App() {
       }),
     [],
   );
-  const showWorld = useCallback(() => setFlyTo({ bbox: WORLD_BBOX, key: Date.now() }), []);
+  const showWorld = useCallback(() => setFlyTo(worldFly()), []);
   /** Fly to a country's outline (or, for far-flung ones, its label point). */
   const flyToCountry = useCallback((code: string) => {
     loadCountryOutlines()
@@ -740,6 +760,7 @@ export default function App() {
     >
       <MapView
         initialBounds={initialBounds}
+        initialZoom={phonePortrait() && initialBounds[0] === initialBounds[2] ? PHONE_WORLD.zoom : undefined}
         leftInset={leftInset}
         onView={setView}
         extras={activeExtras}
@@ -759,7 +780,8 @@ export default function App() {
         onPickEvent={pickEvent}
         dataVersion={dataVersion}
         vessels={ais.data}
-        bottomInset={mobile ? sheet.height : 0}
+        // the history timeline floats above the sheet: flights keep their target clear of both
+        bottomInset={mobile ? sheet.height + (historyOn ? 72 : 0) : 0}
         userLocation={geo.location}
         locateStatus={geo.status}
         onLocate={onLocate}
@@ -902,6 +924,7 @@ export default function App() {
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
           ) : tab === 'nearby' ? (
             <Nearby
+              basins={basins}
               status={geo.status}
               location={geo.location}
               error={geo.error}

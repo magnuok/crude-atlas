@@ -166,6 +166,8 @@ export function fieldFill(mode: LayerState['fieldColor'], inFocus?: ExpressionSp
 }
 
 const textFont = LABEL_FONT;
+/** "Troll\n764 kboe/d" */
+const BUBBLE_TEXT = ['concat', ['get', 'name'], '\n', ['to-string', ['round', ['*', ['get', 'oe12'], 17.23]]], ' kboe/d'] as unknown as ExpressionSpecification;
 
 /** Map layers, grouped by UI layer id. Order = draw order (bottom first). */
 export function buildLayers(state: LayerState, focus: MapFocus | null = null, time?: TimeFilter): { group: LayerId; layer: LayerSpecification }[] {
@@ -635,6 +637,8 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         type: 'symbol',
         source: 'fieldpoints',
         minzoom: clustered ? CLUSTER_UNTIL : 4.5,
+        // from zoom 5.5 fields-label carries name and kboe/d (without the fields layer this one goes on)
+        ...(state.visible.fields ? { maxzoom: Math.max(5.5, clustered ? CLUSTER_UNTIL : 4.5) } : {}),
         filter: [
           'all',
           ['>', ['coalesce', ['get', 'oe12'], 0], 3],
@@ -643,7 +647,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
           hcFilter(state),
         ] as unknown as ExpressionSpecification,
         layout: {
-          'text-field': ['concat', ['get', 'name'], '\n', ['to-string', ['round', ['*', ['get', 'oe12'], 17.23]]], ' kboe/d'] as unknown as ExpressionSpecification,
+          'text-field': BUBBLE_TEXT,
           'text-size': 10.5,
           'text-font': textFont,
           'text-optional': true,
@@ -653,30 +657,16 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
     },
     // --- Labels on top ----------------------------------------------------
     {
-      group: 'fields',
-      layer: {
-        id: 'fields-label',
-        type: 'symbol',
-        source: 'fields',
-        minzoom: 5.5,
-        filter: fields,
-        layout: {
-          'text-field': ['get', 'name'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 10, 9, 14] as unknown as ExpressionSpecification,
-          'text-font': textFont,
-          'text-max-width': 8,
-        },
-        paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.5 },
-      },
-    },
-    {
       group: 'facilities',
       layer: {
         id: 'facilities-label',
         type: 'symbol',
         source: 'facilities',
         minzoom: 7.5,
-        filter: surface,
+        // a platform named like its field ("EDVARD GRIEG" on Edvard Grieg) is labelled once, by the field
+        filter: state.visible.fields
+          ? (['all', surface, ['!', ['to-boolean', ['get', 'same']]]] as unknown as ExpressionSpecification)
+          : surface,
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 10.5,
@@ -686,6 +676,28 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
           'text-optional': true,
         },
         paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.2 },
+      },
+    },
+    // field names last: placed first, so a platform's name gives way to its field's
+    {
+      group: 'fields',
+      layer: {
+        id: 'fields-label',
+        type: 'symbol',
+        // one point per field: a polygon is labelled once in every tile it crosses
+        source: 'fieldpoints',
+        minzoom: 5.5,
+        filter: fields,
+        layout: {
+          // with the production bubbles on, big producers carry their kboe/d (as bubbles-label does further out)
+          'text-field': (state.visible.bubbles
+            ? ['step', ['zoom'], ['get', 'name'], clustered ? CLUSTER_UNTIL : 5.5, ['case', ['>', ['to-number', ['get', 'oe12'], 0], 3], BUBBLE_TEXT, ['get', 'name']]]
+            : ['get', 'name']) as unknown as ExpressionSpecification,
+          'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 10, 9, 14] as unknown as ExpressionSpecification,
+          'text-font': textFont,
+          'text-max-width': 8,
+        },
+        paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.5 },
       },
     },
   ];

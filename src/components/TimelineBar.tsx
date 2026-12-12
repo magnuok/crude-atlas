@@ -37,12 +37,13 @@ export default function TimelineBar({ from, to, state, activeEventId, onChange, 
         </div>
         <div className="tl-events">
           {HISTORY_EVENTS.map((e, i) => {
+            // events of one year side by side, a few px apart (stacked upwards they ran into the year labels)
             const sameYearIndex = HISTORY_EVENTS.slice(0, i).filter((x) => x.year === e.year).length;
             return (
               <button
                 key={e.id}
                 className={`tl-event ${e.id === activeEventId ? 'on' : ''} ${e.year > state.year ? 'future' : ''}`}
-                style={{ left: pct(e.year), background: EVENT_KIND_COLORS[e.kind], marginTop: sameYearIndex ? -(sameYearIndex * 7) : 0 }}
+                style={{ left: `calc(${pct(e.year)} + ${sameYearIndex * 5}px)`, background: EVENT_KIND_COLORS[e.kind] }}
                 title={`${e.year} · ${e.title}`}
                 onClick={() => onPickEvent(e.id)}
                 aria-label={`${e.year}: ${e.title}`}

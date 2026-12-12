@@ -26,7 +26,8 @@ export default function History({ data, error, state, event, onChange, onPickEve
   const chart = useMemo(
     () =>
       data
-        ? data.world.oil.map((oil, i) => ({ y: data.from + i, oil: twhToMbd(oil ?? 0), gas: twhToBcm(data.world.gas[i] ?? 0) / 1000 }))
+        ? // gas as oil equivalent (same energy), so both share one axis – a line of "thousand bcm" lay flat along the bottom
+          data.world.oil.map((oil, i) => ({ y: data.from + i, oil: twhToMbd(oil ?? 0), gas: twhToMbd(data.world.gas[i] ?? 0), bcm: twhToBcm(data.world.gas[i] ?? 0) }))
         : [],
     [data],
   );
@@ -109,7 +110,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
             <Tooltip
               contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
               labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
-              formatter={(v: number, name: string) => [name === 'Oil' ? `${v.toFixed(1)} Mb/d` : `${Math.round(v * 1000).toLocaleString('en')} bcm`, name]}
+              formatter={(v: number, name: string, item: { payload?: { bcm?: number } }) => [name === 'Oil' ? `${v.toFixed(1)} million b/d` : `${v.toFixed(1)} million boe/d (${Math.round(item.payload?.bcm ?? 0).toLocaleString('en')} bcm/yr)`, name]}
             />
             <Area type="monotone" dataKey="oil" name="Oil" stroke={HC_COLORS.OIL} fill={HC_COLORS.OIL} fillOpacity={0.45} strokeWidth={1.2} isAnimationActive={false} />
             <Area type="monotone" dataKey="gas" name="Gas" stroke={HC_COLORS.GAS} fill={HC_COLORS.GAS} fillOpacity={0.35} strokeWidth={1.2} isAnimationActive={false} />
@@ -117,8 +118,9 @@ export default function History({ data, error, state, event, onChange, onPickEve
           </AreaChart>
         </ResponsiveContainer>
         <div className="chart-legend">
-          <span><i style={{ background: HC_COLORS.OIL }} />Oil, Mb/d</span>
-          <span><i style={{ background: HC_COLORS.GAS }} />Gas, thousand bcm/yr</span>
+          <span><i style={{ background: HC_COLORS.OIL }} />Oil</span>
+          <span><i style={{ background: HC_COLORS.GAS }} />Gas</span>
+          <span className="muted">million barrels (of oil equivalent) per day</span>
         </div>
       </div>
 

@@ -1,3 +1,5 @@
+import { groupOf } from '../lib/companyGroups.mjs';
+import { niceName, niceText } from '../lib/names.mjs';
 import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -30,6 +32,8 @@ export interface MapHistory {
 interface Props {
   /** where the map starts when the URL has no #map= position */
   initialBounds: [number, number, number, number];
+  /** with a point as initialBounds: start there at this zoom */
+  initialZoom?: number;
   /** px of the map covered on the left by the side panel (desktop) */
   leftInset?: number;
   /** what is in view (fields, production, regions) – reported when the map comes to rest */
@@ -112,7 +116,7 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
+export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
@@ -188,7 +192,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
       style: styleFor(layers),
       // a shared #map= position wins; read once at load, since a first map instance (React strict mode)
       // rewrites the hash with its own start view before the real one is created
-      ...(START_CAMERA ? { center: START_CAMERA.center, zoom: START_CAMERA.zoom, bearing: START_CAMERA.bearing, pitch: START_CAMERA.pitch } : { bounds: initialBounds }),
+      ...(START_CAMERA ? { center: START_CAMERA.center, zoom: START_CAMERA.zoom, bearing: START_CAMERA.bearing, pitch: START_CAMERA.pitch } : initialZoom != null ? { center: [initialBounds[0], initialBounds[1]] as [number, number], zoom: initialZoom } : { bounds: initialBounds }),
       fitBoundsOptions: { padding: desktop ? { top: 110, bottom: 40, left: leftRef.current + 40, right: 40 } : { top: 120, bottom: insetRef.current + 20, left: 16, right: 16 } },
       // phones: no accidental rotation/tilt with two fingers, and keep the canvas light on retina screens
       pitchWithRotate: desktop,
@@ -845,11 +849,13 @@ function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<str
       r.fields++;
       byRegion.set(f.region, r);
     }
-    if (f.operator && f.oe12 > 0) {
-      const o = byOperator.get(f.operator) ?? { name: f.operator, oe12: 0, fields: 0 };
+    if (f.operator && f.oe12 > 0 && !/^(unknown|--|n\/a)\b/i.test(f.operator)) {
+      // one row per company group ("Equinor Energy AS", "Equinor UK Limited" → Equinor), as in Companies
+      const g = groupOf(f.operator);
+      const o = byOperator.get(g.id) ?? { name: g.name, oe12: 0, fields: 0 };
       o.oe12 += f.oe12;
       o.fields++;
-      byOperator.set(f.operator, o);
+      byOperator.set(g.id, o);
     }
   }
   return {
@@ -906,8 +912,8 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
     const n = Number(f.properties.n) || 1;
     const kboed = Math.round(Number(f.properties.oe12) * 17.23);
     return n > 1
-      ? { name: `${f.properties.name} + ${n - 1} more field${n > 2 ? 's' : ''}`, sub: `${kboed.toLocaleString('en')} kboe/d together · click to zoom in` }
-      : { name: String(f.properties.name), sub: `Field · ${kboed.toLocaleString('en')} kboe/d` };
+      ? { name: `${niceName(f.properties.name)} + ${n - 1} more field${n > 2 ? 's' : ''}`, sub: `${kboed.toLocaleString('en')} kboe/d together · click to zoom in` }
+      : { name: niceName(f.properties.name), sub: `Field · ${kboed.toLocaleString('en')} kboe/d` };
   }
   const p = asProps(f);
   const kindLabel: Record<string, string> = {
@@ -922,12 +928,12 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
   };
   let sub = kindLabel[p.kind] ?? p.kind;
   if (p.kind === 'field' && typeof p.oe12 === 'number' && p.oe12 > 0) sub += ` · ${p.oe12.toFixed(2)} MSm³ o.e. last 12 mo`;
-  else if (p.kind === 'facility') sub += ` · ${String(p.type ?? '').toLowerCase()}`;
+  else if (p.kind === 'facility') sub += ` · ${niceText(p.type).toLowerCase()}`;
   else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'emission') sub = `${p.basin ? 'Basin emissions (estimate)' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'pipeline') sub += ` · ${p.medium ?? ''} ${p.dimension ? `${p.dimension}"` : ''}`;
   else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;
-  return { name: p.name, sub };
+  return { name: niceName(p.name), sub };
 }
 
 /** Map buttons that stay visible on phones: satellite/map toggle and "Near me" location. */
