@@ -110,12 +110,17 @@ function OpenInMaps({ p, geometry }: { p: BaseProps; geometry?: GeoJSON.Geometry
   );
 }
 
+/** facilities listed under a field before "Show all" */
+const FACILITIES_SHOWN = 8;
+
 function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; region: string; index: Props['index']; onPick: Props['onPick']; onPickCompany: Props['onPickCompany'] }) {
   const [d, setD] = useState<FieldDetail | null>(null);
   const [err, setErr] = useState(false);
+  const [allFacilities, setAllFacilities] = useState(false);
   useEffect(() => {
     setD(null);
     setErr(false);
+    setAllFacilities(false);
     if (p.npdid) loadFieldDetail(region, p.npdid).then(setD).catch(() => setErr(true));
   }, [p.npdid, region]);
 
@@ -183,8 +188,9 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
       {facilities.length ? (
         <>
           <h3>Facilities <span className="muted small">({facilities.length})</span></h3>
-          <ul className="links">
-            {facilities.slice(0, 40).map((f) => (
+          {/* part of the panel's own scroll – a list that scrolls by itself inside it hid most of a big field's facilities */}
+          <ul className="links unbounded">
+            {facilities.slice(0, allFacilities ? undefined : FACILITIES_SHOWN).map((f) => (
               <li key={f.id} onClick={() => onPick(f.id)} className={f.active ? '' : 'inactive'}>
                 <img className="list-icon" src={iconDataUrl(String(f.category), Boolean(f.processing))} alt="" />
                 {f.name}
@@ -192,6 +198,11 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
               </li>
             ))}
           </ul>
+          {facilities.length > FACILITIES_SHOWN && (
+            <button className="link-btn" onClick={() => setAllFacilities((v) => !v)}>
+              {allFacilities ? 'Show fewer' : `Show all ${facilities.length}`}
+            </button>
+          )}
         </>
       ) : null}
 

@@ -393,7 +393,8 @@ export default function App() {
     setPanelOpen(true);
     if (next !== 'companies') setCompanyId(null);
     if (next !== 'history') setHist((h) => (h.playing ? { ...h, playing: false } : h));
-    if (next === 'history' && historyData) setFlyTo({ bbox: WORLD_BBOX, key: Date.now() });
+    // both are about countries: start from the whole world, wherever the map was (like History always did)
+    if ((next === 'history' && historyData) || next === 'countries') setFlyTo({ bbox: WORLD_BBOX, key: Date.now() });
   };
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {

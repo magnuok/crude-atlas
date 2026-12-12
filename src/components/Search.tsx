@@ -26,7 +26,7 @@ const LABEL: Record<string, string> = {
   flare: 'Gas flaring',
 };
 
-interface Result {
+export interface Result {
   key: string;
   kind: string;
   name: string;
@@ -54,6 +54,28 @@ interface Props {
   /** button inside the box, left of the input (menu) */
   leading?: React.ReactNode;
   placeholder?: string;
+}
+
+const centre = (r: Result) => {
+  if (r.pick.type !== 'feature') return null;
+  const [w, south, e, n] = r.pick.entry.bbox;
+  return [(w + e) / 2, (south + n) / 2];
+};
+
+/**
+ * Several features with the same kind, name and country close together read as one place: the flare sites
+ * of one field's platforms ("Flaring – Statfjord" ×4), the legs of one pipeline. Keep the best-ranked one and
+ * say how many there are; same-named features far apart (≥ ~50 km) stay separate results.
+ */
+export function mergeNearby(sorted: Result[]): Result[] {
+  const kept: { r: Result; c: number[] | null; n: number }[] = [];
+  for (const r of sorted) {
+    const c = centre(r);
+    const twin = c && kept.find((k) => k.c && k.r.kind === r.kind && k.r.name === r.name && k.r.sub === r.sub && Math.abs(k.c[0] - c[0]) < 0.8 && Math.abs(k.c[1] - c[1]) < 0.45);
+    if (twin) twin.n++;
+    else kept.push({ r, c, n: 1 });
+  }
+  return kept.map(({ r, n }) => (n > 1 ? { ...r, sub: [r.sub, `${n} sites`].filter(Boolean).join(' · ') } : r));
 }
 
 /** The search box at the top of the map: features, companies, countries and data regions of the whole world. */
@@ -106,7 +128,7 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
       const r = rank(norm(String(w.name ?? '')));
       if (r >= 0) out.push({ key: w.id, kind: 'wellbore', name: String(w.name), sub: String(w.purpose ?? w.status ?? '').toLowerCase(), score: r + ORDER.wellbore, pick: { type: 'well', id: w.id } });
     }
-    return out.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name)).slice(0, 14);
+    return mergeNearby(out.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name))).slice(0, 14);
   }, [q, entries, wells, countries, hiddenSources.join(','), countryFilter.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (r: Result) => {

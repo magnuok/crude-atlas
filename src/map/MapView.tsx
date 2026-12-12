@@ -108,6 +108,8 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
+  /** ids of the data layers the last syncLayers added – all removed on the next sync, also those the new state no longer has */
+  const ownLayers = useRef<string[]>([]);
   const vesselTimer = useRef<number | null>(null);
   const insetRef = useRef(bottomInset);
   insetRef.current = bottomInset;
@@ -329,8 +331,10 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     const worldSpecs = showWorld ? buildWorldLayers(state.world, darkMap(state)) : [];
     if (history) syncHistorySources(map, history);
     const historySpecs = history ? buildHistoryLayers(history.fuel, darkMap(state)) : [];
-    for (const id of [...WORLD_LAYER_IDS, ...HISTORY_LAYER_IDS]) if (map.getLayer(id)) map.removeLayer(id);
-    for (const { layer } of specs) if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+    // remove everything the last sync added, not only what the new state has: a layer that drops out of the
+    // specs (merged bubbles once a filter, a company or the timeline is on) must not linger on the map
+    for (const id of new Set([...ownLayers.current, ...WORLD_LAYER_IDS, ...HISTORY_LAYER_IDS, ...specs.map((s) => s.layer.id)])) if (map.getLayer(id)) map.removeLayer(id);
+    ownLayers.current = [];
     // world layers go underneath the regional data, the timeline on top
     const allSpecs = [
       ...worldSpecs.map((layer) => ({ group: 'world' as const, layer })),
@@ -345,6 +349,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
       // place our layers below the basemap's place labels when possible
       const before = map.getStyle().layers?.find((l) => l.type === 'symbol' && /place|label/i.test(l.id) && !allSpecs.some((s) => s.layer.id === l.id))?.id;
       map.addLayer(layer, layer.type === 'symbol' ? undefined : before);
+      ownLayers.current.push(layer.id);
     }
     applyCircle(map);
     if (showWorld && state.world.flows) startDashAnimation(map);
@@ -357,7 +362,8 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
   // --- live tankers ------------------------------------------------------------
   const vesselsShown = () => {
     const t = layersRef.current.tankers;
-    return !!t?.on && !historyRef.current && !!vesselsRef.current;
+    // tankers are infrastructure too: hidden with it in World energy ("infrastructure hidden")
+    return !!t?.on && !historyRef.current && layersRef.current.mode !== 'world' && !!vesselsRef.current;
   };
   const selectedMmsi = () => (selIdRef.current?.startsWith('ais-') ? Number(selIdRef.current.slice(4)) : null);
 
