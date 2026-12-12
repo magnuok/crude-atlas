@@ -80,11 +80,26 @@ export function mergeNearby(sorted: Result[]): Result[] {
   return kept.map(({ r, n }) => (n > 1 ? { ...r, sub: [r.sub, `${n} sites`].filter(Boolean).join(' · ') } : r));
 }
 
+/** The last places picked from the search, kept on this device (shown when the box is empty). */
+const RECENT_KEY = 'crude-atlas.recent-searches';
+const RECENT_MAX = 6;
+function loadRecent(): Result[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((r) => r && typeof r.key === 'string' && r.pick).slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+/** Ideas for an empty box: one of each kind of thing the search finds */
+const SUGGESTIONS = ['Johan Sverdrup', 'Ghawar', 'Permian', 'Equinor', 'Saudi Aramco', 'Norway', 'Brazil'];
+
 /** The search box at the top of the map: features, companies, countries and data regions of the whole world. */
 export default function Search({ entries, loadingMore, wells, countries, hiddenSources = [], countryFilter = [], onPick, onFocus, onBlur, leading, placeholder = 'Search fields, platforms, companies, countries…' }: Props) {
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
+  const [recent, setRecent] = useState<Result[]>(loadRecent);
   const input = useRef<HTMLInputElement>(null);
 
   const results = useMemo<Result[]>(() => {
@@ -135,13 +150,23 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
 
   const choose = (r: Result) => {
     onPick(r.pick);
+    const next = [r, ...recent.filter((x) => x.key !== r.key)].slice(0, RECENT_MAX);
+    setRecent(next);
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {
+      /* private mode: no memory, no harm */
+    }
     setQ('');
     setActive(0);
     // close the on-screen keyboard so the map is visible again
     input.current?.blur();
   };
 
-  const open = focus && q.trim().length >= 2;
+  const typing = q.trim().length >= 2;
+  // an empty box lists the recent picks (or ideas to try) instead of nothing
+  const shown = typing ? results : recent;
+  const open = focus && (typing || q.trim().length === 0);
   return (
     <div className={`search${open ? ' open' : ''}`}>
       <div className="search-box">
@@ -160,9 +185,9 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
           onFocus={() => { setFocus(true); onFocus?.(); }}
           onBlur={() => setTimeout(() => { setFocus(false); onBlur?.(); }, 150)}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') { setActive((a) => Math.min(results.length - 1, a + 1)); e.preventDefault(); }
+            if (e.key === 'ArrowDown') { setActive((a) => Math.min(shown.length - 1, a + 1)); e.preventDefault(); }
             else if (e.key === 'ArrowUp') { setActive((a) => Math.max(0, a - 1)); e.preventDefault(); }
-            else if (e.key === 'Enter' && results[active]) choose(results[active]);
+            else if (e.key === 'Enter' && shown[active]) choose(shown[active]);
             else if (e.key === 'Escape') { setQ(''); input.current?.blur(); }
           }}
         />
@@ -172,7 +197,13 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
       </div>
       {open && (
         <ul className="search-results" role="listbox">
-          {results.map((r, i) => (
+          {!typing && recent.length > 0 && (
+            <li className="search-head muted small">
+              Recent
+              <button className="link-btn small" onMouseDown={(e) => e.preventDefault()} onClick={() => { setRecent([]); localStorage.removeItem(RECENT_KEY); }}>Clear</button>
+            </li>
+          )}
+          {shown.map((r, i) => (
             <li key={r.key} role="option" aria-selected={i === active} className={i === active ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(r)} onMouseEnter={() => setActive(i)}>
               <span className={`search-kind kind-${r.kind}`}>{LABEL[r.kind] ?? r.kind}</span>
               <span className="search-text">
@@ -181,8 +212,16 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
               </span>
             </li>
           ))}
-          {!results.length && <li className="search-empty muted small">{entries.length ? 'Nothing found' : 'Loading the search index…'}</li>}
-          {loadingMore && entries.length > 0 && <li className="search-empty muted small">Loading platforms and pipelines…</li>}
+          {!typing && (
+            <li className="search-ideas" onMouseDown={(e) => e.preventDefault()}>
+              <span className="muted small">Try</span>
+              {SUGGESTIONS.map((t) => (
+                <button key={t} className="search-idea" onClick={() => { setQ(t); setActive(0); input.current?.focus(); }}>{t}</button>
+              ))}
+            </li>
+          )}
+          {typing && !results.length && <li className="search-empty muted small">{entries.length ? 'Nothing found' : 'Loading the search index…'}</li>}
+          {typing && loadingMore && entries.length > 0 && <li className="search-empty muted small">Loading platforms and pipelines…</li>}
         </ul>
       )}
     </div>
