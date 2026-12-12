@@ -144,6 +144,11 @@ Attribution "Powered by Esri" + imagery providers is shown in the map credits an
 5. When all is well: GitHub → *Settings → Pages* → disable GitHub Pages, and remove `https://magnuok.github.io`
    from the CORS policy and the ArcGIS referrers.
 
+**d. Visitor statistics (optional)**
+Cloudflare → *Analytics & Logs → Web Analytics* → the site → *Manage site* → copy the token from the JS snippet
+(`"token": "…"`) into the variable `CF_BEACON_TOKEN` and redeploy. The cookie-free beacon is then added to
+`index.html`; leave the variable empty for no statistics.
+
 Rolling back = delete the `CF_PAGES_PROJECT` variable and redeploy (GitHub Pages again; set `DATA_URL` back if
 the old domain is still wanted).
 

@@ -79,6 +79,7 @@ jobs:
         env:
           BASE: /
           SITE_URL: ${{ vars.SITE_URL }}
+          CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
           VITE_DATA_URL: ${{ vars.DATA_URL }}
           VITE_BASEMAP: ${{ vars.BASEMAP }}
           VITE_ARCGIS_KEY: ${{ secrets.ARCGIS_KEY }}
