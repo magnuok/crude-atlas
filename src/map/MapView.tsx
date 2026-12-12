@@ -1,3 +1,4 @@
+import { niceName, niceText } from '../lib/names.mjs';
 import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -906,8 +907,8 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
     const n = Number(f.properties.n) || 1;
     const kboed = Math.round(Number(f.properties.oe12) * 17.23);
     return n > 1
-      ? { name: `${f.properties.name} + ${n - 1} more field${n > 2 ? 's' : ''}`, sub: `${kboed.toLocaleString('en')} kboe/d together · click to zoom in` }
-      : { name: String(f.properties.name), sub: `Field · ${kboed.toLocaleString('en')} kboe/d` };
+      ? { name: `${niceName(f.properties.name)} + ${n - 1} more field${n > 2 ? 's' : ''}`, sub: `${kboed.toLocaleString('en')} kboe/d together · click to zoom in` }
+      : { name: niceName(f.properties.name), sub: `Field · ${kboed.toLocaleString('en')} kboe/d` };
   }
   const p = asProps(f);
   const kindLabel: Record<string, string> = {
@@ -922,12 +923,12 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
   };
   let sub = kindLabel[p.kind] ?? p.kind;
   if (p.kind === 'field' && typeof p.oe12 === 'number' && p.oe12 > 0) sub += ` · ${p.oe12.toFixed(2)} MSm³ o.e. last 12 mo`;
-  else if (p.kind === 'facility') sub += ` · ${String(p.type ?? '').toLowerCase()}`;
+  else if (p.kind === 'facility') sub += ` · ${niceText(p.type).toLowerCase()}`;
   else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'emission') sub = `${p.basin ? 'Basin emissions (estimate)' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'pipeline') sub += ` · ${p.medium ?? ''} ${p.dimension ? `${p.dimension}"` : ''}`;
   else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;
-  return { name: p.name, sub };
+  return { name: niceName(p.name), sub };
 }
 
 /** Map buttons that stay visible on phones: satellite/map toggle and "Near me" location. */

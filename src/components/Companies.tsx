@@ -1,3 +1,4 @@
+import { niceName } from '../lib/names.mjs';
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from 'recharts';
 import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
@@ -215,7 +216,7 @@ export function CompanyDetail({
             <li key={f.id} onClick={() => onPickField(f.id)}>
               <span className="rank-name">
                 <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
-                {f.name}
+                {niceName(f.name)}
                 {f.operator && <span className="op-badge" title="Operator">OP</span>}
               </span>
               <span className="muted small">{fmt(f.share, 1)} %</span>

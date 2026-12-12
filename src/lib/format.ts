@@ -6,12 +6,13 @@ export function fmt(v: unknown, digits = 1): string {
   return String(v);
 }
 
-/** Title-case shouty SODIR strings: "IN SERVICE" → "In service" */
+import { niceText } from './names.mjs';
+export { niceName, niceText, niceOperator, sameName } from './names.mjs';
+
+/** Sentence-case shouty SODIR strings for tables: "IN SERVICE" → "In service", "FPSO" stays, empty → "–" */
 export function nice(v: unknown): string {
   if (v == null || v === '') return '–';
-  const s = String(v);
-  if (s !== s.toUpperCase()) return s;
-  return s.charAt(0) + s.slice(1).toLowerCase();
+  return niceText(v);
 }
 
 export function year(d: unknown): string {

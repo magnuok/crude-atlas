@@ -34,6 +34,7 @@ import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
 import { basinOf, subunitIds } from './basins.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
+import { niceName, sameName } from '../src/lib/names.mjs';
 import { isMain, makeLog } from './lib.mjs';
 
 const log = makeLog('tiles');
@@ -282,7 +283,7 @@ const DENSITY_SKIP = new Set(['landfall', 'wind', 'other']);
 /** Properties used by src/map/layers.ts (styles, filters) and MapView (hover) – everything else stays in the lookup. */
 const TILE_PROPS = new Set([
   'id', 'kind', 'name', 'region', 'src', 'sup', 'category', 'processing', 'active', 'startup', 'status', 'hc', 'oe12', 'areaKm2',
-  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid',
+  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid', 'same',
 ]);
 
 /**
@@ -390,9 +391,10 @@ export async function build({ ifMissing = false } = {}) {
           p.host = hosts.get(p.id).name;
           anchored++;
         }
-        // production bubbles carry a subset of the field's properties – give them its country (country filter)
-        if (layer === 'fields' && p.country) countryOfField.set(p.id, p.country);
-        if (p.country == null && countryOfField.has(p.id)) p.country = countryOfField.get(p.id);
+        // production bubbles (and the field labels on them) carry a subset of the field's properties – give them
+        // its country (country filter) and years (timeline)
+        if (layer === 'fields') countryOfField.set(p.id, { country: p.country, discoveryYear: p.discoveryYear, startYear: p.startYear });
+        if (layer === 'fieldpoints' && countryOfField.has(p.id)) for (const [k, v] of Object.entries(countryOfField.get(p.id))) p[k] ??= v;
         if (supersededBy.has(p.id)) p.sup = supersededBy.get(p.id);
         delete p.supersedes;
         if (layer === 'facilities' && p.capacity && p.cap == null) {
@@ -405,6 +407,9 @@ export async function build({ ifMissing = false } = {}) {
         const opg = typeof p.operator === 'string' && !/^(unknown|--|n\/a)\b/i.test(p.operator.trim()) ? groupOf(p.operator).id : '';
         if (opg) props.opg = opg;
         if (p.belongsToKind === 'FIELD' && p.belongsToNpdid != null) props.fid = `${region}-field-${p.belongsToNpdid}`;
+        // map labels: "EDVARD GRIEG" → "Edvard Grieg"; a platform named like its field is not labelled twice
+        if (typeof props.name === 'string') props.name = niceName(props.name);
+        if (layer === 'facilities' && p.belongsToKind === 'FIELD' && sameName(p.name, p.belongsTo)) props.same = 1;
         const feature = { type: 'Feature', geometry: f.geometry, properties: props };
         if (RANKED[layer]) ranked[layer].push({ feature, p, inactive: isInactive(p) });
         else add(layer, feature, minzoomOf(spec, p));

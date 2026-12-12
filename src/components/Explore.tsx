@@ -1,3 +1,4 @@
+import { niceName } from '../lib/names.mjs';
 import { useState } from 'react';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { regionById } from '../config/regions';
@@ -99,7 +100,7 @@ export default function Explore({ view, summaries, onPick, onPickField, onFlyReg
                   <li key={f.id} onClick={() => onPickField(f)}>
                     <span className="rank-name">
                       <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
-                      {f.name}
+                      {niceName(f.name)}
                     </span>
                     <span className="rank-bar">
                       <span style={{ width: `${(f.oe12 / max) * 100}%`, background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />

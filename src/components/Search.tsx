@@ -1,3 +1,4 @@
+import { niceName } from '../lib/names.mjs';
 import { useMemo, useRef, useState } from 'react';
 import { REGIONS } from '../config/regions';
 import { countryName } from '../lib/countryNames';
@@ -118,7 +119,7 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
       out.push({
         key: e.id,
         kind: e.kind,
-        name: e.name,
+        name: niceName(e.name),
         sub: [e.sub, e.kind !== 'company' && e.country ? countryName(e.country) : ''].filter(Boolean).join(' · '),
         // within a rank: kind, then the bigger producer / processing plant first
         score: r + (ORDER[e.kind] ?? 9) + (inactive ? 4 : 0) - Math.min(0.99, Math.log10(1 + Math.max(0, e.weight)) / 3),

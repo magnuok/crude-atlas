@@ -4,7 +4,7 @@ import { extraSource } from '../lib/extras';
 import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS } from '../config/colors';
 import { regionById } from '../config/regions';
 import { loadFieldDetail } from '../lib/data';
-import { fmt, msm3ToKboed, nice } from '../lib/format';
+import { fmt, msm3ToKboed, nice, niceName, niceOperator } from '../lib/format';
 import type { BaseProps, FieldDetail } from '../types';
 import ProductionChart from './ProductionChart';
 import Gallery from './Gallery';
@@ -62,7 +62,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
         {KIND_LABEL[p.kind]}
         {p.country ? ` · ${p.country}` : ''}
       </div>
-      <h2>{p.name}</h2>
+      <h2>{niceName(p.name)}</h2>
       <div className="badges">
         {p.status ? <Badge>{nice(p.status)}</Badge> : null}
         {p.phase ? <Badge>{nice(p.phase)}</Badge> : null}
@@ -139,7 +139,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
     <>
       <Gallery
         key={p.id}
-        names={[`${p.name}`, ...facilities.filter((f) => f.surface && f.active).slice(0, 3).map((f) => niceName(f.name))]}
+        names={[`${niceName(p.name)}`, ...facilities.filter((f) => f.surface && f.active).slice(0, 3).map((f) => niceName(f.name))]}
         extra={(d?.images ?? []).map((im) => ({ url: im.url, thumb: im.thumb, title: im.title, credit: source }))}
         extraCredit={source}
       />
@@ -155,7 +155,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
 
       <Facts
         rows={[
-          ['Operator', p.operator],
+          ['Operator', p.operator ? niceOperator(p.operator) : null],
           ['Main area', p.area],
           ['Basin', p.basin !== p.area ? p.basin : null],
           ['State', p.state],
@@ -197,7 +197,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
             {facilities.slice(0, allFacilities ? undefined : FACILITIES_SHOWN).map((f) => (
               <li key={f.id} onClick={() => onPick(f.id)} className={f.active ? '' : 'inactive'}>
                 <img className="list-icon" src={iconDataUrl(String(f.category), Boolean(f.processing))} alt="" />
-                {f.name}
+                {niceName(f.name)}
                 <span className="muted small"> · {nice(f.type)}</span>
               </li>
             ))}
@@ -271,8 +271,8 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
           ['Category', FACILITY_LABELS[String(p.category)]],
           ['Processing', p.processing ? 'Yes – processes oil/gas on site' : null],
           ['Functions', p.functions ? nice(p.functions) : null],
-          ['Operator', p.operator],
-          ['Belongs to', p.belongsTo ? `${nice(p.belongsTo)} (${nice(p.belongsToKind)})` : null],
+          ['Operator', p.operator ? niceOperator(p.operator) : null],
+          ['Belongs to', p.belongsTo ? `${niceName(p.belongsTo)} (${nice(p.belongsToKind).toLowerCase()})` : null],
           ['Pipeline system', p.system],
           ['Capacity', p.capacity],
           ['Products', p.commodity],
@@ -308,7 +308,7 @@ function DiscoveryBody({ p, region, index, onPick }: { p: BaseProps; region: str
       </div>
       <Facts
         rows={[
-          ['Operator', p.operator],
+          ['Operator', p.operator ? niceOperator(p.operator) : null],
           ['Discovery well', p.discoveryWell],
           ['Area', p.area],
           [
@@ -327,17 +327,17 @@ function PipelineBody({ p }: { p: BaseProps }) {
       rows={[
         ['System', p.label ?? p.group],
         ['Pipeline no.', p.pipelineNo],
-        ['From', nice(p.from)],
-        ['To', nice(p.to)],
+        ['From', niceName(p.from) || '–'],
+        ['To', niceName(p.to) || '–'],
         ['Medium', p.medium],
         ['Diameter', p.dimension ? `${p.dimension}"` : null],
         ['Length', p.lengthKm ? `${fmt(p.lengthKm, 0)} km` : null],
         ['Capacity', p.capacity],
         ['Max water depth', p.waterDepth ? `${fmt(p.waterDepth, 0)} m` : null],
         ['Group', p.group !== p.label ? p.group : null],
-        ['Belongs to', nice(p.belongsTo)],
+        ['Belongs to', niceName(p.belongsTo) || '–'],
         ['Start-up', p.startup ?? p.startYear],
-        ['Operator', p.operator],
+        ['Operator', p.operator ? niceOperator(p.operator) : null],
         ['Owner', p.owner],
       ]}
     />
@@ -356,10 +356,10 @@ function WellboreBody({ p }: { p: BaseProps }) {
         ['Sidetracks', p.sidetracks],
         ['Spudded', p.entry],
         ['Completed', p.completion],
-        ['Operator', p.operator],
+        ['Operator', p.operator ? niceOperator(p.operator) : null],
         ['Licence', p.licence],
         ['Location', p.onshore ? 'Onshore' : null],
-        ['Field', nice(p.field)],
+        ['Field', niceName(p.field) || '–'],
         ['Discovery', p.discovery],
         ['Total depth (MD)', p.totalDepth ? `${fmt(p.totalDepth, 0)} m` : null],
         ['Water depth', p.waterDepth ? `${fmt(p.waterDepth, 0)} m` : null],
@@ -378,7 +378,7 @@ function LicenceBody({ p }: { p: BaseProps }) {
     <Facts
       rows={[
         ['Type', p.licenceType],
-        ['Operator', p.operator],
+        ['Operator', p.operator ? niceOperator(p.operator) : null],
         ['Licensees', p.licensees],
         ['Blocks', p.blocks],
         ['Fields', p.fields],
@@ -418,7 +418,7 @@ function FlareBody({ p }: { p: BaseProps }) {
         rows={[
           ['Type', p.type],
           ['Location', p.offshore ? 'Offshore' : 'Onshore'],
-          ['Operator', p.operator],
+          ['Operator', p.operator ? niceOperator(p.operator) : null],
         ]}
       />
       <p className="muted small">
@@ -523,10 +523,3 @@ function Skeleton({ h }: { h: number }) {
   return <div className="skeleton" style={{ height: h }} />;
 }
 
-/** "OSEBERG A" → "Oseberg A" (keeps short codes like "FPSO" / single letters) */
-function niceName(n: string) {
-  return n
-    .split(' ')
-    .map((w) => (w.length <= 2 || /^(FPSO|FSU|PdQ|PDQ|DP|QP|LQ)$/i.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
-    .join(' ');
-}
