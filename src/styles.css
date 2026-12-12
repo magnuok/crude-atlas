@@ -653,9 +653,10 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .quick-chip.on .dot { box-shadow: 0 0 0 1.5px var(--on-accent); }
 
 /* --- Overview: region title + Near me invitation ------------------------------ */
-.near-prompt { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-left: 4px solid #2f7de1; border-radius: 10px; }
-.near-prompt-actions { display: flex; gap: 8px; }
-.near-prompt-actions .btn.primary { background: #2f7de1; color: #fff; }
+.near-prompt { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; padding: 6px 8px 6px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+.near-prompt-text { flex: 1; font-size: 13px; }
+.near-prompt .btn.primary { background: #2f7de1; color: #fff; border-color: #2f7de1; }
+.near-prompt-x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 4px 6px; }
 
 /* --- Countries: one map switch -------------------------------------------- */
 .map-switch { padding-top: 2px; }
@@ -664,7 +665,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
 @media (max-width: 800px) {
   .quick-chip { padding: 8px 13px; font-size: 14px; }
-  .near-prompt-actions .btn { flex: 1; padding: 10px 12px; font-size: 14px; }
+  .near-prompt .btn { padding: 8px 14px; font-size: 14px; }
 }
 
 /* --- country filter (Layers → Filters) and the matching banner in Explore --- */

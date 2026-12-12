@@ -924,6 +924,7 @@ export default function App() {
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
           ) : tab === 'nearby' ? (
             <Nearby
+              basins={basins}
               status={geo.status}
               location={geo.location}
               error={geo.error}

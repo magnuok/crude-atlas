@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { compass, findNearby, formatKm, type LocateStatus, type NearbyItem, type UserLocation } from '../lib/nearby';
 import { regionById } from '../config/regions';
 import type { CompassStatus } from '../lib/compass';
-import type { FeatureKind } from '../types';
+import type { CountryOutlineProps, FeatureKind } from '../types';
+import type { BasinsFile } from '../map/basins';
+import { loadCountryOutlines } from '../lib/data';
+import { placeName } from '../lib/place';
 
 const RADII = [10, 25, 50, 100, 250];
 const ALERT_KM = [0, 5, 10, 25];
@@ -16,6 +19,8 @@ const KIND_FILTERS: { id: 'all' | FeatureKind; label: string }[] = [
 const KIND_ICON: Record<string, string> = { field: '⬢', facility: '▲', pipeline: '〰', discovery: '◇' };
 
 interface Props {
+  /** producing basins (a name for where you are) */
+  basins?: BasinsFile | null;
   status: LocateStatus;
   location: UserLocation | null;
   error: string | null;
@@ -38,7 +43,7 @@ interface Props {
  * "Near me": what oil & gas infrastructure is around the device's current position.
  * The position stays in the browser – there is no account and nothing is uploaded.
  */
-export default function Nearby({ status, location, error, onStart, onStop, onCenter, onPick, dataVersion, radius, onRadius: setRadius, compass: cmp, alertKm, onAlertKm }: Props) {
+export default function Nearby({ basins = null, status, location, error, onStart, onStop, onCenter, onPick, dataVersion, radius, onRadius: setRadius, compass: cmp, alertKm, onAlertKm }: Props) {
   const [kind, setKind] = useState<'all' | FeatureKind>('all');
   const [result, setResult] = useState<{ items: NearbyItem[]; regions: string[] } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -58,6 +63,18 @@ export default function Nearby({ status, location, error, onStart, onStop, onCen
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qLat, qLon, radius, dataVersion]);
+
+  // where you are in words ("Norway · North Sea") from the map's own outlines – nothing is looked up online
+  const [outlines, setOutlines] = useState<GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, CountryOutlineProps> | null>(null);
+  useEffect(() => {
+    if (location && !outlines) loadCountryOutlines().then(setOutlines).catch(() => {});
+  }, [location, outlines]);
+  const place = useMemo(
+    () => (location ? placeName(outlines, basins, location.lon, location.lat) : null),
+    // a new name only when the position moves a little (about 1 km)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [outlines, basins, location && Math.round(location.lat * 100), location && Math.round(location.lon * 100)],
+  );
 
   const items = useMemo(() => (result?.items ?? []).filter((i) => kind === 'all' || i.kind === kind), [result, kind]);
   const inside = items.filter((i) => i.inside);
@@ -93,9 +110,9 @@ export default function Nearby({ status, location, error, onStart, onStop, onCen
         <div>
           {location ? (
             <>
-              <b>{location.lat.toFixed(4)}°, {location.lon.toFixed(4)}°</b>
+              <b>{place ?? `${location.lat.toFixed(4)}°, ${location.lon.toFixed(4)}°`}</b>
               <div className="muted small">
-                ±{formatKm(location.accuracy / 1000)} · {status === 'on' ? 'live' : 'last known'} ·{' '}
+                {place ? `${location.lat.toFixed(3)}°, ${location.lon.toFixed(3)}° · ` : ''}±{formatKm(location.accuracy / 1000)} · {status === 'on' ? 'live' : 'last known'} ·{' '}
                 {new Date(location.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </div>
             </>
