@@ -4,14 +4,14 @@ import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { withFocus, type MapFocus } from './focus';
-import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
-import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, basinFeatures, basinLayers, type BasinFeatureProps, type BasinsFile } from './basins';
+import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
+import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, TERMINAL_LAYER_IDS, TERMINAL_SOURCE, basinFeatures, basinLayers, terminalFeatures, terminalLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
 import type { ExtraSource } from '../lib/extras';
 import { registerPmtiles } from '../lib/tiles';
 import { loadCountries, loadCountryOutlines, loadTrade } from '../lib/data';
 import { countryMetric } from '../lib/energy';
-import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, ViewStats } from '../types';
+import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, ViewSource, ViewStats } from '../types';
 import { REGIONS, regionById } from '../config/regions';
 import { addFacilityIcons } from './icons';
 import { DASH_SEQUENCE, WORLD_INTERACTIVE, WORLD_LAYER_IDS, WORLD_SOURCES, addFlowArrowIcons, buildCountriesData, buildFlowsData, buildWorldLayers, type CountryFeatureProps, type FlowFeatureProps } from './world';
@@ -367,17 +367,20 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       const src = map.getSource(BASIN_SOURCE) as GeoJSONSource | undefined;
       if (src) src.setData(data);
       else map.addSource(BASIN_SOURCE, { type: 'geojson', data });
+      if (!map.getSource(TERMINAL_SOURCE)) map.addSource(TERMINAL_SOURCE, { type: 'geojson', data: terminalFeatures() });
     }
     const historySpecs = history ? buildHistoryLayers(history.fuel, darkMap(state)) : [];
     // remove everything the last sync added, not only what the new state has: a layer that drops out of the
     // specs (merged bubbles once a filter, a company or the timeline is on) must not linger on the map
-    for (const id of new Set([...ownLayers.current, ...WORLD_LAYER_IDS, ...HISTORY_LAYER_IDS, ...specs.map((s) => s.layer.id)])) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of new Set([...ownLayers.current, ...WORLD_LAYER_IDS, ...HISTORY_LAYER_IDS, ...TERMINAL_LAYER_IDS, ...specs.map((s) => s.layer.id)])) if (map.getLayer(id)) map.removeLayer(id);
     ownLayers.current = [];
     // world layers go underneath the regional data, the timeline on top
     const allSpecs = [
       ...worldSpecs.map((layer) => ({ group: 'world' as const, layer })),
       ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(withFocus(overview ? withOverview(layer) : layer, focusRef.current)) })) : []),
       ...(overview ? basinLayers(darkMap(state)).map((layer) => ({ group: 'bubbles' as const, layer })) : []),
+      // where the oil and gas leave by sea – with the basins, when platforms and plants are on
+      ...(overview && state.visible.facilities ? terminalLayers(darkMap(state)).map((layer) => ({ group: 'facilities' as const, layer })) : []),
       ...historySpecs.map((layer) => ({ group: 'history' as const, layer })),
     ];
     for (const { group, layer } of allSpecs) {
@@ -401,8 +404,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   // --- live tankers ------------------------------------------------------------
   const vesselsShown = () => {
     const t = layersRef.current.tankers;
-    // tankers are infrastructure too: hidden with it in World energy ("infrastructure hidden")
-    return !!t?.on && !historyRef.current && layersRef.current.mode !== 'world' && !!vesselsRef.current;
+    // ships are a switch of their own (on by default in Energy & trade, addable to any lens)
+    return !!t?.on && !historyRef.current && !!vesselsRef.current;
   };
   const selectedMmsi = () => (selIdRef.current?.startsWith('ais-') ? Number(selIdRef.current.slice(4)) : null);
 
@@ -755,11 +758,15 @@ const kindToSource: Record<string, SourceId> = {
 };
 
 /** In the overview the hub bubbles and platform icons start where the basins end. */
+const OUTLINE_LAYERS = ['fields-fill', 'fields-line', 'discoveries-fill', 'discoveries-line'];
+
 function withOverview<T extends LayerSpecification>(layer: T): T {
   const id = layer.id;
   if (id === 'clusters-circle' || id === 'clusters-label' || DETAIL_LAYERS.includes(id)) {
     return { ...layer, minzoom: Math.max(BASIN_UNTIL, (layer as { minzoom?: number }).minzoom ?? 0) };
   }
+  // the world rung shows the basins only: field outlines come in with the region rung
+  if (OUTLINE_LAYERS.includes(id)) return { ...layer, minzoom: Math.max(ZOOM_RUNGS.region, (layer as { minzoom?: number }).minzoom ?? 0) };
   return layer;
 }
 
@@ -840,6 +847,8 @@ function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<str
     fields.push({ id, name: String(p.name ?? ''), hc: String(p.hc ?? ''), oe12, operator: p.operator ? String(p.operator) : null, region: String(p.region ?? ''), country: p.country ? String(p.country) : null, lon: x, lat: y });
   }
   fields.sort((a, b) => b.oe12 - a.oe12);
+  const flares = sourcesInView(map, 'flares', s, n, lonIn, focus);
+  const emitters = sourcesInView(map, 'emissions', s, n, lonIn, focus);
   const byRegion = new Map<string, { id: string; oe12: number; fields: number }>();
   const byOperator = new Map<string, { name: string; oe12: number; fields: number }>();
   for (const f of [...fields, ...parts.map((x) => ({ ...x, region: null }))]) {
@@ -869,7 +878,30 @@ function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<str
     regions: [...byRegion.values()].sort((a, b) => b.oe12 - a.oe12 || b.fields - a.fields),
     operators: [...byOperator.values()].sort((a, b) => b.oe12 - a.oe12).slice(0, 10),
     focus: focus ? { name: focus.name, equity: focus.kind === 'company' } : undefined,
+    flares: flares.slice(0, 10),
+    flaredTotal: flares.reduce((a, f) => a + f.value, 0),
+    emitters: emitters.slice(0, 10),
+    emittedTotal: emitters.reduce((a, f) => a + f.value, 0),
   };
+}
+
+/** Flaring sites or emission sources in the loaded tiles within the view, largest first (value = `latest`). */
+function sourcesInView(map: MLMap, sourceLayer: 'flares' | 'emissions', s: number, n: number, lonIn: (x: number) => boolean, focus: MapFocus | null): ViewSource[] {
+  const seen = new Set<string>();
+  const out: ViewSource[] = [];
+  for (const f of map.querySourceFeatures(ATLAS, { sourceLayer })) {
+    const p = f.properties as Record<string, unknown>;
+    const id = String(p.id ?? f.id ?? '');
+    if (!id || seen.has(id) || f.geometry.type !== 'Point') continue;
+    seen.add(id);
+    const [x, y] = f.geometry.coordinates;
+    if (y < s || y > n || !lonIn(x)) continue;
+    if (focus?.kind === 'country' && p.country !== focus.code) continue;
+    const value = Number(p.latest) || 0;
+    if (value <= 0) continue;
+    out.push({ id, name: String(p.name ?? ''), country: p.country ? String(p.country) : null, region: p.region ? String(p.region) : null, value, basin: !!p.basin, lon: x, lat: y });
+  }
+  return out.sort((a, b) => b.value - a.value);
 }
 
 const twh = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString('en')} TWh`);

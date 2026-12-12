@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fmt } from '../lib/format';
 import { loadTrade } from '../lib/data';
 import { FLOW_GROUP, countryBalance, countryValue, countryYear, formatFlow } from '../lib/energy';
-import type { CountriesFile, CountryEnergy, MapMode, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
+import type { CountriesFile, CountryEnergy, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';
 
 type RankBy = 'production' | 'consumption' | 'exporters' | 'importers';
@@ -34,15 +34,12 @@ interface Props {
   selected: string | null;
   onSelect: (code: string | null) => void;
   world: WorldLayers;
-  mode: MapMode;
-  onModeChange: (mode: MapMode) => void;
   onWorldChange: (patch: Partial<WorldLayers>) => void;
   onShowWorld: () => void;
 }
 
-export default function Countries({ data, error, selected, onSelect, world, mode, onModeChange, onWorldChange, onShowWorld }: Props) {
+export default function Countries({ data, error, selected, onSelect, world, onWorldChange, onShowWorld }: Props) {
   const fuel = world.fuel;
-  const onMap = mode !== 'regions' && (world.countries || world.flows);
   const [rankBy, setRankBy] = useState<RankBy>('production');
   const [trade, setTrade] = useState<TradeFile | null>(null);
   useEffect(() => {
@@ -83,12 +80,7 @@ export default function Countries({ data, error, selected, onSelect, world, mode
       <div className="world-card">
         <div className="kicker">On the map</div>
         <WorldControls world={world} onChange={onWorldChange} onShowWorld={onShowWorld} compact />
-        {onMap && (
-          <label className="small muted keep-infra">
-            <input type="checkbox" checked={mode === 'both'} onChange={() => onModeChange(mode === 'both' ? 'world' : 'both')} />
-            Keep fields &amp; platforms on the map too
-          </label>
-        )}
+        <p className="small muted keep-infra">Fields, platforms or ships on top: Layers → Add from other lenses.</p>
       </div>
 
       <div className="seg full country-rank-toggle" role="group" aria-label="Rank countries by">

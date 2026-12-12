@@ -89,10 +89,21 @@ export interface WorldLayers {
 /** What the map shows: regional infrastructure, the global energy layers, or both on top of each other. */
 export type MapMode = 'regions' | 'world' | 'both';
 
+/** The app's main views – the chips under the search box (src/lib/lensCore.mjs). */
+export type Lens = 'oilgas' | 'energy' | 'emissions' | 'history';
+/** The switches of the Layers panel; several map layers can hang on one (Facilities = platforms, plants, subsea, glow). */
+export type Toggle = 'fields' | 'discoveries' | 'facilities' | 'pipelines' | 'wells' | 'licences' | 'ships' | 'flaring' | 'emissions' | 'countries' | 'flows';
+
 export interface LayerState {
+  lens: Lens;
+  /** switches the user changed relative to the lens default – kept across lens switches */
+  extra: Partial<Record<Toggle, boolean>>;
+  /** derived from lens + extra (resolveLayers) */
   mode: MapMode;
+  /** derived from lens + extra (resolveLayers) */
   visible: Record<LayerId, boolean>;
-  fieldColor: 'hc' | 'production';
+  /** derived from the lens: hydrocarbon colours, or a faint background (Emissions) */
+  fieldColor: 'hc' | 'production' | 'faint';
   showInactive: boolean;
   basemap: 'dark' | 'light';
   /** ISO codes of the countries shown (empty = all countries) */
@@ -335,6 +346,25 @@ export interface ViewStats {
   operators: { name: string; oe12: number; fields: number }[];
   /** the company or country in focus: only its fields are counted – a company's at its equity share */
   focus?: { name: string; equity: boolean };
+  /** largest gas-flaring sites in view (million m³ in the latest year) and their sum */
+  flares: ViewSource[];
+  flaredTotal: number;
+  /** largest greenhouse-gas sources in view (Mt CO₂e in the latest year) and their sum */
+  emitters: ViewSource[];
+  emittedTotal: number;
+}
+
+/** A flaring site or emission source in view (Emissions lens). */
+export interface ViewSource {
+  id: string;
+  name: string;
+  country: string | null;
+  region: string | null;
+  value: number;
+  /** a whole-basin estimate (Climate TRACE upstream & midstream), not one site */
+  basin?: boolean;
+  lon: number;
+  lat: number;
 }
 
 export interface ViewField {

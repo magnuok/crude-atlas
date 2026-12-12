@@ -1,0 +1,164 @@
+import { useState, type ReactNode } from 'react';
+import { EMISSION_COLOR, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS } from '../config/colors';
+import { VESSEL_CATEGORIES, VESSEL_LABELS } from '../lib/ais';
+import { BASIN_UNTIL } from '../map/basins';
+import { iconDataUrl, PROCESSING_RING } from '../map/icons';
+import { ZOOM_RUNGS } from '../map/layers';
+import { shipIconUrl } from '../map/vessels';
+import { BALANCE_RAMP, FLOW_COLORS, VOLUME_RAMP } from '../map/world';
+import type { LayerState } from '../types';
+
+const KEY = 'ogm.legend';
+
+interface Props {
+  /** what the map draws (resolveLayers) */
+  layers: LayerState;
+  zoom: number | null;
+  /** basins at world zoom instead of single fields (overview on) */
+  overview: boolean;
+  /** the timeline replaces the present-day layers with its own bubbles */
+  history: boolean;
+}
+
+/** "Legend" on the map: only what is drawn now – it follows the lens, extra layers and the zoom. */
+export default function MapLegend({ layers, zoom, overview, history }: Props) {
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem(KEY) === 'open'; } catch { return false; }
+  });
+  const toggle = () => {
+    setOpen(!open);
+    try { localStorage.setItem(KEY, open ? 'closed' : 'open'); } catch { /* ignore */ }
+  };
+  const z = zoom ?? 0;
+  const v = layers.visible;
+  const world = layers.mode !== 'regions' && !history;
+  const regions = layers.mode !== 'world';
+  const basins = overview && z < BASIN_UNTIL;
+  const groups: { key: string; title: string; body: ReactNode }[] = [];
+
+  if (regions && basins) {
+    groups.push({ key: 'basins', title: 'Basins', body: <span><i className="dot-ring" />Producing basin · circle area ∝ oil &amp; gas output</span> });
+    if (v.facilities) {
+      groups.push({
+        key: 'terminals',
+        title: 'Exports',
+        body: (
+          <>
+            <span className="legend-icon"><img src={iconDataUrl('terminal')} alt="" />Oil export terminal</span>
+            <span className="legend-icon"><img src={iconDataUrl('lng')} alt="" />LNG export plant</span>
+          </>
+        ),
+      });
+    }
+  }
+  if (regions && v.fields && (!overview || z >= ZOOM_RUNGS.region)) {
+    groups.push({
+      key: 'fields',
+      title: 'Fields',
+      body:
+        layers.fieldColor === 'faint' ? (
+          <span><i style={{ background: '#94a3b8', opacity: 0.5 }} />Oil &amp; gas field (background)</span>
+        ) : (
+          <>
+            {Object.entries(HC_COLORS).map(([k, c]) => <span key={k}><i style={{ background: c }} />{HC_LABELS[k]}</span>)}
+            {v.discoveries && <span><i className="dashed" />Discovery – not yet developed</span>}
+            {v.bubbles && !history && <span><i className="dot-ring" />Production · circle area ∝ output</span>}
+          </>
+        ),
+    });
+  }
+  if (regions && v.facilities && z >= ZOOM_RUNGS.near) {
+    groups.push({
+      key: 'facilities',
+      title: 'Facilities',
+      body: (
+        <>
+          {Object.entries(FACILITY_LABELS)
+            .filter(([k]) => k !== 'other' && (k !== 'subsea' || z >= ZOOM_RUNGS.closest))
+            .map(([k, label]) => <span key={k} className="legend-icon"><img src={iconDataUrl(k)} alt="" />{label}</span>)}
+          <span className="legend-icon"><i className="ring" style={{ borderColor: PROCESSING_RING }} />Gold ring = processing</span>
+        </>
+      ),
+    });
+  }
+  if (regions && v.pipelines && z >= ZOOM_RUNGS.region) {
+    groups.push({ key: 'pipelines', title: 'Pipelines', body: Object.entries(PIPE_COLORS).map(([k, c]) => <span key={k}><i className="line" style={{ background: c }} />{k}</span>) });
+  }
+  if (regions && v.wellbores && z >= ZOOM_RUNGS.closest) {
+    groups.push({ key: 'wells', title: 'Wells', body: <span><i style={{ background: HC_COLORS.OIL, borderRadius: '50%' }} />Wellbore · colour = what it found (grey: dry)</span> });
+  }
+  if (regions && v.licences && z >= ZOOM_RUNGS.closest) {
+    groups.push({ key: 'licences', title: 'Licences', body: <span><i style={{ background: '#60a5fa', opacity: 0.4 }} />Production licence · grey lines: quadrants/blocks</span> });
+  }
+  if (regions && !history && v.flaring) {
+    groups.push({ key: 'flaring', title: 'Gas flaring', body: <span><i style={{ background: FLARE_COLOR, opacity: 0.7, borderRadius: '50%' }} />Gas flared, latest year · area ∝ volume</span> });
+  }
+  if (regions && !history && v.emissions) {
+    groups.push({
+      key: 'emissions',
+      title: 'Emissions',
+      body: (
+        <>
+          <span><i style={{ background: EMISSION_COLOR, opacity: 0.7, borderRadius: '50%' }} />Refinery – Mt CO₂e, latest year</span>
+          <span><i style={{ background: EMISSION_COLOR, opacity: 0.25, borderRadius: '50%' }} />Basin – production + transport, modelled</span>
+        </>
+      ),
+    });
+  }
+  if (world && layers.world.countries) {
+    const balance = layers.world.metric === 'balance';
+    groups.push({
+      key: 'countries',
+      title: balance ? 'Net balance' : layers.world.metric === 'production' ? 'Production' : 'Consumption',
+      body: (
+        <div className="ramp-wrap">
+          <div className="ramp" style={{ background: `linear-gradient(90deg, ${(balance ? BALANCE_RAMP : VOLUME_RAMP).map(([, c]) => c).join(',')})` }} />
+          <div className="ramp-labels small muted">
+            {balance ? <><span>net importer</span><span>net exporter</span></> : <><span>0</span><span>20 000 TWh/yr</span></>}
+          </div>
+        </div>
+      ),
+    });
+  }
+  if (world && layers.world.flows) {
+    groups.push({
+      key: 'flows',
+      title: 'Trade flows',
+      body: (
+        <>
+          <span><i className="line" style={{ background: FLOW_COLORS.oil }} />Oil</span>
+          <span><i className="line" style={{ background: FLOW_COLORS.gas }} />Gas</span>
+          <span className="muted">width ∝ volume, exporter → importer</span>
+        </>
+      ),
+    });
+  }
+  if (layers.tankers.on && !history && (!overview || z >= BASIN_UNTIL)) {
+    groups.push({
+      key: 'ships',
+      title: 'Ships',
+      body: VESSEL_CATEGORIES.filter((c) => layers.tankers.cats[c]).map((c) => (
+        <span key={c} className="legend-icon"><img className="legend-ship" src={shipIconUrl(c)} alt="" />{VESSEL_LABELS[c]}</span>
+      )),
+    });
+  }
+  if (!groups.length) return null;
+
+  return (
+    <div className={`map-legend${open ? ' open' : ''}`}>
+      <button className="map-legend-toggle" onClick={toggle} aria-expanded={open}>
+        Legend <span aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="map-legend-body">
+          {groups.map((g) => (
+            <div key={g.key} className="map-legend-group">
+              <div className="map-legend-title">{g.title}</div>
+              <div className="legend">{g.body}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

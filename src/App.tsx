@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './map/MapView';
-import { facilityLayer } from './map/layers';
-import LayerControl, { LayersPanel } from './components/LayerControl';
+import { clusteredView } from './map/layers';
+import { isOn, normalizeLens, resolveLayers, setToggle } from './lib/lensCore.mjs';
+import LayerControl from './components/LayerControl';
 import Explore from './components/Explore';
 import FeatureDetail from './components/FeatureDetail';
 import Countries from './components/Countries';
@@ -10,7 +11,10 @@ import TimelineBar from './components/TimelineBar';
 import Search, { type SearchPick } from './components/Search';
 import SettingsMenu from './components/SettingsMenu';
 import AboutData from './components/AboutData';
-import QuickFilters from './components/QuickFilters';
+import LensChips from './components/LensChips';
+import MapLegend from './components/MapLegend';
+import MoreMenu from './components/MoreMenu';
+import Emissions from './components/Emissions';
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
 import VesselDetail from './components/VesselDetail';
@@ -33,9 +37,12 @@ import { groupOf } from './lib/companyGroups.mjs';
 import { fmt, msm3ToKboed } from './lib/format';
 import type { MapFocus } from './map/focus';
 import { invalidateData, loadCompanies, loadCountries, loadCountryOutlines, loadHistory, loadSummary } from './lib/data';
-import type { BaseProps, CompaniesFile, Company, CountriesFile, HistoryFile, HistoryState, LayerState, MapMode, Summary, ViewStats, WorldLayers } from './types';
+import type { BaseProps, CompaniesFile, Company, CountriesFile, HistoryFile, HistoryState, LayerState, Lens, Summary, Toggle, ViewStats, WorldLayers } from './types';
 
 const DEFAULT_LAYERS: LayerState = {
+  lens: 'oilgas',
+  extra: {},
+  // mode, visible, world.countries/flows and tankers.on are derived from lens + extra (resolveLayers)
   mode: 'regions',
   visible: {
     density: true,
@@ -83,16 +90,20 @@ const ALL_REGION_IDS = REGIONS.filter((r) => r.available).map((r) => r.id);
 const RAIL_W = 72;
 const PANEL_W = 400;
 
-type Tab = 'explore' | 'companies' | 'countries' | 'history' | 'nearby';
-const TABS: Tab[] = ['explore', 'companies', 'countries', 'history', 'nearby'];
-const TAB_LABELS: Record<Tab, string> = { explore: 'Explore', companies: 'Companies', countries: 'World energy', history: 'History', nearby: 'Near me' };
+/** The panel's tabs; the Explore tab shows the panel of the lens that is on (Oil & gas, Energy & trade …). */
+type Tab = 'explore' | 'companies' | 'nearby' | 'more';
+const TABS: Tab[] = ['explore', 'companies', 'nearby'];
+/** phones have no rail: settings, about the data and feedback get a tab of their own */
+const MOBILE_TABS: Tab[] = [...TABS, 'more'];
+const TAB_LABELS: Record<Tab, string> = { explore: 'Explore', companies: 'Companies', nearby: 'Near me', more: 'More' };
 const TAB_HINTS: Record<Tab, string> = {
-  explore: 'What is in view: production, largest fields and operators',
+  explore: 'What is in view – for the lens that is on',
   companies: 'Who produces: companies ranked by production and reserves',
-  countries: 'World energy: country production, consumption and trade flows',
-  history: 'Oil & gas production through time',
   nearby: 'What is near your current location',
+  more: 'Theme, about the data, feedback',
 };
+/** Panel title of the Explore tab per lens */
+const LENS_TITLES: Record<Lens, string> = { oilgas: 'Explore', energy: 'Energy & trade', emissions: 'Emissions', history: 'History' };
 /** Panel shown over the current tab – on phones – the map layers. */
 type Overlay = 'layers';
 const svg = (d: React.ReactNode) => (
@@ -102,27 +113,48 @@ const TAB_ICONS: Record<Tab, React.ReactNode> = {
   explore: svg(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>),
   nearby: svg(<><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>),
   companies: svg(<><rect x="4" y="3" width="10" height="18" rx="1" /><path d="M14 9h6v12h-6M7 7h4M7 11h4M7 15h4" /></>),
-  countries: svg(<><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>),
-  history: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
+  more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
 };
 const GearIcon = () => svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>);
-const MenuIcon = () => svg(<><path d="M4 7h16M4 12h16M4 17h16" /></>);
 /** How long playback lingers on a year that has a storyline event (ms) */
 const EVENT_HOLD_MS = 2500;
 
-function loadLayerPrefs(): LayerState {
+/**
+ * Layer choices from the last visit (the user's changes to the lenses, filters, theme). The app always starts on
+ * Oil & gas unless a link names another lens; prefs from before lenses (no `extra`) start without changes.
+ */
+function loadLayerPrefs(lens: Lens): LayerState {
   try {
     const s = JSON.parse(localStorage.getItem('ogm.layers') ?? 'null');
-    if (s) return { ...DEFAULT_LAYERS, ...s, visible: { ...DEFAULT_LAYERS.visible, ...s.visible }, world: { ...DEFAULT_LAYERS.world, ...s.world }, tankers: { ...DEFAULT_LAYERS.tankers, ...s.tankers, cats: { ...DEFAULT_LAYERS.tankers.cats, ...s.tankers?.cats } }, sources: { ...s.sources }, countries: Array.isArray(s.countries) ? s.countries : [] };
+    if (s) return { ...DEFAULT_LAYERS, ...s, lens, extra: s.extra && typeof s.extra === 'object' ? s.extra : {}, visible: { ...DEFAULT_LAYERS.visible, ...s.visible }, world: { ...DEFAULT_LAYERS.world, ...s.world }, tankers: { ...DEFAULT_LAYERS.tankers, ...s.tankers, cats: { ...DEFAULT_LAYERS.tankers.cats, ...s.tankers?.cats } }, sources: { ...s.sources }, countries: Array.isArray(s.countries) ? s.countries : [] };
   } catch {
     /* ignore */
   }
-  return DEFAULT_LAYERS;
+  return { ...DEFAULT_LAYERS, lens };
 }
 
-/** The layers a first visit shows; the theme (Settings) and the World energy mode are not layer choices. */
-const resetLayers = (l: LayerState): LayerState => ({ ...DEFAULT_LAYERS, basemap: l.basemap, mode: l.mode });
-const isDefaultLayers = (l: LayerState) => JSON.stringify(resetLayers(l)) === JSON.stringify(l);
+/** The lens a link asks for: ?lens=, or the older ?country= / ?tab=countries (World energy) and ?year= (History). */
+function startLens(params: URLSearchParams): Lens {
+  if (params.get('lens')) return normalizeLens(params.get('lens'));
+  if (params.get('country') || params.get('tab') === 'countries') return 'energy';
+  if (params.get('year') || params.get('tab') === 'history') return 'history';
+  return 'oilgas';
+}
+
+/** The switch a feature belongs to – turned on when the feature is opened from search, Near me or a list. */
+function toggleOf(kind: string): Toggle {
+  switch (kind) {
+    case 'field': return 'fields';
+    case 'discovery': return 'discoveries';
+    case 'pipeline': return 'pipelines';
+    case 'wellbore': return 'wells';
+    case 'flare': return 'flaring';
+    case 'emission': return 'emissions';
+    case 'licence': return 'licences';
+    case 'vessel': return 'ships';
+    default: return 'facilities';
+  }
+}
 
 /** Region of a feature id ("no-field-43506" → "no"); OGIM / flaring ids carry no region. */
 const regionOfId = (id: string) => {
@@ -140,7 +172,12 @@ function startBounds(params: URLSearchParams): [number, number, number, number] 
 export default function App() {
   const params = new URLSearchParams(location.search);
   const [initialBounds] = useState(() => startBounds(params));
-  const [layers, setLayers] = useState<LayerState>(loadLayerPrefs);
+  const [layers, setLayers] = useState<LayerState>(() => loadLayerPrefs(startLens(params)));
+  /** what the map draws: the lens's layers with the user's changes */
+  const mapLayers = useMemo(() => resolveLayers(layers), [layers]);
+  const lens = layers.lens;
+  /** Turn one switch on or off (kept as a change to the lens default). */
+  const setLayerOn = useCallback((t: Toggle, on: boolean) => setLayers((l) => (isOn(l.lens, l.extra, t) === on ? l : { ...l, extra: setToggle(l.lens, l.extra, t, on) })), []);
   /** summary.json of every region – small, loaded at start (region statistics, country filter) */
   const [summaries, setSummaries] = useState<Record<string, Summary>>({});
   /** companies.json per region – loaded when the Companies tab or a company is opened */
@@ -148,10 +185,8 @@ export default function App() {
   const [companyScope, setCompanyScope] = useState<'world' | 'view'>('world');
   const [countryData, setCountryData] = useState<CountriesFile | null>(null);
   const [countryDataError, setCountryDataError] = useState<string | null>(null);
-  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab'));
-  const [tab, setTab] = useState<Tab>(
-    params.get('company') ? 'companies' : params.get('country') ? 'countries' : params.get('year') ? 'history' : params.get('tab') === 'nearby' ? 'nearby' : 'explore',
-  );
+  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens'));
+  const [tab, setTab] = useState<Tab>(params.get('company') ? 'companies' : params.get('tab') === 'nearby' ? 'nearby' : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
   const [menuOpen, setMenuOpen] = useState(params.get('tab') === 'settings');
@@ -283,9 +318,9 @@ export default function App() {
     }).finally(() => setSearchMoreLoading(false));
   }, [tileIndex]);
   const wells = useMemo(
-    () => (layers.visible.wellbores ? [...index.current.values()].map((f) => f.properties as BaseProps).filter((p) => p.kind === 'wellbore') : []),
+    () => (mapLayers.visible.wellbores ? [...index.current.values()].map((f) => f.properties as BaseProps).filter((p) => p.kind === 'wellbore') : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [indexVersion, layers.visible.wellbores],
+    [indexVersion, mapLayers.visible.wellbores],
   );
 
   useEffect(() => {
@@ -351,18 +386,21 @@ export default function App() {
     else u.searchParams.delete('company');
     if (focusCountry) u.searchParams.set('focus', focusCountry);
     else u.searchParams.delete('focus');
-    if (countryCode && tab === 'countries') u.searchParams.set('country', countryCode);
+    if (countryCode && lens === 'energy') u.searchParams.set('country', countryCode);
     else u.searchParams.delete('country');
-    if (tab === 'history') u.searchParams.set('year', String(hist.year));
+    if (lens === 'history') u.searchParams.set('year', String(hist.year));
     else u.searchParams.delete('year');
+    // History and a country carry their lens in ?year= / ?country=
+    if (lens !== 'oilgas' && lens !== 'history' && !(lens === 'energy' && countryCode)) u.searchParams.set('lens', lens);
+    else u.searchParams.delete('lens');
     if (aboutOpen) u.searchParams.set('tab', 'data');
     else if (tab === 'nearby') u.searchParams.set('tab', tab);
     else u.searchParams.delete('tab');
     history.replaceState(null, '', u);
-  }, [selectedId, companyId, focusCountry, countryCode, tab, hist.year, aboutOpen]);
+  }, [selectedId, companyId, focusCountry, countryCode, tab, lens, hist.year, aboutOpen]);
 
   // --- History timeline -------------------------------------------------------
-  const historyOn = tab === 'history';
+  const historyOn = lens === 'history';
   useEffect(() => {
     if (!historyOn || historyData) return;
     loadHistory()
@@ -437,15 +475,23 @@ export default function App() {
     setOverlay(null);
     setSelectedId(null);
     setPanelOpen(true);
-    // a company or country in focus stays when moving between tabs – the timeline shows the past instead
+  };
+  /**
+   * A lens chip: the map's layers and the Explore panel switch together. A company or country in focus stays –
+   * the timeline shows the past instead. Energy & trade and History are about countries: they start from the world.
+   */
+  const setLens = useCallback((next: Lens) => {
+    setLayers((l) => (l.lens === next ? l : { ...l, lens: next }));
+    setTab('explore');
+    setOverlay(null);
+    setSelectedId(null);
+    setPanelOpenDesktop(true);
     if (next === 'history') {
       setCompanyId(null);
       setFocusCountry(null);
-    }
-    if (next !== 'history') setHist((h) => (h.playing ? { ...h, playing: false } : h));
-    // both are about countries: start from the whole world, wherever the map was (like History always did)
-    if ((next === 'history' && historyData) || next === 'countries') setFlyTo(worldFly());
-  };
+    } else setHist((h) => (h.playing ? { ...h, playing: false } : h));
+    if (next !== lens && ((next === 'history' && historyData) || next === 'energy')) setFlyTo(worldFly());
+  }, [lens, historyData]);
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {
     setLayersOpenDesktop(false);
@@ -562,23 +608,23 @@ export default function App() {
   useEffect(() => {
     if (!geo.location || !centerOnFix.current) return;
     centerOnFix.current = false;
-    setLayers((l) => (l.mode === 'world' ? { ...l, mode: 'regions' } : l));
+    // near me is about infrastructure: from Energy & trade or the timeline back to Oil & gas
+    setLayers((l) => (l.lens === 'energy' || l.lens === 'history' ? { ...l, lens: 'oilgas' } : l));
     centerOnMe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo.location]);
   const pickNearby = useCallback(
     (item: NearbyItem) => {
-      const need =
-        item.kind === 'facility' ? facilityLayer(item.props.category)
-          : item.kind === 'field' ? 'fields' : item.kind === 'discovery' ? 'discoveries' : 'pipelines';
-      setLayers((l) => (l.visible[need] && l.mode !== 'world' ? l : { ...l, mode: l.mode === 'world' ? 'both' : l.mode, visible: { ...l.visible, [need]: true } }));
+      const need = toggleOf(item.kind);
+      setLayerOn(need, true);
+      if (need === 'discoveries') setLayerOn('fields', true);
       clicked.current = { ...item.props, region: item.region }; // shown at once; the lookup with all properties follows
       pick(item.id);
     },
-    [pick],
+    [pick, setLayerOn],
   );
 
-  const ais = useVessels(layers.tankers.on);
+  const ais = useVessels(mapLayers.tankers.on);
   const vesselMmsi = selectedId?.startsWith('ais-') ? Number(selectedId.slice(4)) : null;
   const selected = selectedId
     ? ((index.current.get(selectedId)?.properties as BaseProps | undefined) ??
@@ -587,31 +633,15 @@ export default function App() {
       (vesselMmsi != null ? ({ id: selectedId, kind: 'vessel', name: `MMSI ${vesselMmsi}`, country: '' } as BaseProps) : undefined))
     : undefined;
 
-  const setMode = useCallback((mode: MapMode) => setLayers((l) => ({ ...l, mode })), []);
-  /**
-   * World energy is a mode of its own, tied to its tab (like History): opening the tab puts the country
-   * choropleth and trade flows on the map, leaving it brings back the infrastructure map.
-   */
-  const lastWorldMode = useRef<MapMode>('world');
-  useEffect(() => {
-    if (layers.mode !== 'regions') lastWorldMode.current = layers.mode;
-  }, [layers.mode]);
-  useEffect(() => {
-    if (tab === 'countries') {
-      setLayers((l) =>
-        l.mode !== 'regions' ? l : { ...l, mode: lastWorldMode.current, world: l.world.countries || l.world.flows ? l.world : { ...l.world, countries: true } },
-      );
-    } else setLayers((l) => (l.mode === 'regions' ? l : { ...l, mode: 'regions' }));
-  }, [tab]);
-  /** World sub-layer changes also switch the map mode so the result is visible (and infrastructure is not drowned). */
+  /** World energy settings; the two map switches (countries, trade flows) are lens switches like the others. */
   const setWorld = useCallback(
     (patch: Partial<WorldLayers>) =>
       setLayers((l) => {
-        const world = { ...l.world, ...patch };
-        let mode = l.mode;
-        if ((patch.countries || patch.flows) && mode === 'regions') mode = 'world';
-        if (!world.countries && !world.flows && mode === 'world') mode = 'regions';
-        return { ...l, mode, world };
+        const { countries, flows, ...rest } = patch;
+        let extra = l.extra;
+        if (countries != null) extra = setToggle(l.lens, extra, 'countries', countries);
+        if (flows != null) extra = setToggle(l.lens, extra, 'flows', flows);
+        return { ...l, extra, world: { ...l.world, ...rest } };
       }),
     [],
   );
@@ -635,19 +665,20 @@ export default function App() {
    */
   const pickCountry = useCallback(
     (code: string | null, fly = false, showChoropleth = true) => {
-      setTab('countries');
+      setTab('explore');
+      setLayers((l) => (l.lens === 'energy' ? l : { ...l, lens: 'energy' }));
       setCountryCode(code);
       setSelectedId(null);
       setCompanyId(null);
       setOverlay(null);
       setPanelOpen(true);
       if (!code) return;
-      if (showChoropleth) setLayers((l) => (l.world.countries ? l : { ...l, world: { ...l.world, countries: true } }));
+      if (showChoropleth) setLayerOn('countries', true);
       if (!fly) return;
       limitSheet('half');
       flyToCountry(code);
     },
-    [setPanelOpen, limitSheet, flyToCountry],
+    [setPanelOpen, limitSheet, flyToCountry, setLayerOn],
   );
   /**
    * Country picked in search: its infrastructure in focus on the map, Explore with its numbers. Search names
@@ -676,7 +707,8 @@ export default function App() {
       setSelectedId(null);
       setOverlay(null);
       setTab('explore');
-      setLayers((l) => (l.mode === 'world' ? { ...l, mode: 'regions' } : l));
+      // its infrastructure: from Energy & trade or the timeline back to Oil & gas
+      setLayers((l) => (l.lens === 'energy' || l.lens === 'history' ? { ...l, lens: 'oilgas' } : l));
       setPanelOpen(true);
       limitSheet('half');
       // to where its fields are – the outline would take in Svalbard, Alaska or overseas territories
@@ -692,6 +724,13 @@ export default function App() {
   }, [limitSheet]);
 
   const onSearchPick = useCallback((p: SearchPick) => {
+    // infrastructure picked while its switch is off (a field from Energy & trade): to the lens it belongs to,
+    // rather than one more change on top of a lens about something else
+    if (p.type === 'feature' || p.type === 'well') {
+      const t = p.type === 'well' ? 'wells' : toggleOf(p.entry.kind);
+      const home: Lens = t === 'flaring' || t === 'emissions' ? 'emissions' : 'oilgas';
+      if (t !== 'ships') setLayers((l) => (isOn(l.lens, l.extra, t) ? l : { ...l, lens: home }));
+    }
     if (p.type === 'feature') pick(p.entry.id, p.entry);
     else if (p.type === 'well') pick(p.id);
     else if (p.type === 'company') pickCompany(p.entry.id, p.entry);
@@ -711,46 +750,33 @@ export default function App() {
   // make sure that layer is turned on.
   useEffect(() => {
     if (!selected) return;
-    if (selected.kind === 'vessel') {
-      if (!layers.tankers.on) setLayers((l) => ({ ...l, tankers: { ...l.tankers, on: true } }));
-      return;
-    }
-    const need =
-      selected.kind === 'facility'
-        ? facilityLayer(selected.category)
-        : selected.kind === 'field' ? 'fields'
-          : selected.kind === 'discovery' ? 'discoveries'
-            : selected.kind === 'pipeline' ? 'pipelines'
-              : selected.kind === 'wellbore' ? 'wellbores'
-                : selected.kind === 'flare' ? 'flaring'
-                  : selected.kind === 'emission' ? 'emissions' : 'licences';
-    const inactiveHidden = selected.kind === 'facility' && selected.active === false && !layers.showInactive;
-    if (!layers.visible[need] || inactiveHidden || layers.mode === 'world') {
-      setLayers((l) => ({ ...l, mode: l.mode === 'world' ? 'both' : l.mode, showInactive: l.showInactive || inactiveHidden, visible: { ...l.visible, [need]: true } }));
-    }
+    const need = toggleOf(selected.kind);
+    setLayerOn(need, true);
+    if (need === 'discoveries') setLayerOn('fields', true);
+    if (selected.kind === 'facility' && selected.active === false && !layers.showInactive) setLayers((l) => ({ ...l, showInactive: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
 
-  /** Phones: layers open inside the bottom sheet (the map stays visible above). Desktop: a drop-down on the map. */
-  const layersOpen = mobile ? overlay === 'layers' && !selected : layersOpenDesktop;
+  /** Phones: a sheet of its own over the panel (the map stays visible above). Desktop: a drop-down on the map. */
+  const layersOpen = mobile ? overlay === 'layers' : layersOpenDesktop;
   const toggleLayers = () => {
-    if (!mobile) {
-      setLayersOpenDesktop((o) => !o);
-      return;
-    }
-    if (overlay === 'layers' && !selected) {
-      setOverlay(null);
-      return;
-    }
-    setSelectedId(null);
-    setOverlay('layers');
-    sheet.setSnap('half');
+    if (!mobile) setLayersOpenDesktop((o) => !o);
+    else setOverlay((o) => (o === 'layers' ? null : 'layers'));
   };
   const toggleSettings = () => setMenuOpen((o) => !o);
+  // phones: the old ?tab=settings link (and the gear) open the More tab
+  useEffect(() => {
+    if (mobile && menuOpen) {
+      setMenuOpen(false);
+      setTab('more');
+      setSelectedId(null);
+    }
+  }, [mobile, menuOpen]);
+  const overview = !!basins?.basins.length && !historyOn && mapLayers.mode !== 'world' && mapLayers.visible.bubbles && clusteredView(mapLayers, !!focus);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closeAbout = useCallback(() => setAboutOpen(false), []);
-  const overlayShown = !selected && overlay;
-  const panelTitle = selected ? null : overlay === 'layers' ? 'Layers' : TAB_LABELS[tab];
+  const overlayShown = false;
+  const panelTitle = selected ? null : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
 
   return (
     <div
@@ -767,11 +793,11 @@ export default function App() {
         disabledSources={disabledSources}
         tilesUrl={{ atlas: tileIndex ? tilesUrl(tileIndex) : null, wells: tileIndex ? tilesUrl(tileIndex, 'wells') : null }}
         basins={basins}
-        layers={layers}
+        layers={mapLayers}
         selectedId={selectedId}
         onSelect={select}
         onPickCountry={(code) => pickCountry(code)}
-        selectedCountry={tab === 'countries' ? countryCode : null}
+        selectedCountry={lens === 'energy' ? countryCode : null}
         flyTo={flyTo}
         onHover={setHover}
         companyShares={companyShares}
@@ -829,17 +855,10 @@ export default function App() {
           placeholder={mobile ? 'Fields, companies, countries…' : undefined}
           onFocus={() => {
             ensureSearch();
-            if (layers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true);
+            if (mapLayers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true);
           }}
-          leading={mobile ? (
-            <button className="search-lead" onClick={toggleSettings} aria-label="Menu: settings, feedback and about the data" title="Settings, feedback and about the data" aria-expanded={menuOpen}>
-              <MenuIcon />
-            </button>
-          ) : null}
         />
-        {!historyOn && layers.mode !== 'world' && (
-          <QuickFilters state={layers} onChange={(patch) => setLayers((l) => ({ ...l, ...patch }))} />
-        )}
+        <LensChips state={layers} onLens={setLens} />
         {company && (
           <div className="focus-chip">
             <button className="chip-link" onClick={() => pickCompany(company.id)} title="Company profile">
@@ -863,14 +882,7 @@ export default function App() {
           <div className="focus-chip">
             <b>History · {hist.year}</b>{' '}
             <span className="chip-more">{hist.year < timelineTo ? '· only infrastructure dated to this year or earlier is shown' : '· present day'}</span>
-            <button onClick={() => openTab('explore')} aria-label="Back to today" title="Back to today">✕</button>
-          </div>
-        )}
-        {!focus && !historyOn && layers.mode !== 'regions' && (
-          <div className="focus-chip">
-            <b>World energy</b>{' '}
-            <span className="chip-more">{layers.mode === 'world' ? '· infrastructure hidden' : '· on top of infrastructure'}</span>
-            <button onClick={() => (tab === 'countries' ? setTab('explore') : setMode('regions'))} aria-label="Back to infrastructure only" title="Back to infrastructure only">✕</button>
+            <button onClick={() => setLens('oilgas')} aria-label="Back to today" title="Back to today">✕</button>
           </div>
         )}
       </div>
@@ -883,7 +895,7 @@ export default function App() {
             </div>
             <div className="toolbar">
               <div className="tabs" role="tablist">
-                {TABS.map((t) => (
+                {MOBILE_TABS.map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t && !overlayShown} className={tab === t && !overlayShown ? 'on' : ''} onClick={() => (t === 'nearby' ? onLocate() : openTab(t))} title={TAB_HINTS[t]}>
                     {TAB_ICONS[t]}
                     <span>{TAB_LABELS[t]}</span>
@@ -905,22 +917,18 @@ export default function App() {
             <VesselDetail
               mmsi={vesselMmsi}
               data={ais.data}
-              backLabel={overlay === 'layers' && mobile ? 'Layers' : TAB_LABELS[tab]}
+              backLabel={tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]}
               onClose={() => setSelectedId(null)}
               onPickSite={(id) => pick(id)}
               onFly={(lon, lat) => { limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
             />
           ) : selected ? (
-            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => setSelectedId(null)} backLabel={overlay === 'layers' && mobile ? 'Layers' : TAB_LABELS[tab]} />
-          ) : overlay === 'layers' && mobile ? (
-            <div className="panel-body">
-              <div className="overlay-head">
-                <h2>Layers</h2>
-                <button className="btn small" onClick={() => setOverlay(null)}>Done</button>
-              </div>
-              <LayersPanel state={layers} onChange={setLayers} extras={extraSources} countryOptions={countryOptions} ais={ais} onReset={() => setLayers(resetLayers)} isDefault={isDefaultLayers(layers)} />
+            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => setSelectedId(null)} backLabel={tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
+          ) : tab === 'more' ? (
+            <div className="panel-body more-tab">
+              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} />
             </div>
-          ) : tab === 'history' ? (
+          ) : tab === 'explore' && lens === 'history' ? (
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
           ) : tab === 'nearby' ? (
             <Nearby
@@ -939,17 +947,22 @@ export default function App() {
               alertKm={alertKm}
               onAlertKm={setAlertKm}
             />
-          ) : tab === 'countries' ? (
+          ) : tab === 'explore' && lens === 'energy' ? (
             <Countries
               data={countryData}
               error={countryDataError}
               selected={countryCode}
               onSelect={(code) => pickCountry(code, true)}
-              world={layers.world}
-              mode={layers.mode}
-              onModeChange={setMode}
+              world={mapLayers.world}
               onWorldChange={setWorld}
               onShowWorld={showWorld}
+            />
+          ) : tab === 'explore' && lens === 'emissions' ? (
+            <Emissions
+              view={view}
+              flaring={mapLayers.visible.flaring}
+              emissions={mapLayers.visible.emissions}
+              onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: src.value, key: '' })}
             />
           ) : tab === 'companies' ? (
             company ? (
@@ -978,7 +991,8 @@ export default function App() {
         </div>
       </aside>
 
-      <LayerControl state={layers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} extras={extraSources} countryOptions={countryOptions} ais={ais} onReset={() => setLayers(resetLayers)} isDefault={isDefaultLayers(layers)} />
+      <LayerControl state={layers} resolved={mapLayers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} zoom={view?.zoom ?? null} countryOptions={countryOptions} ais={ais} />
+      <MapLegend layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />
 
       {historyOn && (
         <TimelineBar
@@ -988,7 +1002,7 @@ export default function App() {
           activeEventId={activeEvent?.id ?? null}
           onChange={patchHist}
           onPickEvent={pickEvent}
-          onClose={() => openTab('explore')}
+          onClose={() => setLens('oilgas')}
         />
       )}
 
@@ -1033,7 +1047,15 @@ export default function App() {
           onClose={closeMenu}
         />
       )}
-      {aboutOpen && <AboutData onClose={closeAbout} onDataRefreshed={onDataRefreshed} />}
+      {aboutOpen && (
+        <AboutData
+          onClose={closeAbout}
+          onDataRefreshed={onDataRefreshed}
+          extras={extraSources}
+          sources={layers.sources}
+          onSources={(sources) => setLayers((l) => ({ ...l, sources }))}
+        />
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import Modal from './Modal';
 import { fetchStatus, freshness, relativeDays, type DataStatus } from '../lib/dataAdmin';
 import { creditsOf, fmtCutoff } from '../lib/sourceCredits';
 import type { DataSource, SourceGroup } from '../types';
+import type { ExtraSource } from '../lib/extras';
 
 const GROUP_ORDER: SourceGroup[] = ['national', 'gem', 'layers', 'world'];
 const GROUP_NOTES: Partial<Record<SourceGroup, string>> = {
@@ -13,12 +14,17 @@ const GROUP_NOTES: Partial<Record<SourceGroup, string>> = {
 
 interface Props {
   onClose: () => void;
+  /** supplementary datasets merged into the map layers – each can be switched off */
+  extras?: ExtraSource[];
+  /** source id → false when switched off */
+  sources?: Record<string, boolean>;
+  onSources?: (sources: Record<string, boolean>) => void;
   /** local dev server only: sources rebuilt from the refresh panel */
   onDataRefreshed: (sources: string[]) => void;
 }
 
 /** "About the data": where every layer of the map comes from, how fresh it is and under which licence. */
-export default function AboutData({ onClose, onDataRefreshed }: Props) {
+export default function AboutData({ onClose, onDataRefreshed, extras = [], sources = {}, onSources }: Props) {
   const [status, setStatus] = useState<DataStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -75,6 +81,19 @@ export default function AboutData({ onClose, onDataRefreshed }: Props) {
             </ul>
           </section>
         ))
+      )}
+      {extras.length > 0 && onSources && (
+        <section className="about-group">
+          <h3>Supplementary sources on the map</h3>
+          <p className="small muted">Datasets merged into the map's layers. Switch one off to see the map without it.</p>
+          {extras.map((e) => (
+            <label key={e.id} className="switch-row" title={[e.attribution, e.licence].filter(Boolean).join(' · ')}>
+              <input type="checkbox" checked={sources[e.id] !== false} onChange={() => onSources({ ...sources, [e.id]: sources[e.id] === false })} />
+              <span className="switch" />
+              <span>{e.label}</span>
+            </label>
+          ))}
+        </section>
       )}
       {status?.available && (
         <details className="about-dev">

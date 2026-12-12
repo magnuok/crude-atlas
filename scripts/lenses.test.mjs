@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LENS_DEFAULTS, changedCount, isOn, resolveLayers, setToggle, normalizeLens } from '../src/lib/lensCore.mjs';
+
+const base = {
+  lens: 'oilgas',
+  extra: {},
+  mode: 'regions',
+  visible: {},
+  fieldColor: 'hc',
+  world: { countries: false, flows: false, metric: 'balance', fuel: 'total', minFlowMtoe: 5 },
+  tankers: { on: false, cats: {}, tracks: false },
+};
+
+test('lens defaults', () => {
+  assert.deepEqual(LENS_DEFAULTS.oilgas, ['fields', 'discoveries', 'facilities', 'pipelines', 'wells']);
+  assert.deepEqual(LENS_DEFAULTS.energy, ['countries', 'flows', 'ships']);
+  assert.deepEqual(LENS_DEFAULTS.emissions, ['flaring', 'emissions', 'fields']);
+  assert.ok(isOn('oilgas', {}, 'pipelines'));
+  assert.ok(!isOn('oilgas', {}, 'ships'));
+});
+
+test('an addition survives a lens switch', () => {
+  const extra = setToggle('oilgas', {}, 'ships', true);
+  assert.deepEqual(extra, { ships: true });
+  assert.ok(isOn('energy', extra, 'ships'));
+  assert.ok(isOn('history', extra, 'ships'));
+  assert.equal(changedCount('oilgas', extra), 1);
+  // on Energy & trade ships are on by default: the override changes nothing there
+  assert.equal(changedCount('energy', extra), 0);
+});
+
+test('an override equal to the default is dropped', () => {
+  const off = setToggle('oilgas', {}, 'pipelines', false);
+  assert.deepEqual(off, { pipelines: false });
+  assert.deepEqual(setToggle('oilgas', off, 'pipelines', true), {});
+  assert.equal(changedCount('oilgas', {}), 0);
+});
+
+test('map mode follows what is on', () => {
+  assert.equal(resolveLayers({ ...base, lens: 'oilgas' }).mode, 'regions');
+  assert.equal(resolveLayers({ ...base, lens: 'energy' }).mode, 'world');
+  assert.equal(resolveLayers({ ...base, lens: 'energy', extra: { fields: true } }).mode, 'both');
+  assert.equal(resolveLayers({ ...base, lens: 'oilgas', extra: { countries: true } }).mode, 'both');
+});
+
+test('merged switches expand to map layers', () => {
+  const r = resolveLayers({ ...base, lens: 'oilgas' });
+  assert.equal(r.visible.fields, true);
+  assert.equal(r.visible.bubbles, true);
+  assert.equal(r.visible.discoveries, true);
+  assert.equal(r.visible.facilities && r.visible.downstream && r.visible.subsea && r.visible.density, true);
+  assert.equal(r.visible.wellbores, true);
+  assert.equal(r.visible.licences || r.visible.grid, false);
+  assert.equal(r.tankers.on, false);
+  assert.equal(r.world.countries, false);
+  const e = resolveLayers({ ...base, lens: 'energy' });
+  assert.equal(e.tankers.on, true);
+  assert.equal(e.world.countries && e.world.flows, true);
+  // discoveries go with fields
+  const noFields = resolveLayers({ ...base, lens: 'oilgas', extra: { fields: false } });
+  assert.equal(noFields.visible.discoveries, false);
+});
+
+test('field colour comes from the lens', () => {
+  assert.equal(resolveLayers({ ...base, lens: 'oilgas' }).fieldColor, 'hc');
+  const em = resolveLayers({ ...base, lens: 'emissions' });
+  assert.equal(em.fieldColor, 'faint');
+  assert.equal(em.visible.bubbles, false);
+});
+
+test('unknown or missing lens falls back to Oil & gas', () => {
+  assert.equal(normalizeLens(undefined), 'oilgas');
+  assert.equal(normalizeLens('xyz'), 'oilgas');
+  assert.equal(normalizeLens('energy'), 'energy');
+  assert.equal(resolveLayers({ ...base, lens: undefined, extra: undefined }).visible.fields, true);
+});
