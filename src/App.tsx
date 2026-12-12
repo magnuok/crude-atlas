@@ -25,7 +25,8 @@ import { useIsMobile } from './lib/useMobile';
 import { useSheet } from './lib/sheet';
 import { loadExtraSources, type ExtraSource } from './lib/extras';
 import { countryName, type CountryOption } from './lib/countryNames';
-import { loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex } from './lib/tiles';
+import { loadBasins, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex } from './lib/tiles';
+import type { BasinsFile } from './map/basins';
 import { loadSearchMain, loadSearchMore, searchEntry, type SearchEntry } from './lib/search';
 import { invalidateData, loadCompanies, loadCountries, loadCountryOutlines, loadHistory, loadSummary } from './lib/data';
 import type { BaseProps, CompaniesFile, Company, CountriesFile, HistoryFile, HistoryState, LayerState, MapMode, Summary, ViewStats, WorldLayers } from './types';
@@ -102,6 +103,10 @@ function loadLayerPrefs(): LayerState {
   }
   return DEFAULT_LAYERS;
 }
+
+/** The layers a first visit shows; the theme (Settings) and the World energy mode are not layer choices. */
+const resetLayers = (l: LayerState): LayerState => ({ ...DEFAULT_LAYERS, basemap: l.basemap, mode: l.mode });
+const isDefaultLayers = (l: LayerState) => JSON.stringify(resetLayers(l)) === JSON.stringify(l);
 
 /** Region of a feature id ("no-field-43506" → "no"); OGIM / flaring ids carry no region. */
 const regionOfId = (id: string) => {
@@ -190,6 +195,10 @@ export default function App() {
 
   // vector tiles + lookup files (scripts/build-tiles.mjs); the version is part of every URL
   const [tileIndex, setTileIndex] = useState<TileIndex | null>(null);
+  const [basins, setBasins] = useState<BasinsFile | null>(null);
+  useEffect(() => {
+    if (tileIndex) loadBasins(tileIndex).then(setBasins);
+  }, [tileIndex]);
   const [tilesMissing, setTilesMissing] = useState(false);
   useEffect(() => {
     loadTileIndex().then((t) => { setTileIndex(t); setTilesMissing(!t); });
@@ -671,6 +680,7 @@ export default function App() {
         extras={activeExtras}
         disabledSources={disabledSources}
         tilesUrl={{ atlas: tileIndex ? tilesUrl(tileIndex) : null, wells: tileIndex ? tilesUrl(tileIndex, 'wells') : null }}
+        basins={basins}
         layers={layers}
         selectedId={selectedId}
         onSelect={select}
@@ -815,7 +825,7 @@ export default function App() {
                 <h2>Layers</h2>
                 <button className="btn small" onClick={() => setOverlay(null)}>Done</button>
               </div>
-              <LayersPanel state={layers} onChange={setLayers} extras={extraSources} countryOptions={countryOptions} ais={ais} />
+              <LayersPanel state={layers} onChange={setLayers} extras={extraSources} countryOptions={countryOptions} ais={ais} onReset={() => setLayers(resetLayers)} isDefault={isDefaultLayers(layers)} />
             </div>
           ) : tab === 'history' ? (
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
@@ -874,7 +884,7 @@ export default function App() {
         </div>
       </aside>
 
-      <LayerControl state={layers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} extras={extraSources} countryOptions={countryOptions} ais={ais} />
+      <LayerControl state={layers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} extras={extraSources} countryOptions={countryOptions} ais={ais} onReset={() => setLayers(resetLayers)} isDefault={isDefaultLayers(layers)} />
 
       {historyOn && (
         <TimelineBar

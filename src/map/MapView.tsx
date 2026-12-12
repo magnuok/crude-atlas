@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, SATELLITE, SOURCES, buildLayers, darkMap, type SourceId } from './layers';
+import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
+import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, basinFeatures, basinLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
 import type { ExtraSource } from '../lib/extras';
 import { registerPmtiles } from '../lib/tiles';
@@ -38,6 +39,8 @@ interface Props {
   disabledSources: string[];
   /** pmtiles:// URLs of the vector tiles (null until tiles/index.json is loaded); wells = wellbores only */
   tilesUrl: { atlas: string | null; wells: string | null };
+  /** big producing basins for the zoomed-out overview (null: older data without basins.json – hubs only) */
+  basins?: BasinsFile | null;
   layers: LayerState;
   selectedId: string | null;
   onSelect: (p: BaseProps | null) => void;
@@ -81,7 +84,7 @@ const START_CAMERA = (() => {
 
 const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
-const PICK_ORDER = [...VESSEL_INTERACTIVE, HISTORY_INTERACTIVE[0], ...INTERACTIVE_LAYERS, HISTORY_INTERACTIVE[1], ...WORLD_INTERACTIVE];
+const PICK_ORDER = ['basins-circle', ...VESSEL_INTERACTIVE, HISTORY_INTERACTIVE[0], ...INTERACTIVE_LAYERS, HISTORY_INTERACTIVE[1], ...WORLD_INTERACTIVE];
 
 /** A blank style used with ?basemap=none. */
 const blank = (): StyleSpecification => ({
@@ -104,12 +107,14 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null }: Props) {
+export default function MapView({ initialBounds, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
   /** ids of the data layers the last syncLayers added – all removed on the next sync, also those the new state no longer has */
   const ownLayers = useRef<string[]>([]);
+  const basinsRef = useRef(basins);
+  basinsRef.current = basins;
   const vesselTimer = useRef<number | null>(null);
   const insetRef = useRef(bottomInset);
   insetRef.current = bottomInset;
@@ -253,7 +258,13 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
       const f = pick(map, e.point, (layerId) => layerId !== 'world-flows-hit' && layerId !== 'history-bubbles-circle');
       if (f?.source === WORLD_SOURCES.countries) cb.current.onPickCountry((f.properties as CountryFeatureProps).code);
       else if (f?.source === HISTORY_SOURCES.events) cb.current.onPickEvent((f.properties as HistoryEventProps).id);
-      else if (f?.sourceLayer === 'prodclusters' && Number(f.properties.n) > 1) {
+      else if (f?.source === BASIN_SOURCE) {
+        // a basin: fly in until its hubs and fields show
+        const [w, s, e, n] = String((f.properties as BasinFeatureProps).bb).split(',').map(Number);
+        const desktop = window.innerWidth > 800;
+        const pad = { top: desktop ? 120 : 130, bottom: desktop ? 80 : Math.min(insetRef.current + 30, window.innerHeight - 140), left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 };
+        map.fitBounds([w, s, e, n], { padding: pad, maxZoom: 7, minZoom: BASIN_UNTIL + 0.3 } as maplibregl.FitBoundsOptions);
+      } else if (f?.sourceLayer === 'prodclusters' && Number(f.properties.n) > 1) {
         // a merged bubble: zoom in until its fields come apart
         const [w, s, e, n] = String(f.properties.bb).split(',').map(Number);
         const desktop = window.innerWidth > 800;
@@ -305,6 +316,12 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     requestAnimationFrame(() => map.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show'));
   }
 
+  /** The zoomed-out overview is on: basins below BASIN_UNTIL instead of hub bubbles, platform icons and tankers. */
+  const overviewOn = () => {
+    const state = layersRef.current;
+    return !!basinsRef.current?.basins.length && state.mode !== 'world' && !historyRef.current && state.visible.bubbles && clusteredView(state, !!sharesRef.current);
+  };
+
   /** (Re)creates all sources & layers – called on style load and on layer state changes. */
   function syncLayers(map: MLMap) {
     if (!styleReady.current) return;
@@ -330,6 +347,13 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     if (showWorld) syncWorldSources(map);
     const worldSpecs = showWorld ? buildWorldLayers(state.world, darkMap(state)) : [];
     if (history) syncHistorySources(map, history);
+    const overview = overviewOn();
+    if (overview) {
+      const data = basinFeatures(basinsRef.current!);
+      const src = map.getSource(BASIN_SOURCE) as GeoJSONSource | undefined;
+      if (src) src.setData(data);
+      else map.addSource(BASIN_SOURCE, { type: 'geojson', data });
+    }
     const historySpecs = history ? buildHistoryLayers(history.fuel, darkMap(state)) : [];
     // remove everything the last sync added, not only what the new state has: a layer that drops out of the
     // specs (merged bubbles once a filter, a company or the timeline is on) must not linger on the map
@@ -338,7 +362,8 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     // world layers go underneath the regional data, the timeline on top
     const allSpecs = [
       ...worldSpecs.map((layer) => ({ group: 'world' as const, layer })),
-      ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(layer) })) : []),
+      ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(overview ? withOverview(layer) : layer) })) : []),
+      ...(overview ? basinLayers(darkMap(state)).map((layer) => ({ group: 'bubbles' as const, layer })) : []),
       ...historySpecs.map((layer) => ({ group: 'history' as const, layer })),
     ];
     for (const { group, layer } of allSpecs) {
@@ -378,7 +403,9 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     for (const id of Object.values(VESSEL_SOURCES)) {
       if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: id === VESSEL_SOURCES.vessels ? 'id' : undefined });
     }
-    for (const layer of buildVesselLayers(darkMap(layersRef.current))) map.addLayer(layer);
+    // in the overview the tankers wait for the basins to hand over, like the platform icons
+    const minzoom = overviewOn() ? BASIN_UNTIL : 0;
+    for (const layer of buildVesselLayers(darkMap(layersRef.current))) map.addLayer(minzoom ? { ...layer, minzoom: Math.max(minzoom, layer.minzoom ?? 0) } : layer);
     const t = layersRef.current.tankers;
     if (t.tracks || selectedMmsi() != null) {
       loadTracks().then((tracks) => {
@@ -576,7 +603,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
       syncLayers(map);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, !!companyShares, !!history, history?.fuel]);
+  }, [layers, !!companyShares, !!history, history?.fuel, basins]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -709,6 +736,15 @@ const kindToSource: Record<string, SourceId> = {
   flare: 'flares',
 };
 
+/** In the overview the hub bubbles and platform icons start where the basins end. */
+function withOverview<T extends LayerSpecification>(layer: T): T {
+  const id = layer.id;
+  if (id === 'clusters-circle' || id === 'clusters-label' || DETAIL_LAYERS.includes(id)) {
+    return { ...layer, minzoom: Math.max(BASIN_UNTIL, (layer as { minzoom?: number }).minzoom ?? 0) };
+  }
+  return layer;
+}
+
 function pick(map: MLMap, point: maplibregl.Point, include: (layerId: string) => boolean = () => true): MapGeoJSONFeature | undefined {
   const layers = PICK_ORDER.filter((l) => include(l) && map.getLayer(l));
   if (!layers.length) return;
@@ -829,6 +865,10 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
       name: p.name,
       sub: `${fuelLabel} · produces ${twh(countryMetric(c, fuel, 'production'))} · consumes ${twh(countryMetric(c, fuel, 'consumption'))}${net == null ? '' : ` · net ${net >= 0 ? 'exporter' : 'importer'} ${twh(Math.abs(net))}`}`,
     };
+  }
+  if (f.source === BASIN_SOURCE) {
+    const p = f.properties as BasinFeatureProps;
+    return { name: p.name, sub: `${p.value} · ${p.fields.toLocaleString('en')} producing field${p.fields === 1 ? '' : 's'} · largest: ${p.top} · click to zoom in` };
   }
   if (f.sourceLayer === 'prodclusters') {
     const n = Number(f.properties.n) || 1;

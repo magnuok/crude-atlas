@@ -1,0 +1,111 @@
+/**
+ * The big producing basins and provinces of the world, for the zoomed-out start view: one labelled bubble
+ * each with the summed production of its fields ("Permian Basin · 11.2 Mboe/d"), so the first look at the map
+ * shows where oil and gas come from and how much. Names are short map labels; hovering a basin lists its largest fields. build-tiles.mjs assigns every producing field to the first
+ * basin here whose `region` or box contains it and writes tiles/lookup/basins.json; fields in none of them
+ * only show up from the zoom where the per-hub bubbles take over.
+ *
+ * Boxes are [west, south, east, north] in degrees and deliberately coarse – they only sort fields, they are
+ * never drawn. ORDER MATTERS: where boxes overlap, the earlier basin wins, so small basins come before the big
+ * provinces around them. Check the build log ("basins: … of world production assigned") after editing.
+ */
+export const BASINS = [
+  // --- North America ---------------------------------------------------------------------------------------
+  { id: 'gom', name: 'Gulf of America', region: 'gom' },
+  { id: 'permian', name: 'Permian Basin', box: [-105.5, 30, -100, 34.5] },
+  { id: 'williston', name: 'Williston (Bakken)', box: [-106, 45.5, -99, 50.5] },
+  { id: 'anadarko', name: 'Mid-Continent', box: [-100.5, 34.5, -94, 38.5] },
+  { id: 'gulfcoast', name: 'Gulf Coast', box: [-100.5, 25.8, -88.5, 34.5] },
+  { id: 'appalachia', name: 'Appalachia (Marcellus)', box: [-84.5, 37, -74, 43.5] },
+  { id: 'rockies', name: 'Rocky Mountains', box: [-112.5, 35, -102, 45.5] },
+  { id: 'wcsb', name: 'Western Canada', box: [-125, 49, -99, 60.5] },
+  { id: 'northslope', name: 'Alaska North Slope', box: [-166, 68, -140, 72.5] },
+  { id: 'campeche', name: 'Campeche (Mexico)', box: [-95.5, 17, -89.5, 21.8] },
+  // --- South America ---------------------------------------------------------------------------------------
+  { id: 'santos-campos', name: 'Santos & Campos', box: [-49, -28, -38.5, -20] },
+  { id: 'venezuela', name: 'Eastern Venezuela', box: [-73.5, 7, -60, 11.8] },
+  { id: 'guyana', name: 'Guyana–Suriname', box: [-60, 5, -52, 10.5] },
+  { id: 'llanos', name: 'Colombia', box: [-77.5, 0.5, -71, 8] },
+  { id: 'neuquen', name: 'Vaca Muerta', box: [-71.5, -40.5, -66.5, -35.5] },
+  // --- Europe ----------------------------------------------------------------------------------------------
+  { id: 'northsea', name: 'North Sea', box: [-4.5, 51, 9.5, 62] },
+  { id: 'norwegiansea', name: 'Norwegian Sea', box: [2, 62, 40, 75] },
+  // --- Middle East -----------------------------------------------------------------------------------------
+  { id: 'southpars', name: 'South Pars / North Field', box: [51, 25.4, 55, 27.6] },
+  { id: 'basra-kuwait', name: 'Basra & Kuwait', box: [44.5, 28.3, 48.3, 33.5] },
+  { id: 'ghawar', name: 'Ghawar (Saudi Arabia)', box: [44, 19, 51.3, 28.3] },
+  { id: 'uae-oman', name: 'Abu Dhabi & Oman', box: [51.3, 16.5, 60, 25.4] },
+  { id: 'zagros', name: 'Iran (Zagros)', box: [47.8, 27.6, 57, 34] },
+  { id: 'kurdistan', name: 'Kurdistan & Kirkuk', box: [40.5, 33.5, 46.5, 37.5] },
+  // --- Caspian & Russia ------------------------------------------------------------------------------------
+  { id: 'caspian', name: 'Caspian', box: [46, 37, 56.5, 48.5] },
+  { id: 'amudarya', name: 'Turkmenistan', box: [56.5, 35.5, 67, 42.5] },
+  { id: 'volgaural', name: 'Volga–Urals', box: [45, 48.5, 60, 58.5] },
+  { id: 'wsib-gas', name: 'West Siberia gas', box: [62, 63.5, 92, 74] },
+  { id: 'wsib-oil', name: 'West Siberia oil', box: [59, 55, 90, 63.5] },
+  { id: 'sakhalin', name: 'Sakhalin', box: [140, 45, 146, 55] },
+  { id: 'esib', name: 'East Siberia', box: [100, 56, 120, 65] },
+  // --- Africa ----------------------------------------------------------------------------------------------
+  { id: 'algeria', name: 'Algeria', box: [-2.5, 25, 10.5, 34.5] },
+  { id: 'sirte', name: 'Libya', box: [14, 24, 25, 32.5] },
+  { id: 'nile', name: 'Egypt', box: [25, 26, 35, 34.5] },
+  { id: 'nigerdelta', name: 'Niger Delta', box: [2.5, 2.5, 9.5, 7.5] },
+  { id: 'sudan', name: 'Sudan', box: [26, 7, 34, 13] },
+  { id: 'lowercongo', name: 'Angola & Congo', box: [8, -13, 14.5, -3] },
+  // --- Asia & Oceania --------------------------------------------------------------------------------------
+  { id: 'ordos', name: 'Ordos Basin', box: [104.5, 34.5, 112, 41.5] },
+  { id: 'bohai', name: 'Bohai Bay', box: [113.5, 34.5, 122.5, 41.5] },
+  { id: 'songliao', name: 'Daqing', box: [121, 42, 128.5, 48.5] },
+  { id: 'sichuan', name: 'Sichuan Basin', box: [102, 27.5, 110.5, 33.5] },
+  { id: 'tarim', name: 'Tarim & Junggar', box: [75, 36, 93, 48] },
+  { id: 'mumbai', name: 'Mumbai High', box: [68.5, 17, 74, 21.5] },
+  { id: 'gulfthailand', name: 'Gulf of Thailand', box: [99, 3.5, 106, 13] },
+  { id: 'borneo', name: 'Borneo', box: [109, 0.5, 119.5, 8] },
+  { id: 'indonesia', name: 'Sumatra & Java', box: [95, -8.5, 119.5, 6] },
+  { id: 'carnarvon', name: 'North West Shelf', box: [110, -24.5, 118.5, -17] },
+  { id: 'browse', name: 'Browse & Bonaparte', box: [120, -16, 131, -8.5] },
+  { id: 'surat', name: 'Queensland gas', box: [145.5, -29.5, 152, -23.5] },
+];
+
+/** The basin a producing field belongs to (first match), or null. */
+export function basinOf(region, lon, lat) {
+  for (const b of BASINS) {
+    if (b.region ? b.region === region : lon >= b.box[0] && lon <= b.box[2] && lat >= b.box[1] && lat <= b.box[3]) return b;
+  }
+  return null;
+}
+
+/**
+ * Global Energy Monitor lists some big fields twice: the field itself ("Spraberry Trend", "South Pars") and,
+ * as units of their own, the company assets or development phases inside it ("Spraberry (Trend Area) - Pioneer
+ * … Oil and Gas Asset", "South Pars (Phase 6-8) Gas Phase"), each with its own production estimate. Summing
+ * both counts that production twice. A unit is taken for a part of a field when its name says asset or phase
+ * and a producing field nearby carries the same name stem – those are left out of the basin totals.
+ */
+const SUBUNIT = /\b(asset|phase)$|\(phase\b/i;
+const stem = (name) =>
+  name.toLowerCase().split(/\s+\(|\s+-\s+/)[0].replace(/\s+(trend|field|area|unit)$/, '').trim();
+
+/** ids of the producing fields that are parts of another field in `points` ({id, name, lon, lat}) */
+export function subunitIds(points) {
+  const parents = new Map(); // stem → points that are not themselves sub-units
+  for (const p of points) {
+    if (SUBUNIT.test(p.name)) continue;
+    const s = stem(p.name);
+    if (!parents.has(s)) parents.set(s, []);
+    parents.get(s).push(p);
+  }
+  const near = (a, b) => Math.abs(a.lon - b.lon) < 1.5 && Math.abs(a.lat - b.lat) < 1.5;
+  const out = new Set();
+  for (const p of points) {
+    if (!SUBUNIT.test(p.name)) continue;
+    const lower = p.name.toLowerCase();
+    const own = parents.get(stem(p.name)) ?? [];
+    if (own.some((q) => q !== p && near(p, q))) { out.add(p.id); continue; }
+    // "North Field Bravo Oil and Gas Asset" inside "North Field"
+    for (const list of parents.values()) {
+      if (list.some((q) => near(p, q) && lower.startsWith(`${q.name.toLowerCase()} `))) { out.add(p.id); break; }
+    }
+  }
+  return out;
+}

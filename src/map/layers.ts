@@ -124,6 +124,13 @@ const fieldFilter = (state: LayerState, time?: TimeFilter): ExpressionSpecificat
     existedBy(time, ['get', 'discoveryYear'], ['get', 'startYear']),
   ] as unknown as ExpressionSpecification;
 
+/**
+ * Zoomed out, production is shown merged (basins, then hubs) – unless a filter, a company in focus or the
+ * timeline asks for the individual fields.
+ */
+export const clusteredView = (state: LayerState, company: boolean, time?: TimeFilter) =>
+  !company && !time && (state.hcFilter ?? 'all') === 'all' && !state.minProductionKboed && !state.minAreaKm2 && !(state.countries?.length);
+
 /** History mode: only show features that existed in `year` (at `present` everything is shown). */
 export interface TimeFilter {
   year: number;
@@ -172,7 +179,7 @@ export function buildLayers(state: LayerState, company = false, time?: TimeFilte
     ['get', 'startup'],
   );
   // merged bubbles only carry production, name and type: with a filter or a company in focus every field is shown on its own
-  const clustered = !company && !time && (state.hcFilter ?? 'all') === 'all' && !state.minProductionKboed && !state.minAreaKm2 && !(state.countries?.length);
+  const clustered = clusteredView(state, company, time);
   const downstream = withTime(['all', ['in', ['get', 'category'], ['literal', DOWNSTREAM]], state.showInactive ? true : ['get', 'active']], time, ['get', 'startup']);
   // size by capacity (kboe/d): 0.8× for a small terminal, up to 1.2× for the largest refineries and LNG plants
   const capScale = ['min', 1.2, ['+', 0.8, ['/', ['coalesce', ['get', 'cap'], 0], 1000]]];
@@ -187,8 +194,16 @@ export function buildLayers(state: LayerState, company = false, time?: TimeFilte
         source: 'density',
         maxzoom: 7.5,
         paint: {
-          // n = facilities in a 0.25° cell; log so the Gulf of Mexico doesn't drown out everything else
-          'heatmap-weight': ['min', 1, ['/', ['ln', ['+', 1, ['get', 'n']]], 4]],
+          // per 0.25° cell: p = production (kboe/d), n = facilities. Production leads, so the glow is brightest
+          // where the oil and gas come from – counting installations alone made the well-documented US and
+          // North Sea outshine the Gulf; installations still show where there is infrastructure but little output.
+          // Log scales so the biggest basins don't drown out everything else. Older data has no p: facilities only.
+          'heatmap-weight': [
+            'case',
+            ['has', 'p'],
+            ['max', ['min', 1, ['/', ['ln', ['+', 1, ['get', 'p']]], 6.5]], ['*', 0.45, ['min', 1, ['/', ['ln', ['+', 1, ['get', 'n']]], 4]]]],
+            ['min', 1, ['/', ['ln', ['+', 1, ['get', 'n']]], 4]],
+          ],
           'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 1.1, 4, 1.4, 7, 2],
           'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 6, 3, 14, 5, 24, 7, 40],
           'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.7, 4.5, 0.6, 7, 0],
