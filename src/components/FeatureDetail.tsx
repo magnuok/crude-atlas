@@ -11,6 +11,7 @@ import Gallery from './Gallery';
 import { iconDataUrl } from '../map/icons';
 import { companySlug } from '../lib/data';
 import { mapAppLinks, representativePoint } from '../lib/nearby';
+import { dataErrorLink } from '../lib/feedback';
 
 interface Props {
   /** label of the back button (the tab the detail was opened from) */
@@ -83,6 +84,9 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
           <a href={String(p.url)} target="_blank" rel="noreferrer">Open fact page at the source ↗</a>
         </p>
       ) : null}
+      <p className="small muted">
+        Something wrong or missing? <a href={dataErrorLink(p.name, KIND_LABEL[p.kind] ?? p.kind, p.id)}>Report a data error</a>
+      </p>
     </div>
   );
 }

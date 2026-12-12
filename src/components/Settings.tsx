@@ -1,4 +1,5 @@
 import DataAdmin from './DataAdmin';
+import { CONTACT_EMAIL, feedbackLink } from '../lib/feedback';
 import type { LayerState } from '../types';
 
 interface Props {
@@ -24,13 +25,19 @@ export default function Settings({ basemap, onBasemap, onBack, backLabel, onData
         </div>
         <p className="small muted">Map layers, satellite background and filters are under the Layers button on the map.</p>
 
+        <h3>Feedback</h3>
+        <p className="small">
+          Ideas, bugs or data that looks wrong? <a href={feedbackLink()}>Send feedback</a> – it goes straight to{' '}
+          {CONTACT_EMAIL}.
+        </p>
+
         <h3>About</h3>
         <p className="small">
           <a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noopener">Privacy policy</a>
           {' · '}
           <a href={`${import.meta.env.BASE_URL}terms.html`} target="_blank" rel="noopener">Terms of use</a>
         </p>
-        <p className="small muted">No account, no cookies, no ads, no tracking. Your location never leaves your device.</p>
+        <p className="small muted">No account, no cookies, no ads. Your location never leaves your device.</p>
       </div>
       <DataAdmin onRefreshed={onDataRefreshed} />
     </>
