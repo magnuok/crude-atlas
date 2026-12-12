@@ -68,6 +68,12 @@ const ALL = [
     note: 'Monthly production per well completion since 1947 (~50 OGOR-A files, cached in .cache/boem). Rebuild the "us" GEM region and the layers afterwards so the Gulf is not shown twice.',
   },
   {
+    id: 'nfl', label: 'Canada – Newfoundland & Labrador offshore – C-NLOER', kind: 'region', group: 'national',
+    script: './fetch-cnloer.mjs', outputs: ['nfl'], staleAfterDays: 60,
+    area: { country: 'Canada', iso: 'CA', bbox: [-62, 42, -42, 61], offshore: true, province: 'Newfoundland' },
+    note: 'Monthly production per field from the regulator\'s PDF tables (needs poppler-utils / pdftotext); licences, installations and wells from its ArcGIS Hub shapefiles. Rebuild the "ca" GEM region afterwards so the fields are not shown twice.',
+  },
+  {
     id: 'br', label: 'Brazil – ANP dados abertos', kind: 'region', group: 'national',
     script: './fetch-anp.mjs', outputs: ['br'], staleAfterDays: 60, countries: { Brazil: 'BR' },
     note: 'Monthly production per well since 1941 (~90 CSV files, cached in .cache/anp). Rebuild the "sa" GEM region and the layers afterwards so Brazil is not shown twice.',

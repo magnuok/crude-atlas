@@ -212,10 +212,14 @@ async function buildRegion(regionId) {
   const allUnits = [...areas.features, ...points.features].filter((f) => f.geometry);
   // units in a national area source (e.g. BOEM's federal offshore Gulf) belong to that snapshot
   const carvedOut = (f) => {
-    // only federal waters – fields in state waters stay with GEM
-    if (!/federal offshore/i.test(f.properties['StartState/Province'] ?? '')) return false;
+    // the area names the province GEM gives its units (e.g. "Newfoundland"); without one only federal
+    // waters are carved out – Gulf fields in state waters stay with GEM
+    const province = f.properties['StartState/Province'] ?? '';
     const [lon, lat] = labelPoint(f.geometry);
-    return splitCountries(f.properties.CountriesOrAreas).some((c) => { const a = areaOf(c, lon, lat, true); return a && a.id !== REGION.id; });
+    return splitCountries(f.properties.CountriesOrAreas).some((c) => {
+      const a = areaOf(c, lon, lat, true);
+      return a && a.id !== REGION.id && (a.province ? province.includes(a.province) : /federal offshore/i.test(province));
+    });
   };
   const units = allUnits.filter((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && !carvedOut(f));
   if (allUnits.some((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && carvedOut(f))) log(`left ${allUnits.filter((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && carvedOut(f)).length} offshore units to a national area source`);

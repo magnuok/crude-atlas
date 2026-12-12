@@ -123,6 +123,19 @@ use the downloads they offer under "Models, maps and datasets".
 | Licence | Public domain (US federal government) |
 | Script | `scripts/fetch-boem.mjs` → `public/data/gom/` |
 
+### ✅ Canada – Newfoundland & Labrador offshore – C-NLOER
+| | |
+|---|---|
+| Production | Statistics page <https://www.cnloer.ca/information/statistics/>: one PDF per field and year since 2002 (Hibernia, Terra Nova, White Rose, North Amethyst, Hebron) with **monthly** oil (m³), gas (10³ m³) and water per reservoir, plus "Monthly Production Totals". Text via poppler's `pdftotext -layout` (`scripts/cnloer-pdf.mjs`, three table layouts); every month is checked against the regulator's totals (298/298 match). North Amethyst 2010 is a dead link → filled as total minus the other fields. Pre-2002 Hibernia (from Nov 1997) is not published as tables |
+| Gas | Produced gas is almost all re-injected (no gas export), so oil equivalents count **oil only**; gas is still shown per field |
+| Fields | Production licence shapefile (14 PLs) grouped by `ComDisArea` → 5 field outlines; licensees + shares of each field's largest licence; operator = licence representative; first oil from the installations shapefile |
+| Discoveries | Significant discovery licences (61) grouped by discovery well → 29 discoveries (Bay du Nord, Ben Nevis, Mizzen …) |
+| Facilities / wells / licences | Installations (Hibernia, Hebron, Terra Nova FPSO, SeaRose FPSO); development, exploration, delineation and dual-classified wells (563; recent wells without a shape use the decimal position in the attributes); production + exploration licences |
+| Files | Shapefiles from the regulator's ArcGIS Hub (home-cnlopb.hub.arcgis.com), downloaded from ArcGIS Online by item id (`SHAPES` in the script). NAD83 ≈ WGS84 |
+| Overlap | The `nfl` entry in `scripts/sources.mjs` has an `area` (Canada, NL offshore bbox, `province: 'Newfoundland'`): GEM units whose province names Newfoundland, and OOGPs/OGIM platforms in the box, are left to this region |
+| Licence | Public information; no licence stated ("for illustrative and reference purposes only") – see docs/LICENSING.md |
+| Script | `scripts/fetch-cnloer.mjs` → `public/data/nfl/`; needs `pdftotext` (the refresh workflow installs poppler-utils) |
+
 ### ✅ Brazil – ANP (Agência Nacional do Petróleo, Gás Natural e Biocombustíveis)
 | | |
 |---|---|
