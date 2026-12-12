@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
-import { FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
+import { EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
 import type { LayerId, LayerState } from '../types';
 import { LABEL_FONT } from './basemap';
 
@@ -59,6 +59,8 @@ export const SOURCES = {
   fieldpoints: 'fieldpoints',
   /** only from supplementary layer sources (public/data/extra/flaring) */
   flares: 'flares',
+  /** only from the Climate TRACE layer source (public/data/extra/emissions) */
+  emissions: 'emissions',
   /** production bubbles merged per hub, one set per zoom up to CLUSTER_UNTIL */
   prodclusters: 'prodclusters',
   /** facilities per 0.25° cell, for the heatmap when zoomed out */
@@ -75,6 +77,7 @@ export const LAYER_SOURCES: Record<LayerId, SourceId> = {
   facilities: 'facilities',
   subsea: 'facilities',
   flaring: 'flares',
+  emissions: 'emissions',
   pipelines: 'pipelines',
   wellbores: 'wellbores',
   licences: 'licences',
@@ -416,6 +419,28 @@ export function buildLayers(state: LayerState, company = false, time?: TimeFilte
         },
       },
     },
+    // --- Greenhouse-gas emissions (Climate TRACE) – circle area ∝ Mt CO₂e in the latest year; basin estimates
+    // (production + transport of a whole basin) fainter than single refineries
+    {
+      group: 'emissions',
+      layer: {
+        id: 'emissions-circle',
+        type: 'circle',
+        source: 'emissions',
+        paint: {
+          'circle-radius': [
+            'interpolate', ['linear'], ['zoom'],
+            2, ['max', 2, ['*', 1.8, ['sqrt', ['coalesce', ['get', 'latest'], 0]]]],
+            6, ['max', 3, ['*', 4, ['sqrt', ['coalesce', ['get', 'latest'], 0]]]],
+            10, ['max', 8, ['*', 11, ['sqrt', ['coalesce', ['get', 'latest'], 0]]]],
+          ] as unknown as ExpressionSpecification,
+          'circle-color': EMISSION_COLOR,
+          'circle-opacity': ['case', ['get', 'basin'], 0.18, 0.55] as unknown as ExpressionSpecification,
+          'circle-stroke-color': selected('#ffffff', hover('#ffffff', EMISSION_COLOR)),
+          'circle-stroke-width': selected(2.5, hover(2, 1)),
+        },
+      },
+    },
     // --- Refineries, LNG plants & terminals – smaller and fainter, under the production facilities --------
     {
       group: 'downstream',
@@ -655,6 +680,7 @@ export const INTERACTIVE_LAYERS = [
   'downstream-icon',
   'subsea-icon',
   'flaring-circle',
+  'emissions-circle',
   'bubbles-circle',
   'wellbores-circle',
   'pipelines-line',

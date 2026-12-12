@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS, PROD_RAMP } from '../config/colors';
+import { FACILITY_LABELS, EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS, PROD_RAMP } from '../config/colors';
 import type { LayerId, LayerState } from '../types';
 import type { ExtraSource } from '../lib/extras';
 import type { CountryOption } from '../lib/countryNames';
@@ -24,6 +24,7 @@ const MAIN_LAYERS: { id: LayerId; label: string; hint?: string }[] = [
 const MORE_LAYERS: { id: LayerId; label: string; hint?: string }[] = [
   { id: 'subsea', label: 'Subsea templates' },
   { id: 'flaring', label: 'Gas flaring', hint: 'satellite, size = volume' },
+  { id: 'emissions', label: 'Greenhouse-gas emissions', hint: 'Climate TRACE estimates' },
   { id: 'wellbores', label: 'Wellbores', hint: 'NO, UK, DK, Brazil, US Gulf' },
   { id: 'licences', label: 'Production licences' },
   { id: 'grid', label: 'Quadrant grid' },
@@ -190,7 +191,7 @@ export function LayersPanel({ state, onChange, extras = [], countryOptions = [],
             </details>
           )}
 
-          {(state.visible.facilities || state.visible.downstream || state.visible.subsea || state.visible.pipelines || state.visible.flaring) && (
+          {(state.visible.facilities || state.visible.downstream || state.visible.subsea || state.visible.pipelines || state.visible.flaring || state.visible.emissions) && (
             <details className="legend-details">
               <summary>Map symbols</summary>
               {(state.visible.facilities || state.visible.downstream || state.visible.subsea) && (
@@ -206,6 +207,12 @@ export function LayersPanel({ state, onChange, extras = [], countryOptions = [],
               {state.visible.flaring && (
                 <div className="legend">
                   <span><i style={{ background: FLARE_COLOR, opacity: 0.7 }} />Flared gas, latest year (VIIRS) – circle area ∝ volume</span>
+                </div>
+              )}
+              {state.visible.emissions && (
+                <div className="legend">
+                  <span><i style={{ background: EMISSION_COLOR, opacity: 0.7 }} />Refinery – Mt CO₂e, latest year (circle area ∝ emissions)</span>
+                  <span><i style={{ background: EMISSION_COLOR, opacity: 0.25 }} />Oil &amp; gas basin – production + transport, modelled</span>
                 </div>
               )}
               {state.visible.pipelines && (

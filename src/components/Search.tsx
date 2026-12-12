@@ -12,7 +12,7 @@ export type SearchPick =
   | { type: 'region'; id: string }
   | { type: 'well'; id: string };
 
-const ORDER: Record<string, number> = { country: 0, region: 1, company: 2, field: 3, facility: 4, discovery: 5, pipeline: 6, licence: 7, flare: 8, wellbore: 9 };
+const ORDER: Record<string, number> = { country: 0, region: 1, company: 2, field: 3, facility: 4, discovery: 5, pipeline: 6, licence: 7, flare: 8, emission: 8, wellbore: 9 };
 const LABEL: Record<string, string> = {
   country: 'Country',
   region: 'Data region',
@@ -24,6 +24,7 @@ const LABEL: Record<string, string> = {
   licence: 'Licence',
   wellbore: 'Wellbore',
   flare: 'Gas flaring',
+  emission: 'Emissions',
 };
 
 interface Result {

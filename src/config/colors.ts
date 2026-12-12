@@ -83,3 +83,5 @@ export const PROD_RAMP: [number, string][] = [
 
 /** Gas flaring sites (VIIRS): circle colour */
 export const FLARE_COLOR = '#f97316';
+/** Climate TRACE greenhouse-gas estimates: circle colour */
+export const EMISSION_COLOR = '#a855f7';

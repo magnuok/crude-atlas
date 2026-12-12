@@ -156,6 +156,13 @@ use the downloads they offer under "Models, maps and datasets".
 | Layer `flaring` | `Natural_Gas_Flaring_Detections`: VIIRS Nightfire flare sites with **annual flared gas 2012–2025** (sum 2025: 166 bcm, cf. World Bank GGFR 167 bcm). Sites with < 0.5 million m³ in each of the last three years are dropped (10 700 of 27 000 kept) → `extra/flaring/<region>.geojson`, its own map layer *Gas flaring* |
 | Script | `scripts/fetch-ogim.mjs facilities|flaring` (registry ids `ogim`, `flaring`) |
 
+### ✅ Greenhouse-gas emissions – Climate TRACE (supplementary layer)
+| | |
+|---|---|
+| Data | [Climate TRACE](https://climatetrace.org/) API v7 (`https://api.climatetrace.org/v7/sources?subsectors=…&year=…&gas=…`, no key), CC BY 4.0. Subsectors `oil-and-gas-refining` (one source per refinery, ~730), `oil-and-gas-production` and `oil-and-gas-transport` (one source per country × basin × resource type, ~730 each – modelled basin totals placed at the basin centre, not single fields; Climate TRACE rates their confidence *low*) |
+| Layer `emissions` | CO₂e (100-year GWP) per year from 2021 to the last full year, plus methane for that year. Production + transport of a basin are merged into one point; sources under 10 kt in every year are dropped (1 220 kept: 695 refineries, 525 basins; 5.2 Gt CO₂e in 2025) → `extra/emissions/<region>.geojson`, map layer *Greenhouse-gas emissions*. Activity, capacity and emission factors are "license restricted" in the API and not used |
+| Script | `scripts/fetch-climatetrace.mjs` (registry id `emissions`) |
+
 ### ✅ Photos – Wikimedia Commons (runtime)
 Searched from the browser when a field/facility is opened (`src/lib/images.ts`). Many NCS photos are
 from Norsk Oljemuseum (CC0) and Equinor/Statoil. Licence and author are shown per image.

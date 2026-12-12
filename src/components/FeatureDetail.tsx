@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { extraSource } from '../lib/extras';
-import { FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS } from '../config/colors';
+import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS } from '../config/colors';
 import { regionById } from '../config/regions';
 import { loadFieldDetail } from '../lib/data';
 import { fmt, msm3ToKboed, nice } from '../lib/format';
@@ -33,6 +33,7 @@ const KIND_LABEL: Record<string, string> = {
   wellbore: 'Wellbore',
   licence: 'Production licence',
   flare: 'Gas flaring site',
+  emission: 'Greenhouse-gas emissions',
 };
 
 export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview' }: Props) {
@@ -41,6 +42,8 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
       ? FACILITY_COLORS[String(p.category)] ?? FACILITY_COLORS.other
       : p.kind === 'flare'
         ? FLARE_COLOR
+      : p.kind === 'emission'
+        ? EMISSION_COLOR
       : p.kind === 'pipeline'
         ? PIPE_COLORS[String(p.medium)] ?? '#cbd5e1'
         : HC_COLORS[String(p.hc)] ?? HC_FALLBACK;
@@ -75,6 +78,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
       {p.kind === 'wellbore' && <WellboreBody p={p} />}
       {p.kind === 'licence' && <LicenceBody p={p} />}
       {p.kind === 'flare' && <FlareBody p={p} />}
+      {p.kind === 'emission' && <EmissionBody p={p} />}
       <SourceNote src={p.src} />
 
       <OpenInMaps p={p} geometry={index.get(p.id)?.geometry} />
@@ -409,6 +413,50 @@ function FlareBody({ p }: { p: BaseProps }) {
       <p className="muted small">
         Estimated from night-time satellite observations of the flame (VIIRS Nightfire). 1 bcm ≈ 6.3 million barrels of oil equivalent burnt
         without use.
+      </p>
+    </>
+  );
+}
+
+function EmissionBody({ p }: { p: BaseProps }) {
+  const vols = (Array.isArray(p.vols) ? p.vols : []) as number[];
+  const from = Number(p.from);
+  const rows = vols.map((v, i) => ({ year: String(from + i), v }));
+  const last = rows[rows.length - 1];
+  const prev = rows[rows.length - 2];
+  const change = prev && prev.v > 0 && last ? ((last.v - prev.v) / prev.v) * 100 : null;
+  const ch4 = Number(p.ch4) || 0;
+  return (
+    <>
+      <div className="tiles">
+        <Tile v={fmt(last?.v ?? 0, 2)} l={`Mt CO₂e in ${last?.year ?? '–'}`} big />
+        {change != null && <Tile v={`${change > 0 ? '+' : ''}${fmt(change, 0)} %`} l={`vs ${prev.year}`} />}
+        {ch4 > 0 && <Tile v={fmt(ch4 * 1000, ch4 >= 0.1 ? 0 : 1)} l="kt methane" />}
+      </div>
+      {rows.length > 1 && (
+        <div style={{ height: 150 }}>
+          <ResponsiveContainer>
+            <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+              <XAxis dataKey="year" tick={{ fontSize: 10 }} />
+              <YAxis tick={{ fontSize: 10 }} />
+              <Tooltip formatter={(v: number) => [`${fmt(v, 2)} Mt CO₂e`, 'Emissions']} />
+              <Bar dataKey="v" fill={EMISSION_COLOR} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+      <Facts
+        rows={[
+          ['Production', p.production != null ? `${fmt(Number(p.production), 2)} Mt CO₂e` : null],
+          ['Transport', p.transport != null ? `${fmt(Number(p.transport), 2)} Mt CO₂e` : null],
+          ['Location', p.basin ? (p.offshore ? 'Offshore basin' : 'Basin') : null],
+        ]}
+      />
+      <p className="muted small">
+        {p.basin
+          ? 'A modelled estimate for the whole basin (oil & gas production and transport, incl. methane leaks, venting and flaring), placed at its centre – not a single field. Climate TRACE rates the confidence of these estimates as low.'
+          : 'Modelled from the refinery’s capacity and throughput (Climate TRACE). '}
+        CO₂ equivalents on a 100-year horizon.
       </p>
     </>
   );

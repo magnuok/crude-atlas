@@ -1,4 +1,4 @@
-export type FeatureKind = 'field' | 'discovery' | 'facility' | 'pipeline' | 'wellbore' | 'licence' | 'flare' | 'vessel';
+export type FeatureKind = 'field' | 'discovery' | 'facility' | 'pipeline' | 'wellbore' | 'licence' | 'flare' | 'emission' | 'vessel';
 
 /** Common properties – every feature from every region has these. */
 export interface BaseProps {
@@ -72,7 +72,7 @@ export interface Summary {
   topFields: { id: string; name: string; oe12: number; hc: string }[];
 }
 
-export type LayerId = 'density' | 'fields' | 'bubbles' | 'discoveries' | 'facilities' | 'downstream' | 'subsea' | 'flaring' | 'pipelines' | 'wellbores' | 'licences' | 'grid';
+export type LayerId = 'density' | 'fields' | 'bubbles' | 'discoveries' | 'facilities' | 'downstream' | 'subsea' | 'flaring' | 'emissions' | 'pipelines' | 'wellbores' | 'licences' | 'grid';
 
 export type WorldMetric = 'balance' | 'production' | 'consumption';
 export type WorldFuel = 'total' | 'oil' | 'gas';

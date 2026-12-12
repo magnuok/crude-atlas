@@ -41,6 +41,7 @@ const DEFAULT_LAYERS: LayerState = {
     downstream: false,
     subsea: false,
     flaring: false,
+    emissions: false,
     pipelines: true,
     wellbores: false,
     licences: false,
@@ -621,7 +622,8 @@ export default function App() {
           : selected.kind === 'discovery' ? 'discoveries'
             : selected.kind === 'pipeline' ? 'pipelines'
               : selected.kind === 'wellbore' ? 'wellbores'
-                : selected.kind === 'flare' ? 'flaring' : 'licences';
+                : selected.kind === 'flare' ? 'flaring'
+                  : selected.kind === 'emission' ? 'emissions' : 'licences';
     const inactiveHidden = selected.kind === 'facility' && selected.active === false && !layers.showInactive;
     if (!layers.visible[need] || inactiveHidden || layers.mode === 'world') {
       setLayers((l) => ({ ...l, mode: l.mode === 'world' ? 'both' : l.mode, showInactive: l.showInactive || inactiveHidden, visible: { ...l.visible, [need]: true } }));

@@ -100,6 +100,12 @@ const ALL = [
     licence: 'CC BY 4.0', attribution: 'VIIRS Nightfire flare volumes (Colorado School of Mines EOG), compiled in OGIM v3.1', url: 'https://zenodo.org/records/24505991',
     note: 'Annual flared gas per site 2012–2025.',
   },
+  {
+    id: 'emissions', label: 'Greenhouse-gas emissions – Climate TRACE', kind: 'layer', group: 'layers',
+    script: './fetch-climatetrace.mjs', outputs: ['extra/emissions'], staleAfterDays: 365, target: 'emissions',
+    licence: 'CC BY 4.0', attribution: 'Emission estimates: Climate TRACE (climatetrace.org)', url: 'https://climatetrace.org/',
+    note: 'Modelled CO₂e per refinery and per oil & gas basin (production + transport), 2021 to the last full year.',
+  },
 
   // ---- world energy (country level) -------------------------------------------------------
   {

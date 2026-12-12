@@ -9,6 +9,7 @@ allow commercial use. Status as of December 2026 – ✅ fine, ⚠️ to clarify
 | NSTA Open Data | UK | OGL v3 | ✅ | keep the credit |
 | BOEM / BSEE | US Gulf | public domain | ✅ | – |
 | OGIM v3.1 (EDF) incl. VIIRS flaring | plants, terminals, flaring | CC BY 4.0 | ✅ | keep the credit |
+| Climate TRACE | emissions layer | CC BY 4.0 (fields marked "license restricted" in the API are not used) | ✅ | keep the credit (shown in the fact box and map credits) |
 | Global Energy Monitor (GOGET/GOIT/GGIT), OOGPs | GEM regions | CC BY 4.0 "unless otherwise noted" | ✅ | keep the citation; don't add GEM datasets marked NC (e.g. methane plumes) |
 | Natural Earth | outlines | public domain | ✅ | – |
 | Wikimedia Commons photos | fact boxes | per image (CC0/CC BY/CC BY-SA – Commons has no NC) | ✅ | author + licence are shown per image |

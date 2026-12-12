@@ -343,7 +343,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     for (const { group, layer } of allSpecs) {
       if (group !== 'world' && group !== 'history' && !state.visible[group]) continue;
       // present-day production bubbles make no sense in 1950 – the timeline's country bubbles take their place
-      if (history && (group === 'bubbles' || group === 'flaring' || group === 'density')) continue;
+      if (history && (group === 'bubbles' || group === 'flaring' || group === 'emissions' || group === 'density')) continue;
       if (!map.getSource((layer as { source: string }).source)) continue;
       // place our layers below the basemap's place labels when possible
       const before = map.getStyle().layers?.find((l) => l.type === 'symbol' && /place|label/i.test(l.id) && !allSpecs.some((s) => s.layer.id === l.id))?.id;
@@ -550,7 +550,7 @@ export default function MapView({ initialBounds, leftInset = 0, onView, extras, 
     const selectedId = selIdRef.current;
     if (!selectedId || !hasAtlas) return;
     // ids look like "<region>-<kind>-…"; OGIM / flaring ids are "ogim-…" / "flare-…"
-    const kind = selectedId.startsWith('ogim-') ? 'facility' : selectedId.startsWith('flare-') ? 'flare' : selectedId.split('-')[1];
+    const kind = selectedId.startsWith('ogim-') ? 'facility' : selectedId.startsWith('flare-') ? 'flare' : selectedId.startsWith('ctrace-') ? 'emission' : selectedId.split('-')[1];
     const sourceLayer = kindToSource[kind];
     if (sourceLayer && map.getSource(sourceOf(sourceLayer))) {
       map.setFeatureState({ source: sourceOf(sourceLayer), sourceLayer, id: selectedId }, { selected: true });
@@ -704,6 +704,7 @@ const kindToSource: Record<string, SourceId> = {
   wellbore: 'wellbores',
   licence: 'licences',
   flare: 'flares',
+  emission: 'emissions',
 };
 
 function pick(map: MLMap, point: maplibregl.Point, include: (layerId: string) => boolean = () => true): MapGeoJSONFeature | undefined {
@@ -843,11 +844,13 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
     wellbore: 'Wellbore',
     licence: 'Production licence',
     flare: 'Gas flaring',
+    emission: 'Emissions',
   };
   let sub = kindLabel[p.kind] ?? p.kind;
   if (p.kind === 'field' && typeof p.oe12 === 'number' && p.oe12 > 0) sub += ` · ${p.oe12.toFixed(2)} MSm³ o.e. last 12 mo`;
   else if (p.kind === 'facility') sub += ` · ${String(p.type ?? '').toLowerCase()}`;
   else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
+  else if (p.kind === 'emission') sub = `${p.basin ? 'Basin emissions (estimate)' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'pipeline') sub += ` · ${p.medium ?? ''} ${p.dimension ? `${p.dimension}"` : ''}`;
   else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;
   return { name: p.name, sub };

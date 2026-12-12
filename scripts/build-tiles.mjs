@@ -62,6 +62,8 @@ const LAYERS = {
   licences: { file: 'licences', minzoom: () => 3 },
   grid: { file: 'quadrants', minzoom: () => 3, noLookup: true },
   flares: { file: null, minzoom: (p) => (p.latest >= 200 ? 0 : p.latest >= 20 ? 2 : p.latest >= 2 ? 4 : 6) },
+  // Climate TRACE emission estimates (Mt CO₂e in the latest year) – only from the "emissions" layer source
+  emissions: { file: null, minzoom: (p) => (p.latest >= 5 ? 0 : p.latest >= 1 ? 2 : 4) },
   // production bubbles merged per hub when zoomed out (one feature set per zoom 0–CLUSTER_MAX_ZOOM, see clusterProduction)
   prodclusters: { file: null, minzoom: () => 0, noLookup: true },
   // installation density, pre-aggregated per DENSITY_CELL° cell – drawn as a heatmap when zoomed out
@@ -106,6 +108,8 @@ const RANKED = {
   pipelines: { perTile: 64, maxZoom: 7, score: (p, b) => (Number(p.dimension) || 0) + (p.label ? 40 : 0) + Math.min(60, Math.hypot(b[2] - b[0], b[3] - b[1]) * 10) },
   // flared volume (million m³ in the latest year)
   flares: { perTile: 40, maxZoom: 7, score: (p) => Number(p.latest) || 0 },
+  // Mt CO₂e in the latest year
+  emissions: { perTile: 40, maxZoom: 6, score: (p) => Number(p.latest) || 0 },
 };
 
 /** Tile x/y of a lon/lat at zoom z (Web Mercator). */
@@ -230,7 +234,7 @@ const DENSITY_SKIP = new Set(['landfall', 'wind', 'other']);
 /** Properties used by src/map/layers.ts (styles, filters) and MapView (hover) – everything else stays in the lookup. */
 const TILE_PROPS = new Set([
   'id', 'kind', 'name', 'region', 'src', 'sup', 'category', 'processing', 'active', 'startup', 'status', 'hc', 'oe12', 'areaKm2',
-  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country',
+  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin',
 ]);
 
 /**
@@ -258,7 +262,8 @@ function searchRecord(p, b) {
       : p.kind === 'facility' ? String(p.type ?? p.category ?? '')
         : p.kind === 'pipeline' ? [p.medium, p.dimension ? `${p.dimension}"` : ''].filter(Boolean).join(' ')
           : p.kind === 'discovery' ? String(p.hc ?? '')
-            : '';
+            : p.kind === 'emission' ? `${p.basin ? 'Basin emissions' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e`
+              : '';
   const weight = p.kind === 'field' ? round(p.oe12) : p.kind === 'facility' ? (p.processing ? 1 : 0) + (p.active === false ? -1 : 0) : p.active === false ? -1 : 0;
   return [p.id, name, p.kind, p.region, searchBox(b), p.country ?? '', sub.toLowerCase().replace(/^./, (c) => c.toUpperCase()), weight, ...(p.src ? [p.src] : [])];
 }
