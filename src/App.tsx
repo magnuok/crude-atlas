@@ -766,6 +766,14 @@ export default function App() {
       if (b) setFlyTo({ bbox: b.bbox, key: Date.now() });
     }
   }, [browseFile, basins, limitSheet]);
+  // a list link with a place but no #map= position (typed by hand): to the place once its data is in
+  const placeOnLoad = useRef(!/map=/.test(location.hash) && /^[cb]:/.test(browseList?.where ?? '') ? browseList!.where : null);
+  useEffect(() => {
+    const where = placeOnLoad.current;
+    if (!where || (where.startsWith('c:') ? !browseFile : !basins)) return;
+    placeOnLoad.current = null;
+    showPlace(where);
+  }, [browseFile, basins, showPlace]);
   const iso3ByIso2 = useMemo(() => new Map([...iso2ByIso3].map(([iso3, iso2]) => [iso2, iso3])), [iso2ByIso3]);
 
   const onSearchPick = useCallback((p: SearchPick) => {
