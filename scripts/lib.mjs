@@ -302,6 +302,8 @@ export function fieldPoints(fieldFeatures) {
           oe12: f.properties.oe12,
           areaKm2: f.properties.areaKm2,
           operator: f.properties.operator,
+          partOf: f.properties.partOf,
+          sub: f.properties.sub,
         },
       })),
   );

@@ -87,7 +87,10 @@ const SUBUNIT = /\b(asset|phase)$|\(phase\b/i;
 const stem = (name) =>
   name.toLowerCase().split(/\s+\(|\s+-\s+/)[0].replace(/\s+(trend|field|area|unit)$/, '').trim();
 
-/** ids of the producing fields that are parts of another field in `points` ({id, name, lon, lat}) */
+/**
+ * The producing fields in `points` ({id, name, oe12, lon, lat}) that are parts of another field: Map sub-unit id →
+ * id of the field it is part of.
+ */
 export function subunitIds(points) {
   const parents = new Map(); // stem → points that are not themselves sub-units
   for (const p of points) {
@@ -96,17 +99,35 @@ export function subunitIds(points) {
     if (!parents.has(s)) parents.set(s, []);
     parents.get(s).push(p);
   }
+  const d2 = (a, b) => (a.lon - b.lon) ** 2 + (a.lat - b.lat) ** 2;
   const near = (a, b) => Math.abs(a.lon - b.lon) < 1.5 && Math.abs(a.lat - b.lat) < 1.5;
-  const out = new Set();
+  const out = new Map();
   for (const p of points) {
     if (!SUBUNIT.test(p.name)) continue;
     const lower = p.name.toLowerCase();
-    const own = parents.get(stem(p.name)) ?? [];
-    if (own.some((q) => q !== p && near(p, q))) { out.add(p.id); continue; }
+    const own = (parents.get(stem(p.name)) ?? []).filter((q) => q !== p && near(p, q));
     // "North Field Bravo Oil and Gas Asset" inside "North Field"
-    for (const list of parents.values()) {
-      if (list.some((q) => near(p, q) && lower.startsWith(`${q.name.toLowerCase()} `))) { out.add(p.id); break; }
-    }
+    const cands = own.length ? own : [...parents.values()].flat().filter((q) => near(p, q) && lower.startsWith(`${q.name.toLowerCase()} `));
+    if (cands.length) out.set(p.id, cands.reduce((a, b) => (d2(p, b) < d2(p, a) ? b : a)).id);
+  }
+  // Texas-style asset names carry the field's formation in brackets: "Phantom (Wolfcamp) - XTO … Asset" sits
+  // inside "Wolfcamp" when the assets together come to about the field's own estimate (as for Wolfcamp) –
+  // when they come to far more, the field is one unit beside them, not their sum (Eagleford)
+  const flat = (name) => name.toLowerCase().replace(/[-\s]*\d+$/, '').replace(/\b(trend|shale|field)\b/g, '').replace(/[^a-z]/g, '');
+  const byFlat = new Map([...parents.values()].flat().map((q) => [flat(q.name), q]));
+  const groups = new Map(); // parent → candidate parts
+  for (const p of points) {
+    if (out.has(p.id) || !SUBUNIT.test(p.name)) continue;
+    const inBrackets = p.name.match(/\(([^)]+)\)/)?.[1];
+    const q = inBrackets && byFlat.get(flat(inBrackets));
+    if (!q || q === p || !near(p, q)) continue;
+    if (!groups.has(q)) groups.set(q, []);
+    groups.get(q).push(p);
+  }
+  for (const [q, parts] of groups) {
+    const already = points.filter((x) => out.get(x.id) === q.id).reduce((s, x) => s + (x.oe12 ?? 0), 0);
+    const total = already + parts.reduce((s, x) => s + (x.oe12 ?? 0), 0);
+    if (total <= 1.3 * (q.oe12 ?? 0)) for (const x of parts) out.set(x.id, q.id);
   }
   return out;
 }

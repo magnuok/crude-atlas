@@ -35,6 +35,7 @@ import {
 import { zipEntries } from './xlsx.mjs';
 import { GEM_REGIONS } from './gem-regions.mjs';
 import { areaOf, nationalCountryNames } from './sources.mjs';
+import { subunitIds } from './basins.mjs';
 
 export { GEM_REGIONS };
 /** Countries covered by an enabled national regulator source (scripts/sources.mjs) instead of GEM. */
@@ -229,6 +230,7 @@ async function buildRegion(regionId) {
   const fieldFeatures = [];
   const fieldInfo = [];
   const prodById = new Map();
+  const fieldDocs = [];
   let refYears = new Set();
 
   for (const f of units) {
@@ -290,7 +292,7 @@ async function buildRegion(regionId) {
     fieldFeatures.push(feature(fieldGeometry(f.geometry), props));
     fieldInfo.push({ ...props, licensees: owners.map((o) => ({ company: o.company, share: o.share ?? 0 })), monthly });
 
-    await write(`fields/${id}.json`, {
+    fieldDocs.push({
       npdid: id,
       name,
       note: refYear
@@ -306,6 +308,8 @@ async function buildRegion(regionId) {
       production: compactProduction(monthly),
     });
   }
+  markSubunits(fieldFeatures, fieldInfo, fieldDocs);
+  for (const doc of fieldDocs) await write(`fields/${doc.npdid}.json`, doc);
   log(`fields: ${fieldFeatures.length} (${fieldFeatures.filter((f) => f.properties.oe12 > 0).length} with production, reference years ${[...refYears].sort().join('/')})`);
   await write('fields.geojson', fc(fieldFeatures));
   await write('discoveries.geojson', fc([]));
@@ -316,6 +320,38 @@ async function buildRegion(regionId) {
   const fclFeatures = await gemPlatforms(REGION, fieldFeatures);
   await write('facilities.geojson', fc(fclFeatures));
   await finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures });
+}
+
+/**
+ * GEM lists some big fields twice: the field and, as units of their own, the company assets or development
+ * phases inside it (see subunitIds in basins.mjs). Each part gets `partOf` (the field's id) and `sub`, which
+ * production totals skip: 1 – the field has no operator, so the part still counts for its operator; 2 – the
+ * field carries the operator itself, so the part counts nowhere. Company equity follows the same rule with
+ * owners: a part's owners count only when the field has none.
+ */
+function markSubunits(fieldFeatures, fieldInfo, fieldDocs) {
+  const points = fieldFeatures
+    .filter((f) => f.properties.oe12 > 0)
+    .map((f) => {
+      const [lon, lat] = labelPoint(f.geometry);
+      return { id: f.properties.id, name: f.properties.name, oe12: f.properties.oe12, lon, lat };
+    });
+  const parentOf = subunitIds(points);
+  const info = new Map(fieldInfo.map((x) => [x.id, x]));
+  for (const f of fieldFeatures) {
+    const parentId = parentOf.get(f.properties.id);
+    if (!parentId) continue;
+    const parent = info.get(parentId), own = info.get(f.properties.id);
+    f.properties.partOf = parentId;
+    f.properties.sub = parent.operator ? 2 : 1;
+    Object.assign(own, { partOf: parentId, sub: f.properties.sub });
+    if (parent.licensees.length) own.licensees = [];
+    if (parent.operator) own.operator = null;
+    const doc = fieldDocs.find((d) => d.npdid === f.properties.npdid);
+    doc.partOf = { id: parentId, name: parent.name };
+    doc.note = `${doc.note} This unit is part of ${parent.name}, which GEM also lists with its own estimate – totals on the map count ${parent.name} only.`;
+  }
+  log(`sub-units: ${parentOf.size} producing units are parts of another field (${round([...parentOf.keys()].reduce((s, id) => s + info.get(id).oe12, 0), 1)} MSm³ o.e./y left out of totals)`);
 }
 
 /**
@@ -442,21 +478,23 @@ async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears,
   );
 
   // ---- Summary ---------------------------------------------------------------
-  const top = fieldFeatures
+  // parts of another field (GEM sub-units) are already in that field's estimate
+  const counted = fieldFeatures.filter((f) => !f.properties.sub);
+  const top = counted
     .map((f) => f.properties)
     .filter((p) => p.oe12 > 0)
     .sort((a, b) => b.oe12 - a.oe12)
     .slice(0, 15)
     .map((p) => ({ id: p.id, name: p.name, oe12: p.oe12, hc: p.hc }));
   const tot = { oil: 0, gas: 0, ngl: 0, cond: 0, oe: 0 };
-  for (const p of fieldFeatures.map((f) => f.properties)) {
+  for (const p of counted.map((f) => f.properties)) {
     tot.oil += p.oil12;
     tot.gas += p.gas12;
     tot.oe += p.oe12;
   }
   for (const k in tot) tot[k] = round(tot[k], 2);
   const perCountry = {};
-  for (const p of fieldFeatures.map((f) => f.properties)) perCountry[p.country] = round((perCountry[p.country] ?? 0) + p.oe12, 3);
+  for (const p of counted.map((f) => f.properties)) perCountry[p.country] = round((perCountry[p.country] ?? 0) + p.oe12, 3);
   await write('summary.json', {
     country: REGION.id.toUpperCase(),
     name: REGION.name,
@@ -464,7 +502,7 @@ async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears,
     licence: 'CC BY 4.0',
     fetchedAt: new Date().toISOString(),
     productionCutoff: String(latestYear),
-    note: `Field production is Global Energy Monitor's latest annual estimate per field (reference years ${Math.min(...refYears)}–${latestYear}), not reported monthly data, and covers only the ${fieldFeatures.filter((f) => f.properties.oe12 > 0).length} units GEM has estimates for. Platforms are satellite detections without names or operators.`,
+    note: `Field production is Global Energy Monitor's latest annual estimate per field (reference years ${Math.min(...refYears)}–${latestYear}), not reported monthly data, and covers only the ${counted.filter((f) => f.properties.oe12 > 0).length} fields GEM has estimates for (company assets and development phases GEM also lists inside a field are not counted twice). Platforms are satellite detections without names or operators.`,
     counts: {
       fields: fieldFeatures.length,
       producingFields: fieldFeatures.filter((f) => f.properties.status === 'Producing').length,

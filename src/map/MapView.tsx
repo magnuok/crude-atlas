@@ -800,6 +800,9 @@ function viewStats(map: MLMap): ViewStats {
   };
   const seen = new Set<string>();
   const fields: ViewStats['fields'] = [];
+  // parts of another field (GEM company assets, development phases) are in that field's own estimate – they
+  // count only for their operator, and only when the field has none (sub 1)
+  const parts: { oe12: number; operator: string }[] = [];
   for (const f of map.querySourceFeatures(ATLAS, { sourceLayer: 'fieldpoints' })) {
     const p = f.properties as Record<string, unknown>;
     const id = String(p.id ?? f.id ?? '');
@@ -808,16 +811,22 @@ function viewStats(map: MLMap): ViewStats {
     const [x, y] = f.geometry.coordinates;
     if (y < s || y > n || !lonIn(x)) continue;
     if (p.status === 'Shut down') continue;
+    if (p.sub) {
+      if (Number(p.sub) === 1 && p.operator) parts.push({ oe12: Number(p.oe12) || 0, operator: String(p.operator) });
+      continue;
+    }
     fields.push({ id, name: String(p.name ?? ''), hc: String(p.hc ?? ''), oe12: Number(p.oe12) || 0, operator: p.operator ? String(p.operator) : null, region: String(p.region ?? ''), country: p.country ? String(p.country) : null, lon: x, lat: y });
   }
   fields.sort((a, b) => b.oe12 - a.oe12);
   const byRegion = new Map<string, { id: string; oe12: number; fields: number }>();
   const byOperator = new Map<string, { name: string; oe12: number; fields: number }>();
-  for (const f of fields) {
-    const r = byRegion.get(f.region) ?? { id: f.region, oe12: 0, fields: 0 };
-    r.oe12 += f.oe12;
-    r.fields++;
-    byRegion.set(f.region, r);
+  for (const f of [...fields, ...parts.map((x) => ({ ...x, region: null }))]) {
+    if (f.region != null) {
+      const r = byRegion.get(f.region) ?? { id: f.region, oe12: 0, fields: 0 };
+      r.oe12 += f.oe12;
+      r.fields++;
+      byRegion.set(f.region, r);
+    }
     if (f.operator && f.oe12 > 0) {
       const o = byOperator.get(f.operator) ?? { name: f.operator, oe12: 0, fields: 0 };
       o.oe12 += f.oe12;

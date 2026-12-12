@@ -281,7 +281,7 @@ const DENSITY_SKIP = new Set(['landfall', 'wind', 'other']);
 /** Properties used by src/map/layers.ts (styles, filters) and MapView (hover) – everything else stays in the lookup. */
 const TILE_PROPS = new Set([
   'id', 'kind', 'name', 'region', 'src', 'sup', 'category', 'processing', 'active', 'startup', 'status', 'hc', 'oe12', 'areaKm2',
-  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin',
+  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub',
 ]);
 
 /**
@@ -411,7 +411,7 @@ export async function build({ ifMissing = false } = {}) {
         counts[layer] = (counts[layer] ?? 0) + 1;
         if (layer === 'fieldpoints' && Number(p.oe12) > 0 && !p.sup && f.geometry.type === 'Point') {
           const [lon, lat] = f.geometry.coordinates;
-          producing.push({ id: p.id, name: p.name, oe12: Number(p.oe12), hc: p.hc, region, country: p.country, lon, lat });
+          producing.push({ id: p.id, name: p.name, oe12: Number(p.oe12), hc: p.hc, region, country: p.country, lon, lat, sub: p.sub });
         }
         if (!spec.noLookup) {
           const lp = Object.fromEntries(Object.entries(p).filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
@@ -474,7 +474,8 @@ export async function build({ ifMissing = false } = {}) {
     log(`${layer} by minzoom: ${Object.entries(hist).map(([z, n]) => `z${z} ${n}`).join(', ')}`);
   }
   // GEM units that are parts of another field (company assets, development phases) would count twice in sums
-  const subunits = subunitIds(producing);
+  // (fetch-gem marks them with `sub`; snapshots from before that are matched here by the same name rule)
+  const subunits = new Set([...producing.filter((pt) => pt.sub).map((pt) => pt.id), ...subunitIds(producing).keys()]);
   const counted = producing.filter((pt) => !subunits.has(pt.id));
   // the density glow: installations (n) and production (p, kboe/d) per cell – production is what shows where the
   // big basins are; counting installations alone made well-documented areas (US, North Sea) outshine the Gulf
@@ -493,11 +494,11 @@ export async function build({ ifMissing = false } = {}) {
   log(`production bubbles: ${anchored} placed on their main installation`);
   const clusterSizes = [];
   for (let z = 0; z <= CLUSTER_MAX_ZOOM; z++) {
-    const cl = clusterProduction(producing, z);
+    const cl = clusterProduction(counted, z);
     for (const f of cl) add('prodclusters', f, z, z);
     clusterSizes.push(`z${z} ${cl.length}`);
   }
-  log(`production bubbles merged: ${producing.length} fields → ${clusterSizes.join(', ')}`);
+  log(`production bubbles merged: ${counted.length} fields → ${clusterSizes.join(', ')}`);
 
   log(`features: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 
