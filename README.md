@@ -7,6 +7,12 @@ split into regions (Rest of Europe, Middle East, Russia & Caspian, Africa, Canad
 Mexico, South & Central America, Asia, Australia & Oceania). The map always shows the whole world and gets
 more detailed as you zoom in – there is no region to pick, like Google Maps or Flightradar.
 
+**Live:** [crudeatlas.app](https://crudeatlas.app) · [Privacy](https://crudeatlas.app/privacy.html) ·
+[Terms](https://crudeatlas.app/terms.html) · feedback: contact@crudeatlas.app
+
+Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed by GitHub Actions – see
+[docs/DEPLOY.md](docs/DEPLOY.md). Licence status of every source: [docs/LICENSING.md](docs/LICENSING.md).
+
 ## Navigation
 * **Search box at the top of the map** – fields, platforms, plants, pipelines, licences, flare sites, **companies**,
   **countries** and data regions of the whole world in one list (↑/↓ + Enter work). It reads a slim global search
