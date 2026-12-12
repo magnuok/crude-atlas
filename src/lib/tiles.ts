@@ -11,6 +11,7 @@
 import maplibregl from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import { DATA_BASE } from '../config/regions';
+import type { BasinsFile } from '../map/basins';
 
 export interface TileIndex {
   version: string;
@@ -62,4 +63,12 @@ export function lookupFeature({ p, b }: LookupRecord): GeoJSON.Feature {
       ? { type: 'Point', coordinates: [w, s] }
       : { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] };
   return { type: 'Feature', geometry, properties: p };
+}
+
+/** The big producing basins with their summed production (tiles/lookup/basins.json, a few kB). Null for data built before basins existed. */
+export function loadBasins(index: TileIndex): Promise<BasinsFile | null> {
+  if (!('basins' in index.lookupBytes)) return Promise.resolve(null);
+  return fetch(`${DATA_BASE}/tiles/lookup/basins.json?v=${index.version}`)
+    .then((r) => (r.ok ? (r.json() as Promise<BasinsFile>) : null))
+    .catch(() => null);
 }

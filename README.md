@@ -132,8 +132,14 @@ Below zoom 7 neighbouring producing fields **merge into one bubble** with their 
 until its fields come apart. With an Oil/Gas, production, area or country filter, or a company in focus,
 every field is shown on its own. Single bubbles keep fixed production thresholds (they also feed *Explore*),
 wells start at zoom 7, shut-down features at 8. This keeps low-zoom tiles small (largest ~135 kB).
-Zoomed out, an **infrastructure density** heatmap (active platforms & plants per 0.25° cell, log-scaled) shows
-where the hidden detail is; it fades out by zoom 7 and can be switched off under *Layers*. Measured with an iPhone profile: whole world at start
+**Below zoom 4 the map is an overview of the big producing basins** (`scripts/basins.mjs`, ~50 of them: Permian,
+South Pars / North Field, Ghawar, West Siberia, North Sea …): one labelled bubble per basin with the summed production
+of its fields ("Permian Basin · 12.2 Mboe/d", `tiles/lookup/basins.json`, a few kB, fetched at start-up). Hovering one
+lists its largest fields; a click flies in. Per-hub bubbles, platform icons and tankers take over from zoom 4. GEM units
+that are parts of another field (company assets, development phases) are left out of the sums so they are not counted
+twice. With a filter, a company in focus or the timeline the basins step aside and every field is shown on its own.
+Zoomed out, a **density** heatmap (production per 0.25° cell, plus a weaker share for active platforms & plants, log-scaled)
+shows where the oil and gas come from and where the hidden detail is; it fades out by zoom 7 and can be switched off under *Layers*. Measured with an iPhone profile: whole world at start
 ≈ 350 kB of data, Norway ≈ 420 kB (before: 7.4 MB compressed / 44 MB parsed for the whole world).
 
 A service worker (`public/sw.js`, production builds only) keeps tile ranges and data files the phone has

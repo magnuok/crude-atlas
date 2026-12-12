@@ -32,6 +32,7 @@ import geojsonvt from 'geojson-vt';
 import vtpbf from 'vt-pbf';
 import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
+import { basinOf, subunitIds } from './basins.mjs';
 import { isMain, makeLog } from './lib.mjs';
 
 const log = makeLog('tiles');
@@ -226,6 +227,52 @@ function clusterProduction(points, z) {
     }
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [top.lon, top.lat] }, properties: props };
   });
+}
+
+/** MSm³ o.e. per year → thousand barrels of oil equivalent per day */
+const msm3ToKboed = (msm3) => (msm3 * 6.2898) / 0.365;
+
+/**
+ * tiles/lookup/basins.json – one record per basin of scripts/basins.mjs with the summed production of its
+ * fields: the labelled bubbles of the zoomed-out map. Small (a few kB), fetched at start-up.
+ */
+async function writeBasins(stage, points, subunitCount) {
+  const by = new Map();
+  let total = 0, assigned = 0;
+  for (const pt of points) {
+    const kboed = msm3ToKboed(pt.oe12);
+    total += kboed;
+    const b = basinOf(pt.region, pt.lon, pt.lat);
+    if (!b) continue;
+    assigned += kboed;
+    if (!by.has(b.id)) by.set(b.id, { b, members: [] });
+    by.get(b.id).members.push({ ...pt, kboed });
+  }
+  const basins = [...by.values()].map(({ b, members }) => {
+    const sum = members.reduce((a, m) => a + m.kboed, 0);
+    // production-weighted centre: the bubble sits where the output is, not in the middle of the box
+    const lon = members.reduce((a, m) => a + m.lon * m.kboed, 0) / sum;
+    const lat = members.reduce((a, m) => a + m.lat * m.kboed, 0) / sum;
+    // frame the fields that make up most of the output, so one stray field does not widen the fly-to
+    const sorted = [...members].sort((x, y) => y.kboed - x.kboed);
+    const core = [];
+    let acc = 0;
+    for (const m of sorted) { core.push(m); acc += m.kboed; if (acc >= sum * 0.95) break; }
+    const r3 = (v) => Math.round(v * 1e3) / 1e3;
+    return {
+      id: b.id,
+      name: b.name,
+      lon: r3(lon),
+      lat: r3(lat),
+      bbox: [Math.min(...core.map((m) => m.lon)), Math.min(...core.map((m) => m.lat)), Math.max(...core.map((m) => m.lon)), Math.max(...core.map((m) => m.lat))].map(r3),
+      kboed: Math.round(sum),
+      fields: members.length,
+      top: sorted.slice(0, 3).map((m) => m.name),
+      countries: [...new Set(members.map((m) => m.country).filter(Boolean))],
+    };
+  }).sort((a, b) => b.kboed - a.kboed);
+  await writeFile(path.join(stage, 'lookup', 'basins.json'), JSON.stringify({ totalKboed: Math.round(total), basins }));
+  log(`basins: ${basins.length}, ${((assigned / total) * 100).toFixed(1)} % of world production assigned (${Math.round(total / 1000)} Mboe/d, ${subunitCount} sub-units of other fields left out)`);
 }
 
 /** Installation density: a point per cell with the number of active facilities in it. */
@@ -426,11 +473,23 @@ export async function build({ ifMissing = false } = {}) {
     });
     log(`${layer} by minzoom: ${Object.entries(hist).map(([z, n]) => `z${z} ${n}`).join(', ')}`);
   }
-  for (const [k, n] of density) {
+  // GEM units that are parts of another field (company assets, development phases) would count twice in sums
+  const subunits = subunitIds(producing);
+  const counted = producing.filter((pt) => !subunits.has(pt.id));
+  // the density glow: installations (n) and production (p, kboe/d) per cell – production is what shows where the
+  // big basins are; counting installations alone made well-documented areas (US, North Sea) outshine the Gulf
+  const prodCells = new Map();
+  for (const pt of counted) {
+    const k = `${Math.floor(pt.lon / DENSITY_CELL)}|${Math.floor(pt.lat / DENSITY_CELL)}`;
+    prodCells.set(k, (prodCells.get(k) ?? 0) + msm3ToKboed(pt.oe12));
+  }
+  for (const k of new Set([...density.keys(), ...prodCells.keys()])) {
     const [cx, cy] = k.split('|').map(Number);
-    add('density', { type: 'Feature', geometry: { type: 'Point', coordinates: [(cx + 0.5) * DENSITY_CELL, (cy + 0.5) * DENSITY_CELL] }, properties: { n } }, 0);
+    const props = { n: density.get(k) ?? 0, p: Math.round(prodCells.get(k) ?? 0) };
+    add('density', { type: 'Feature', geometry: { type: 'Point', coordinates: [(cx + 0.5) * DENSITY_CELL, (cy + 0.5) * DENSITY_CELL] }, properties: props }, 0);
   }
   counts.density = density.size;
+  await writeBasins(STAGE, counted, subunits.size);
   log(`production bubbles: ${anchored} placed on their main installation`);
   const clusterSizes = [];
   for (let z = 0; z <= CLUSTER_MAX_ZOOM; z++) {
