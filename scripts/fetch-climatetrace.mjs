@@ -13,6 +13,7 @@
  *
  * Usage: node scripts/fetch-climatetrace.mjs   (normally via scripts/build.mjs emissions)
  */
+import { existsSync } from 'node:fs';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { regionOfPlace } from './sources.mjs';
@@ -22,6 +23,8 @@ const log = makeLog('climatetrace');
 const API = 'https://api.climatetrace.org/v7/sources';
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' };
 const FIRST_YEAR = 2021;
+// built by the manual "trade" source – not part of a staged build (DATA_OUT), so fall back to the published snapshot
+const COUNTRIES_GEOJSON = [dataDir('countries.geojson'), path.resolve('public/data/countries.geojson')].find((p) => existsSync(p)) ?? dataDir('countries.geojson');
 // countries.geojson lacks some small states and abbreviates others (Natural Earth "name")
 const ISO3_EXTRA = { SGP: 'Singapore', BHR: 'Bahrain', MTQ: 'Martinique', CUW: 'Curaçao' };
 const NE_ALIAS = {
@@ -58,7 +61,7 @@ export async function build() {
   const outDir = dataDir('extra', 'emissions');
   const write = writer(outDir);
   // ISO3 → country name as used by the region registry (Natural Earth names from countries.geojson)
-  const names = new Map(JSON.parse(await readFile(dataDir('countries.geojson'), 'utf8')).features.map((f) => [f.properties.code, f.properties.name]));
+  const names = new Map(JSON.parse(await readFile(COUNTRIES_GEOJSON, 'utf8')).features.map((f) => [f.properties.code, f.properties.name]));
 
   // the last full year: the API also serves the running year with only part of it modelled
   const thisYear = new Date().getUTCFullYear();
