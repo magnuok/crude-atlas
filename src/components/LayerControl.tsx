@@ -1,38 +1,34 @@
 import { useState } from 'react';
-import { FACILITY_LABELS, EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS, PROD_RAMP } from '../config/colors';
-import type { LayerId, LayerState } from '../types';
-import type { ExtraSource } from '../lib/extras';
+import type { LayerState, Toggle } from '../types';
 import type { CountryOption } from '../lib/countryNames';
 import { fmt, msm3ToKboed } from '../lib/format';
-import { iconDataUrl, PROCESSING_RING } from '../map/icons';
+import { LENSES, LENS_DEFAULTS, TOGGLES, changedCount, isOn, setToggle } from '../lib/lensCore.mjs';
+import { ZOOM_RUNGS } from '../map/layers';
 import { VESSEL_CATEGORIES, VESSEL_HINTS, VESSEL_LABELS, ago, type AisStatus, type VesselsFile } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';
 
 type Ais = { data: VesselsFile | null; status: AisStatus };
 
-/** The layers most people want – always visible. */
-const MAIN_LAYERS: { id: LayerId; label: string; hint?: string }[] = [
-  { id: 'fields', label: 'Fields' },
-  { id: 'bubbles', label: 'Production bubbles', hint: 'size = output' },
-  { id: 'facilities', label: 'Platforms & plants' },
-  { id: 'downstream', label: 'Refineries, LNG & terminals', hint: 'by capacity' },
-  { id: 'pipelines', label: 'Pipelines' },
-  { id: 'discoveries', label: 'Discoveries', hint: 'not yet developed' },
-  { id: 'density', label: 'Infrastructure density', hint: 'glow when zoomed out' },
-];
-/** Specialist layers – folded away under "More layers". */
-const MORE_LAYERS: { id: LayerId; label: string; hint?: string }[] = [
-  { id: 'subsea', label: 'Subsea templates' },
-  { id: 'flaring', label: 'Gas flaring', hint: 'satellite, size = volume' },
-  { id: 'emissions', label: 'Greenhouse-gas emissions', hint: 'Climate TRACE estimates' },
-  { id: 'wellbores', label: 'Wellbores', hint: 'NO, UK, DK, Brazil, US Gulf' },
-  { id: 'licences', label: 'Production licences' },
-  { id: 'grid', label: 'Quadrant grid' },
-];
+const ROWS: Record<Toggle, { label: string; hint?: string }> = {
+  fields: { label: 'Fields & production' },
+  discoveries: { label: 'Discoveries', hint: 'not yet developed' },
+  facilities: { label: 'Facilities', hint: 'platforms, plants, terminals' },
+  pipelines: { label: 'Pipelines' },
+  wells: { label: 'Wells', hint: 'NO, UK, DK, Brazil, US Gulf' },
+  licences: { label: 'Licences & blocks' },
+  ships: { label: 'Ships', hint: 'live AIS' },
+  flaring: { label: 'Gas flaring', hint: 'satellite' },
+  emissions: { label: 'Greenhouse-gas emissions', hint: 'Climate TRACE' },
+  countries: { label: 'Producers & consumers', hint: 'countries' },
+  flows: { label: 'Trade flows', hint: 'exporter → importer' },
+};
+/** The zoom ladder (src/map/layers.ts ZOOM_RUNGS): a switch that is on but not drawn yet says so. */
+const FROM_ZOOM: Partial<Record<Toggle, number>> = { pipelines: ZOOM_RUNGS.region, facilities: ZOOM_RUNGS.near, wells: ZOOM_RUNGS.closest, licences: ZOOM_RUNGS.closest };
 
 /** Number of filters that hide something (shown as a badge on the Layers button). */
 export function activeFilterCount(state: LayerState): number {
-  return (state.minProductionKboed > 0 ? 1 : 0) + (state.minAreaKm2 > 0 ? 1 : 0) + (state.countries?.length ? 1 : 0);
+  return (state.minProductionKboed > 0 ? 1 : 0) + (state.minAreaKm2 > 0 ? 1 : 0) + (state.countries?.length ? 1 : 0) +
+    ((state.hcFilter ?? 'all') !== 'all' ? 1 : 0) + (state.producingOnly ? 1 : 0) + (state.showInactive ? 1 : 0);
 }
 
 const LayersIcon = () => (
@@ -42,129 +38,121 @@ const LayersIcon = () => (
 );
 
 interface Props {
+  /** the stored layer state (lens + the user's changes) */
   state: LayerState;
+  /** what the map draws (resolveLayers) */
+  resolved: LayerState;
   onChange: (s: LayerState) => void;
   open: boolean;
   onToggle: () => void;
-  /** supplementary layer sources (switchable under "Data sources") */
-  extras?: ExtraSource[];
+  /** phones: a sheet of its own from the bottom instead of the drop-down */
+  inline: boolean;
+  zoom: number | null;
   /** countries with production in the data (country filter) */
   countryOptions?: CountryOption[];
   /** live tanker data (AIS) */
   ais?: Ais;
-  /** back to the default layers – shown when the layers differ from them */
-  onReset?: () => void;
-  isDefault?: boolean;
 }
 
 /**
- * Floating "Layers" button top-right. On desktop it drops down a panel; on phones the parent shows
- * {@link LayersPanel} inside the bottom sheet instead, so the map and its buttons stay visible.
+ * Floating "Layers" button top-right. On desktop it drops down a panel; on phones it opens a sheet of its own
+ * over the tabs and the info panel, the map still visible above it.
  */
-export default function LayerControl({ state, onChange, open, onToggle, inline, extras, countryOptions, ais, onReset, isDefault }: Props & { inline: boolean }) {
-  const filters = activeFilterCount(state);
-  const showDrop = open && !inline;
+export default function LayerControl({ state, resolved, onChange, open, onToggle, inline, zoom, countryOptions, ais }: Props) {
+  const changed = changedCount(state.lens, state.extra) + activeFilterCount(state);
+  const panel = <LayersPanel state={state} resolved={resolved} onChange={onChange} zoom={zoom} countryOptions={countryOptions} ais={ais} />;
   return (
-    <div className={`layers ${showDrop ? 'open' : ''}${open ? ' active' : ''}`}>
-      <button className="layers-toggle" onClick={onToggle} aria-expanded={open} aria-label="Map layers and filters">
-        <LayersIcon />
-        <span className="layers-label">Layers</span>
-        {filters > 0 && <span className="layers-badge" title={`${filters} filter${filters > 1 ? 's' : ''} active`}>{filters}</span>}
-        {showDrop && <span className="layers-close" aria-hidden>✕</span>}
-      </button>
-      {showDrop && (
-        <div className="layers-body">
-          <LayersPanel state={state} onChange={onChange} extras={extras} countryOptions={countryOptions} ais={ais} onReset={onReset} isDefault={isDefault} />
-        </div>
+    <>
+      <div className={`layers ${open && !inline ? 'open' : ''}${open ? ' active' : ''}`}>
+        <button className="layers-toggle" onClick={onToggle} aria-expanded={open} aria-label="Map layers and filters">
+          <LayersIcon />
+          <span className="layers-label">Layers</span>
+          {changed > 0 && <span className="layers-badge" title={`${changed} change${changed > 1 ? 's' : ''} from the lens default`}>{changed}</span>}
+          {open && !inline && <span className="layers-close" aria-hidden>✕</span>}
+        </button>
+        {open && !inline && <div className="layers-body">{panel}</div>}
+      </div>
+      {open && inline && (
+        <>
+          <div className="layers-backdrop" onClick={onToggle} />
+          <div className="layers-sheet" role="dialog" aria-label="Map layers">
+            <div className="layers-sheet-head">
+              <h2>Map layers</h2>
+              <button className="panel-close" onClick={onToggle} aria-label="Close map layers">✕</button>
+            </div>
+            <div className="layers-sheet-body">{panel}</div>
+          </div>
+        </>
       )}
-    </div>
+    </>
   );
 }
 
-/** Everything that changes what the map draws: mode, background, layers, colouring, filters, legend. */
-export function LayersPanel({ state, onChange, extras = [], countryOptions = [], ais, onReset, isDefault = true }: { state: LayerState; onChange: (s: LayerState) => void; extras?: ExtraSource[]; countryOptions?: CountryOption[]; ais?: Ais; onReset?: () => void; isDefault?: boolean }) {
+/** The lens's own layers first, then the rest ("add from other lenses"), filters folded away. */
+export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = [], ais }: { state: LayerState; resolved: LayerState; onChange: (s: LayerState) => void; zoom: number | null; countryOptions?: CountryOption[]; ais?: Ais }) {
   const set = (patch: Partial<LayerState>) => onChange({ ...state, ...patch });
-  const toggle = (id: LayerId) => set({ visible: { ...state.visible, [id]: !state.visible[id] } });
-  const moreOn = MORE_LAYERS.filter((l) => state.visible[l.id]).length + (state.showInactive ? 1 : 0);
+  const lens = state.lens;
+  const on = (t: Toggle) => isOn(lens, state.extra, t);
+  const flip = (t: Toggle) => set({ extra: setToggle(lens, state.extra, t, !on(t)) });
+  const own = LENS_DEFAULTS[lens].filter((t) => t !== 'discoveries');
+  const others = TOGGLES.filter((t) => t !== 'discoveries' && !own.includes(t));
   const filters = activeFilterCount(state);
-  // open the fold initially when something inside it is on; afterwards the user decides
-  const [moreOpen] = useState(() => moreOn > 0);
-  const row = (l: { id: LayerId; label: string; hint?: string }) => (
-    <label key={l.id} className="switch-row">
-      <input type="checkbox" checked={state.visible[l.id]} onChange={() => toggle(l.id)} />
-      <span className="switch" />
-      <span>{l.label}</span>
-      {l.hint && <span className="muted small"> {l.hint}</span>}
-    </label>
-  );
+  const changed = changedCount(lens, state.extra);
+  const lensLabel = LENSES.find((l) => l.id === lens)?.label ?? '';
+  // in the overview (basins at world zoom) the ships wait for the basins to hand over, like the platforms
+  const fromZoom = (t: Toggle) => (t === 'ships' && resolved.visible.bubbles ? ZOOM_RUNGS.near : FROM_ZOOM[t]);
+  const row = (t: Toggle, sub = false) => {
+    const z = fromZoom(t);
+    const later = on(t) && zoom != null && z != null && zoom < z;
+    return (
+      <label key={t} className={`switch-row${sub ? ' sub' : ''}`}>
+        <input type="checkbox" checked={on(t)} onChange={() => flip(t)} />
+        <span className="switch" />
+        <span>{ROWS[t].label}</span>
+        {later ? <span className="muted small zoom-hint"> zoom in to see</span> : ROWS[t].hint && <span className="muted small"> {ROWS[t].hint}</span>}
+      </label>
+    );
+  };
+  const rows = (list: Toggle[]) =>
+    list.map((t) => (
+      <div key={t}>
+        {row(t)}
+        {t === 'fields' && on('fields') && row('discoveries', true)}
+        {t === 'ships' && on('ships') && <ShipDetails state={state} set={set} ais={ais} />}
+      </div>
+    ));
 
   return (
     <div className="layers-panel">
-      <div className="kicker">Background</div>
-      <div className="seg full">
-        <button className={state.imagery === 'map' ? 'on' : ''} onClick={() => set({ imagery: 'map' })}>Map</button>
-        <button className={state.imagery === 'satellite' ? 'on' : ''} onClick={() => set({ imagery: 'satellite' })}>Satellite</button>
-      </div>
+      <div className="kicker">{lensLabel}</div>
+      {rows(own)}
+      <div className="sep" />
+      <div className="kicker">Add from other lenses</div>
+      {rows(others)}
 
-      {state.mode === 'world' && (
-        <>
-          <div className="sep" />
-          <p className="small muted">The map shows world energy (country production, consumption and trade) – its settings are in the World energy tab.</p>
-          <button className="btn" onClick={() => set({ mode: 'both' })}>Show fields &amp; platforms too</button>
-          <div className="sep" />
-          <TankerControls state={state} set={set} ais={ais} />
-        </>
-      )}
-
-      {state.mode !== 'world' && (
-        <>
-          <div className="sep" />
-          <div className="kicker">Infrastructure</div>
-          {MAIN_LAYERS.map(row)}
-          <details className="more-layers" open={moreOpen}>
-            <summary>
-              More layers {moreOn > 0 && <span className="muted small">· {moreOn} on</span>}
-            </summary>
-            {MORE_LAYERS.map(row)}
-            <label className="switch-row">
-              <input type="checkbox" checked={state.showInactive} onChange={() => set({ showInactive: !state.showInactive })} />
-              <span className="switch" />
-              <span>Shut down / removed</span>
-            </label>
-          </details>
-
-          {/* live ships after the infrastructure: most visits are about fields and platforms */}
-          <div className="sep" />
-          <TankerControls state={state} set={set} ais={ais} />
-
-          <div className="sep" />
-          <div className="kicker">Colour fields by</div>
-          <div className="seg full">
-            <button className={state.fieldColor === 'hc' ? 'on' : ''} onClick={() => set({ fieldColor: 'hc' })}>Hydrocarbon</button>
-            <button className={state.fieldColor === 'production' ? 'on' : ''} onClick={() => set({ fieldColor: 'production' })}>Production</button>
+      {resolved.visible.fields && (
+        <details className="more-layers" open={filters > 0 || undefined}>
+          <summary>
+            Filters {filters > 0 && <span className="muted small">· {filters} on</span>}
+          </summary>
+          <div className="seg full" role="group" aria-label="Hydrocarbon">
+            {(['all', 'oil', 'gas'] as const).map((k) => (
+              <button key={k} className={(state.hcFilter ?? 'all') === k ? 'on' : ''} onClick={() => set({ hcFilter: k })}>
+                {k === 'all' ? 'Oil & gas' : k === 'oil' ? 'Oil' : 'Gas'}
+              </button>
+            ))}
           </div>
-          <div className="legend">
-            {state.fieldColor === 'hc' ? (
-              Object.entries(HC_COLORS).map(([k, c]) => (
-                <span key={k}><i style={{ background: c }} />{HC_LABELS[k]}</span>
-              ))
-            ) : (
-              <div className="ramp-wrap">
-                <div className="ramp" style={{ background: `linear-gradient(90deg, ${PROD_RAMP.map(([, c]) => c).join(',')})` }} />
-                <div className="ramp-labels small muted">
-                  <span>0</span><span>2</span><span>15</span><span>40+ MSm³ o.e./yr</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="sep" />
-          <div className="kicker filters-kicker">
-            Filters
-            {filters > 0 && (
-              <button className="link-btn small" onClick={() => set({ minProductionKboed: 0, minAreaKm2: 0, countries: [] })}>Reset</button>
-            )}
-          </div>
+          <label className="switch-row">
+            <input type="checkbox" checked={!!state.producingOnly} onChange={() => set({ producingOnly: !state.producingOnly })} />
+            <span className="switch" />
+            <span>Producing fields only</span>
+          </label>
+          <label className="switch-row">
+            <input type="checkbox" checked={state.showInactive} onChange={() => set({ showInactive: !state.showInactive })} />
+            <span className="switch" />
+            <span>Shut down / removed</span>
+            <span className="muted small"> also planned pipelines</span>
+          </label>
           <label className="filter-control">
             <span>Minimum production <b>{state.minProductionKboed ? `${state.minProductionKboed} kboe/d` : 'Any'}</b></span>
             <input type="range" min="0" max="2000" step="25" value={state.minProductionKboed} onChange={(e) => set({ minProductionKboed: Number(e.target.value) })} />
@@ -174,71 +162,27 @@ export function LayersPanel({ state, onChange, extras = [], countryOptions = [],
             <input type="range" min="0" max="5000" step="25" value={state.minAreaKm2} onChange={(e) => set({ minAreaKm2: Number(e.target.value) })} />
           </label>
           <div className="small muted">Fields without polygon geometry remain visible.</div>
-
           {countryOptions.length > 1 && <CountryFilter state={state} set={set} options={countryOptions} />}
-
-          {extras.length > 0 && (
-            <details className="more-layers">
-              <summary>
-                Data sources {extras.some((e) => state.sources[e.id] === false) && <span className="muted small">· some off</span>}
-              </summary>
-              <div className="small muted">Supplementary datasets merged into the layers above.</div>
-              {extras.map((e) => (
-                <label key={e.id} className="switch-row" title={[e.attribution, e.licence].filter(Boolean).join(' · ')}>
-                  <input
-                    type="checkbox"
-                    checked={state.sources[e.id] !== false}
-                    onChange={() => set({ sources: { ...state.sources, [e.id]: state.sources[e.id] === false } })}
-                  />
-                  <span className="switch" />
-                  <span>{e.label}</span>
-                </label>
-              ))}
-            </details>
-          )}
-
-          {(state.visible.facilities || state.visible.downstream || state.visible.subsea || state.visible.pipelines || state.visible.flaring || state.visible.emissions) && (
-            <details className="legend-details">
-              <summary>Map symbols</summary>
-              {(state.visible.facilities || state.visible.downstream || state.visible.subsea) && (
-                <div className="legend">
-                  {Object.entries(FACILITY_LABELS)
-                    .filter(([k]) => k !== 'other')
-                    .map(([k, label]) => (
-                      <span key={k} className="legend-icon"><img src={iconDataUrl(k)} alt="" />{label}</span>
-                    ))}
-                  <span className="legend-icon"><i className="ring" style={{ borderColor: PROCESSING_RING }} />Gold ring = processing</span>
-                </div>
-              )}
-              {state.visible.flaring && (
-                <div className="legend">
-                  <span><i style={{ background: FLARE_COLOR, opacity: 0.7 }} />Flared gas, latest year (VIIRS) – circle area ∝ volume</span>
-                </div>
-              )}
-              {state.visible.emissions && (
-                <div className="legend">
-                  <span><i style={{ background: EMISSION_COLOR, opacity: 0.7 }} />Refinery – Mt CO₂e, latest year (circle area ∝ emissions)</span>
-                  <span><i style={{ background: EMISSION_COLOR, opacity: 0.25 }} />Oil &amp; gas basin – production + transport, modelled</span>
-                </div>
-              )}
-              {state.visible.pipelines && (
-                <div className="legend">
-                  {Object.entries(PIPE_COLORS).map(([k, c]) => (
-                    <span key={k}><i className="line" style={{ background: c }} />{k}</span>
-                  ))}
-                </div>
-              )}
-            </details>
-          )}
-        </>
+        </details>
       )}
-      {/* layer choices are remembered between visits – this is the way back to what a first visit shows */}
-      {onReset && !isDefault && (
-        <button className="link-btn layers-reset" onClick={onReset}>Reset layers to default</button>
+
+      {/* layer choices are remembered between visits – this is the way back to what the lens shows by itself */}
+      {(changed > 0 || filters > 0) && (
+        <button className="link-btn layers-reset" onClick={() => set({ extra: {}, ...NO_FILTERS })}>Reset to the {lensLabel} defaults</button>
       )}
     </div>
   );
 }
+
+/** Filters as a first visit has them. */
+export const NO_FILTERS: Pick<LayerState, 'hcFilter' | 'producingOnly' | 'showInactive' | 'minProductionKboed' | 'minAreaKm2' | 'countries'> = {
+  hcFilter: 'all',
+  producingOnly: false,
+  showInactive: false,
+  minProductionKboed: 0,
+  minAreaKm2: 0,
+  countries: [],
+};
 
 /** Show only some countries (e.g. to compare the Netherlands and Denmark). */
 function CountryFilter({ state, set, options }: { state: LayerState; set: (patch: Partial<LayerState>) => void; options: CountryOption[] }) {
@@ -275,42 +219,38 @@ function CountryFilter({ state, set, options }: { state: LayerState; set: (patch
   );
 }
 
-/** Live tankers (AIS): on/off, which kinds, tracks, and how fresh the data is. */
-function TankerControls({ state, set, ais }: { state: LayerState; set: (patch: Partial<LayerState>) => void; ais?: Ais }) {
+/** Ships switched on: which kinds, tracks, and how fresh the data is. */
+function ShipDetails({ state, set, ais }: { state: LayerState; set: (patch: Partial<LayerState>) => void; ais?: Ais }) {
   const t = state.tankers;
   const patch = (p: Partial<LayerState['tankers']>) => set({ tankers: { ...t, ...p } });
   const counts = ais?.data?.counts ?? {};
   return (
-    <>
-      <div className="kicker">Tankers <span className="muted small">· live AIS</span></div>
-      <label className="switch-row">
-        <input type="checkbox" checked={t.on} onChange={() => patch({ on: !t.on })} />
-        <span className="switch" />
-        <span>Oil &amp; gas tankers</span>
-        {t.on && ais?.data && <span className="muted small"> updated {ago(Date.parse(ais.data.generatedAt) / 1000)}</span>}
-      </label>
-      {t.on && ais?.status === 'missing' && (
-        <div className="small muted">No AIS data published yet – see “Live tankers” in docs/DEPLOY.md.</div>
-      )}
-      {t.on && ais?.status === 'loading' && <div className="small muted">Loading ship positions…</div>}
-      {t.on && (
-        <div className="tanker-cats">
-          {VESSEL_CATEGORIES.map((c) => (
-            <label key={c} className="tanker-row">
-              <input type="checkbox" checked={t.cats[c]} onChange={() => patch({ cats: { ...t.cats, [c]: !t.cats[c] } })} />
-              <img className="legend-ship" src={shipIconUrl(c)} alt="" />
-              <span>{VESSEL_LABELS[c]}{VESSEL_HINTS[c] && <span className="muted small"> {VESSEL_HINTS[c]}</span>}</span>
-              <span className="muted small">{counts[c] ?? ''}</span>
-            </label>
-          ))}
-          <label className="switch-row">
-            <input type="checkbox" checked={t.tracks} onChange={() => patch({ tracks: !t.tracks })} />
-            <span className="switch" />
-            <span>Tracks, last 48 h</span>
+    <details className="more-layers sub">
+      <summary>
+        Kinds &amp; tracks{' '}
+        <span className="muted small">
+          · {VESSEL_CATEGORIES.filter((c) => t.cats[c]).length} of {VESSEL_CATEGORIES.length}
+          {ais?.data ? ` · updated ${ago(Date.parse(ais.data.generatedAt) / 1000)}` : ''}
+        </span>
+      </summary>
+      {ais?.status === 'missing' && <div className="small muted">No AIS data published yet – see “Live tankers” in docs/DEPLOY.md.</div>}
+      {ais?.status === 'loading' && <div className="small muted">Loading ship positions…</div>}
+      <div className="tanker-cats">
+        {VESSEL_CATEGORIES.map((c) => (
+          <label key={c} className="tanker-row">
+            <input type="checkbox" checked={t.cats[c]} onChange={() => patch({ cats: { ...t.cats, [c]: !t.cats[c] } })} />
+            <img className="legend-ship" src={shipIconUrl(c)} alt="" />
+            <span>{VESSEL_LABELS[c]}{VESSEL_HINTS[c] && <span className="muted small"> {VESSEL_HINTS[c]}</span>}</span>
+            <span className="muted small">{counts[c] ?? ''}</span>
           </label>
-          <div className="small muted">Click a ship for where it loaded and discharged. Positions move with course and speed between reports.</div>
-        </div>
-      )}
-    </>
+        ))}
+        <label className="switch-row">
+          <input type="checkbox" checked={t.tracks} onChange={() => patch({ tracks: !t.tracks })} />
+          <span className="switch" />
+          <span>Tracks, last 48 h</span>
+        </label>
+        <div className="small muted">Click a ship for where it loaded and discharged. Positions move with course and speed between reports.</div>
+      </div>
+    </details>
   );
 }
