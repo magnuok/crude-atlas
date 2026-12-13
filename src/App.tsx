@@ -794,6 +794,17 @@ export default function App() {
     }
     return out;
   }, [countryOptions, countryData]);
+  /** official statistics (EIA) for Explore's start page: the world, or a country of the place */
+  const placeEnergy = useMemo(() => {
+    const world = countryData?.world;
+    if (!world) return null; // data from before the volumes: the panel shows the sum of the fields
+    const source = 'EIA';
+    if (place.where === 'world') return { place: world, world, source };
+    if (!place.where.startsWith('c:')) return null;
+    const iso2 = place.where.slice(2);
+    const e = countryData.countries.find((c) => iso2ByIso3.get(c.code) === iso2) ?? null;
+    return e ? { place: e, world, source } : null;
+  }, [countryData, place.where, iso2ByIso3]);
   const focusIso3 = focusCountry ? [...iso2ByIso3].find(([, v]) => v === focusCountry)?.[0] ?? null : null;
   const focusOnCountry = useCallback(
     (iso3: string) => {
@@ -1179,6 +1190,7 @@ export default function App() {
                   place={place}
                   fields={browseFile === 'missing' ? 'missing' : placeFields}
                   worldTotal={worldTotal}
+                  energy={placeEnergy}
                   official={official ? { label: official.label, onOpen: () => setOverviewRegion(official.region) } : null}
                   onPickField={(r) => onPickRow('field', r)}
                   onAllFields={() => setBrowse({ what: 'fields', where: place.where, sort: 'oe12' })}

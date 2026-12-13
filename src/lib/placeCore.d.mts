@@ -1,5 +1,5 @@
 import type { BrowseRow } from './browseCore.mjs';
-import type { Company } from '../types';
+import type { Company, CountryEnergy } from '../types';
 
 export interface Place {
   /** world | c:<ISO2> | b:<basin id> | view */
@@ -22,7 +22,24 @@ export interface CompanyInPlace {
   reserves: number;
 }
 
+export interface OfficialProduction {
+  /** all liquids, thousand barrels a day */
+  oilKbd: number | null;
+  /** "12 months to Aug 2026" or "2025" */
+  oilPeriod: string | null;
+  /** dry gas, billion cubic metres a year */
+  gasBcm: number | null;
+  gasPeriod: string | null;
+  /** oil and gas together, thousand barrels of oil equivalent a day */
+  kboed: number;
+  /** of world production (0–1); null for the world itself */
+  oilShare: number | null;
+  gasShare: number | null;
+}
+
 export const REPORTED_REGIONS: string[];
+export function officialProduction(e: CountryEnergy | null | undefined, world: CountryEnergy | null | undefined): OfficialProduction | null;
+export function fieldCoverage(fieldKboed: number, officialKboed: number): { pct: number; above: boolean } | null;
 export function placeRows<T extends BrowseRow>(rows: T[], place: Place | null): T[];
 export function areaCountries(fields: BrowseRow[], box: [number, number, number, number]): AreaCountries;
 export function placeLabel(place: Place | null, ctx: { countryName: (code: string) => string; basinName: (id: string) => string; area?: AreaCountries }): string;

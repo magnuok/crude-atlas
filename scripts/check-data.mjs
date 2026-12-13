@@ -13,7 +13,7 @@
  */
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkCountries, checkDuplicates, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report } from './checkCore.mjs';
+import { checkCountries, checkDuplicates, checkOfficialWorld, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report } from './checkCore.mjs';
 import { missingOverlaps } from './overlaps.mjs';
 import { SOURCES } from './sources.mjs';
 
@@ -30,7 +30,8 @@ const index = await readJson(path.join(DATA, 'tiles/index.json'));
 const browse = await readJson(path.join(DATA, 'tiles/lookup/browse.json'));
 const cols = browse.cols.fields;
 const rows = browse.fields.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]])));
-const reference = (await readJson(path.join(DATA, 'countries.json'))).countries;
+const energy = await readJson(path.join(DATA, 'countries.json'));
+const reference = energy.countries;
 
 // every field id (parts of other fields too – the browse rows leave those out) and the estimates' years
 const ids = new Set();
@@ -54,6 +55,7 @@ const want = [...ref.values()].reduce((s, t) => s + t.mboed, 0);
 const producing = rows.filter((r) => Number(r.oe12) > 0);
 const findings = [
   ...checkWorld(have, want, baseline.world),
+  ...checkOfficialWorld(energy.world),
   ...producing.filter((r) => !r.country).map((r) => ({ level: 'error', code: 'no-country', text: `${r.name} (${r.id}) produces but has no country` })),
   ...rows.filter((r) => r.oe12 != null && !(Number(r.oe12) >= 0)).map((r) => ({ level: 'error', code: 'bad-number', text: `${r.name} (${r.id}): production ${r.oe12}` })),
   ...checkCountries(ours, ref, baseline),
@@ -62,6 +64,7 @@ const findings = [
 ];
 const totals = {
   world: `World: ${have.toFixed(1)} Mboe/d from ${producing.length} producing fields in ${ours.size} countries; reference (EIA) ${want.toFixed(1)} Mboe/d`,
+  official: energy.world?.liquidsKbd ? `Official (EIA), shown in the panel: ${((energy.world.liquids12Kbd ?? energy.world.liquidsKbd) / 1000).toFixed(1)} Mb/d oil and other liquids (${energy.world.liquids12To ?? energy.world.liquidsYear}), ${Math.round(energy.world.gasBcm)} bcm dry gas (${energy.world.gasYear})` : 'Official (EIA): no world volumes',
   stale: `Estimates from ${baseline.staleYear} or earlier: ${mboed(stale).toFixed(1)} Mboe/d (${((stale / (counted || 1)) * 100).toFixed(0)} % of the total)`,
 };
 

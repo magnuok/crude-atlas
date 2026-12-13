@@ -168,6 +168,18 @@ export interface CountryEnergy {
   gasProductionYear?: number;
   gasConsumptionTwh?: number;
   gasConsumptionYear?: number;
+  /** total petroleum and other liquids production (EIA), thousand barrels a day: latest year … */
+  liquidsKbd?: number;
+  liquidsYear?: number;
+  /** …and its average over the 12 months to liquids12To ("2026-08") */
+  liquids12Kbd?: number;
+  liquids12To?: string;
+  /** crude oil including lease condensate, thousand barrels a day */
+  crudeKbd?: number;
+  crudeYear?: number;
+  /** dry natural gas production, billion cubic metres a year */
+  gasBcm?: number;
+  gasYear?: number;
 }
 
 export interface CountriesFile {
@@ -177,6 +189,9 @@ export interface CountriesFile {
   fetchedAt: string;
   unit: string;
   note: string;
+  /** what the volume fields mean (data from before Dec 2026 has none) */
+  volumes?: string;
+  world?: CountryEnergy | null;
   countries: CountryEnergy[];
 }
 

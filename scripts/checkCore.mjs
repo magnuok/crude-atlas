@@ -85,6 +85,16 @@ export function checkWorld(have, want, tolerance) {
   return Math.abs(ratio - 1) <= tolerance ? [] : [{ level: 'error', code: 'world-off', text: `World: ${fmt(have)} Mboe/d against ${fmt(want)} – ${ratio.toFixed(2)}×` }];
 }
 
+/** The panel's official world figures (countries.json `world`): present, and within what world production can be. */
+export function checkOfficialWorld(world, { oilKbd = [80000, 125000], gasBcm = [3000, 5500] } = {}) {
+  const oil = world?.liquids12Kbd ?? world?.liquidsKbd;
+  if (!oil || !world?.gasBcm) return [{ level: 'warning', code: 'no-official', text: 'countries.json has no world oil or gas volumes from EIA: the panel shows the sum of the fields instead – check the EIA series in scripts/eiaCore.mjs' }];
+  const off = [];
+  if (oil < oilKbd[0] || oil > oilKbd[1]) off.push(`oil ${fmt(oil)} kb/d (expected ${oilKbd.join('–')})`);
+  if (world.gasBcm < gasBcm[0] || world.gasBcm > gasBcm[1]) off.push(`gas ${fmt(world.gasBcm)} bcm (expected ${gasBcm.join('–')})`);
+  return off.length ? [{ level: 'error', code: 'official-off', text: `Official world production from EIA looks wrong: ${off.join(', ')} – a changed series or unit? See scripts/eiaCore.mjs` }] : [];
+}
+
 const WORDS = /\b(oil and gas|gas and condensate|oil|gas|condensate|asset|field|fields|project|concession|complex|development|area|block|unit|lng)\b/g;
 const normName = (n) => String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(WORDS, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const km = (a, b) => Math.hypot((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111;
