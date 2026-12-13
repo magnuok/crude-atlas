@@ -319,6 +319,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       ...(layersRef.current.mode !== 'regions' || historyRef.current ? [EI_CREDIT] : []),
       ...(layersRef.current.mode !== 'regions' && !historyRef.current ? [EIA_CREDIT] : []),
       ...regionConfigs.map((r) => `Data © <a href="${r.sourceUrl ?? '#'}" target="_blank">${r.sourceShort ?? r.source ?? ''}</a>${r.licence ? ` (${r.licence})` : ''}`),
+      ...regionConfigs.flatMap((r) => r.moreCredits ?? []).map((c) => `<a href="${c.url}" target="_blank">${c.name}</a> (${c.licence})`),
       ...extrasRef.current
         .filter((e) => regionIdsRef.current.some((r) => e.regions.includes(r)))
         .map((e) => `<a href="${e.url ?? '#'}" target="_blank">${e.attribution ?? e.label}</a>${e.licence ? ` (${e.licence})` : ''}`),

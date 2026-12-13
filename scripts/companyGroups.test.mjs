@@ -20,6 +20,10 @@ const cases = {
   cnpc: ['PetroChina Co Ltd', 'China National Petroleum Corp', 'CNPC'],
   sinopec: ['China Petroleum & Chemical Corp', 'China Petrochemical Corp'],
   pemex: ['Petróleos Mexicanos EPE', 'Petróleos Mexicanos'],
+  // Canada: the AER and GEM name Imperial's operating company, the owners' lists the parent
+  'imperial-oil': ['Imperial Oil Ltd', 'Imperial Oil Resources', 'Imperial Oil Resources Ltd - Kearl'],
+  'suncor-energy': ['Suncor Energy Inc', 'Suncor Energy'],
+  cnrl: ['Canadian Natural Resources Ltd', 'Canadian Natural Resources', 'Canadian Natural Upgrading'],
 };
 
 test('known groups', () => {
@@ -38,5 +42,6 @@ test('fallback strips legal suffixes only', () => {
   assert.equal(groupOf('APA Corp').id, 'apa');
   assert.equal(groupOf('Chevron Phillips Chemical').id, 'chevron-phillips-chemical');
   assert.equal(groupOf('Norilskgazprom').id, 'norilskgazprom');
+  assert.notEqual(groupOf('Imperial Oil & Gas Pty Ltd').id, 'imperial-oil');
   assert.equal(groupOf('Gazprom Transgaz Tomsk LLC').id, 'gazprom');
 });

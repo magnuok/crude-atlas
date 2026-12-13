@@ -13,6 +13,8 @@
  *     fetched as the GeoJSON feeds GEM's own maps use (github.com/GlobalEnergyMonitor).
  *   - OOGPs – Offshore Oil and Gas Platforms detected from Sentinel imagery 2017–2023
  *     (Zenodo 10.5281/zenodo.18350974, CC BY 4.0). Positions only – no names or operators.
+ *   - Canada only: the Alberta Energy Regulator's oil sands reports (scripts/aer.mjs) – the mines GEM lacks are
+ *     added and GEM's in-situ units get the reported monthly bitumen production instead of the estimate.
  *
  * Caveats baked into the output (also written to summary.note / field note):
  *   - production is ONE annual estimate per field (reference year varies), spread evenly over
@@ -36,6 +38,7 @@ import { zipEntries } from './xlsx.mjs';
 import { GEM_REGIONS } from './gem-regions.mjs';
 import { areaOf, nationalCountryNames } from './sources.mjs';
 import { fieldParts, overlapOf } from './overlaps.mjs';
+import { aerFields, oilSands, operatorName } from './aer.mjs';
 
 export { GEM_REGIONS };
 /** Countries covered by an enabled national regulator source (scripts/sources.mjs) instead of GEM. */
@@ -224,6 +227,8 @@ async function buildRegion(regionId) {
   };
   const units = allUnits.filter((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && !carvedOut(f));
   if (allUnits.some((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && carvedOut(f))) log(`left ${allUnits.filter((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && carvedOut(f)).length} offshore units to a national area source`);
+  // Canada: the oil sands production reported to the AER replaces GEM's estimates
+  const aer = REGION.id === 'ca' ? await canadaOilSands(units) : null;
   // the areas feed and the points feed are disjoint (points only for units without an outline), but be safe
   const seenProject = new Set();
   const seenId = new Map();
@@ -237,9 +242,13 @@ async function buildRegion(regionId) {
     const p = f.properties;
     if (p.ProjectID && seenProject.has(p.ProjectID)) continue;
     seenProject.add(p.ProjectID);
+    if (aer?.replaced.has(p)) continue; // an oil sands mine, added from the AER below
 
-    const name = fieldName(p.PipelineName);
-    let id = slug(name) || slug(p.ProjectID);
+    const reported = aer?.insitu.get(p);
+    // ids follow GEM's names (overlaps.mjs and links use them); an AER scheme is shown under its own name
+    const gemName = fieldName(p.PipelineName);
+    const name = reported?.scheme.name || gemName;
+    let id = slug(gemName) || slug(p.ProjectID);
     const n = (seenId.get(id) ?? 0) + 1;
     seenId.set(id, n);
     if (n > 1) id += `-${slug(p.ProjectID ?? String(n))}`;
@@ -247,18 +256,26 @@ async function buildRegion(regionId) {
     const oilYear = Number(p.ProdOilYear) || null, gasYear = Number(p.ProdGasYear) || null;
     const oilOk = p.ProdOil > 0 && oilYear && oilYear <= THIS_YEAR;
     const gasOk = p.ProdGas > 0 && gasYear && gasYear <= THIS_YEAR;
-    const oilY = oilOk ? p.ProdOil / BBL_PER_SM3 : 0; // million bbl/y → MSm³/y
-    const gasY = gasOk ? p.ProdGas / 1000 : 0; // million m³/y → GSm³/y
-    const refYear = Math.max(oilOk ? oilYear : 0, gasOk ? gasYear : 0) || null;
-    const monthly = [];
-    if (refYear) {
+    let oilY = oilOk ? p.ProdOil / BBL_PER_SM3 : 0; // million bbl/y → MSm³/y
+    let gasY = gasOk ? p.ProdGas / 1000 : 0; // million m³/y → GSm³/y
+    let refYear = Math.max(oilOk ? oilYear : 0, gasOk ? gasYear : 0) || null;
+    let monthly = [];
+    if (reported) {
+      // GEM has no gas for the in-situ units: bitumen only
+      oilY = reported.last12;
+      gasY = 0;
+      refYear = oilY > 0 ? Number(reported.to.slice(0, 4)) : null;
+      monthly = reported.monthly;
+      if (refYear) refYears.add(refYear);
+    } else if (refYear) {
       refYears.add(refYear);
       for (let m = 1; m <= 12; m++) monthly.push({ y: refYear, m, oil: oilY / 12, gas: gasY / 12, ngl: null, cond: null, oe: (oilY + gasY) / 12, water: null });
     }
     prodById.set(id, monthly);
 
     const owners = parseOwners(p.Parent || p.Owner);
-    const operator = matchOperator((p.Operator || '').trim(), owners);
+    // the AER names the scheme's operator today; GEM's can be years old
+    const operator = (reported && operatorName(reported.scheme.operator)) || matchOperator((p.Operator || '').trim(), owners);
     const status = refYear ? 'Producing' : /operat/i.test(p.Status) ? 'Producing' : /mothball|idle/i.test(p.Status) ? 'Production suspended' : /decommission|abandon|retired/i.test(p.Status) ? 'Shut down' : 'Unknown';
     const hc = hcOf(p.FuelType, oilY, gasY);
     const country = regionCountry(p.CountriesOrAreas);
@@ -295,7 +312,9 @@ async function buildRegion(regionId) {
     fieldDocs.push({
       npdid: id,
       name,
-      note: refYear
+      note: reported
+        ? `Production is the crude bitumen reported to the Alberta Energy Regulator for in-situ scheme ${reported.scheme.approval} (${reported.scheme.name}, ${reported.scheme.operator}; AER ST53, monthly to ${reported.to}) – not an estimate.`
+        : refYear
         ? `Production is Global Energy Monitor's latest annual estimate (oil ${oilOk ? oilYear : '–'}, gas ${gasOk ? gasYear : '–'}) shown as a flat monthly profile – not reported monthly data.`
         : 'No production estimate available from Global Energy Monitor for this unit.',
       description: [],
@@ -308,6 +327,7 @@ async function buildRegion(regionId) {
       production: compactProduction(monthly),
     });
   }
+  for (const m of aer?.mines ?? []) addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYears });
   markSubunits(fieldFeatures, fieldInfo, fieldDocs);
   for (const doc of fieldDocs) await write(`fields/${doc.npdid}.json`, doc);
   log(`fields: ${fieldFeatures.length} (${fieldFeatures.filter((f) => f.properties.oe12 > 0).length} with production, reference years ${[...refYears].sort().join('/')})`);
@@ -319,7 +339,76 @@ async function buildRegion(regionId) {
   await write('pipelines.geojson', fc(pplFeatures));
   const fclFeatures = await gemPlatforms(REGION, fieldFeatures);
   await write('facilities.geojson', fc(fclFeatures));
-  await finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures });
+  await finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures, aer });
+}
+
+/** Canada: what the AER's oil sands reports change in GEM's units (aerFields) – null when the AER cannot be read. */
+async function canadaOilSands(units) {
+  let plan;
+  try {
+    plan = aerFields(await oilSands({ log }), units.map((f) => f.properties));
+  } catch (e) {
+    log(`WARNING AER oil sands reports not read (${e.message}) – Canada keeps GEM's estimates and has no oil sands mines`);
+    return null;
+  }
+  const kbd = (msm3) => Math.round((msm3 * 1e6 * BBL_PER_SM3) / 365 / 1000);
+  log(`AER: ${plan.insitu.size} in-situ units with reported production (${kbd([...plan.insitu.values()].reduce((t, x) => t + x.last12, 0))} kb/d, to ${[...plan.insitu.values()][0]?.to}), ${plan.mines.length} mines (${kbd(plan.mines.reduce((t, m) => t + m.last12, 0))} kb/d, to ${plan.mines[0]?.to}) replacing ${plan.replaced.size} GEM units`);
+  if (plan.unknownMines.length) log(`WARNING AER mines missing from MINES in aer.mjs, left out: ${plan.unknownMines.map((m) => `${m.facility} ${m.name}`).join(', ')}`);
+  const left = plan.unmatched.filter((s) => s.kbd >= 0.5).sort((a, b) => b.kbd - a.kbd);
+  if (left.length) log(`AER: ${left.length} in-situ schemes have no GEM unit (no location) and are left out – ${Math.round(left.reduce((t, s) => t + s.kbd, 0))} kb/d: ${left.slice(0, 6).map((s) => `${s.name} ${s.approval} ${Math.round(s.kbd)}`).join(', ')}`);
+  return plan;
+}
+
+/** An oil sands mine from the AER (aerFields) as a field: reported monthly bitumen, owners from MINES. */
+function addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYears }) {
+  let id = slug(m.name);
+  if (fieldInfo.some((f) => f.npdid === id)) id += '-mine';
+  const refYear = m.last12 > 0 ? Number(m.to.slice(0, 4)) : null;
+  if (refYear) refYears.add(refYear);
+  const operator = m.owners[0][0];
+  const props = {
+    id: `${REGION.id}-field-${id}`,
+    npdid: id,
+    kind: 'field',
+    country: 'CA',
+    countryName: 'Canada',
+    name: m.name,
+    fullName: `${m.name} (oil sands mine)`,
+    status: refYear ? 'Producing' : 'Unknown',
+    rawStatus: null,
+    hc: 'oil',
+    area: 'Alberta',
+    areaKm2: null,
+    basin: null,
+    operator,
+    productionType: 'oil sands mining',
+    discoveryYear: null,
+    startYear: null,
+    locationAccuracy: 'approximate',
+    oe12: round(m.last12, 4),
+    oil12: round(m.last12, 4),
+    gas12: 0,
+    prodYear: refYear,
+    remainingOe: null,
+    recoverableOe: null,
+    url: null,
+  };
+  const licensees = m.owners.map(([company, share]) => ({ company, share }));
+  fieldFeatures.push(feature({ type: 'Point', coordinates: m.coords }, props));
+  fieldInfo.push({ ...props, licensees, monthly: m.monthly });
+  fieldDocs.push({
+    npdid: id,
+    name: m.name,
+    note: `Production is the crude bitumen reported to the Alberta Energy Regulator for plant ${m.facility} (${m.aerName}; AER ST39, monthly to ${m.to}) – not an estimate. Global Energy Monitor has no production for the oil sands mines; owners from the companies' reports, the position is the plant site.`,
+    description: [],
+    images: [],
+    reserves: null,
+    licensees: licensees.map((l) => ({ ...l, sdfi: null })),
+    operators: [{ company: operator, from: null, to: null }],
+    statusHistory: [],
+    investmentExpected: null,
+    production: compactProduction(m.monthly),
+  });
 }
 
 /**
@@ -463,7 +552,7 @@ export async function gemPlatforms(REGION, fieldFeatures) {
   return fclFeatures;
 }
 
-async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures }) {
+async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures, aer }) {
 
   // not available from these sources
   await write('wellbores.geojson', fc([]));
@@ -476,7 +565,7 @@ async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears,
     'companies.json',
     buildCompanies(fieldInfo, {
       cutoff: String(latestYear),
-      note: 'Equity production = GEM annual production estimate × ownership share (parent companies as listed by Global Energy Monitor). Reference years differ between fields.',
+      note: `Equity production = GEM annual production estimate × ownership share (parent companies as listed by Global Energy Monitor). Reference years differ between fields.${aer ? ' Alberta oil sands: production reported to the Alberta Energy Regulator; GEM lists no owners for the in-situ schemes.' : ''}`,
     }),
   );
 
@@ -501,11 +590,11 @@ async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears,
   await write('summary.json', {
     country: REGION.id.toUpperCase(),
     name: REGION.name,
-    source: 'Global Energy Monitor (GOGET, GOIT, GGIT) · OOGPs platform dataset (Zenodo)',
-    licence: 'CC BY 4.0',
+    source: `Global Energy Monitor (GOGET, GOIT, GGIT) · OOGPs platform dataset (Zenodo)${aer ? ' · Alberta Energy Regulator (ST39, ST53)' : ''}`,
+    licence: aer ? 'CC BY 4.0 · AER: non-commercial use, AER named as source' : 'CC BY 4.0',
     fetchedAt: new Date().toISOString(),
     productionCutoff: String(latestYear),
-    note: `Field production is Global Energy Monitor's latest annual estimate per field (reference years ${Math.min(...refYears)}–${latestYear}), not reported monthly data, and covers only the ${counted.filter((f) => f.properties.oe12 > 0).length} fields GEM has estimates for (company assets and development phases GEM also lists inside a field are not counted twice). Platforms are satellite detections without names or operators.`,
+    note: `${aer ? `Alberta's oil sands use the bitumen production reported to the Alberta Energy Regulator, monthly: ${aer.mines.length} mines (ST39, to ${aer.mines[0]?.to}) and ${aer.insitu.size} in-situ schemes (ST53, to ${[...aer.insitu.values()][0]?.to}). Elsewhere f` : 'F'}ield production is Global Energy Monitor's latest annual estimate per field (reference years ${Math.min(...refYears)}–${latestYear}), not reported monthly data, and covers only the ${counted.filter((f) => f.properties.oe12 > 0).length} fields GEM has estimates for (company assets and development phases GEM also lists inside a field are not counted twice). Platforms are satellite detections without names or operators.`,
     counts: {
       fields: fieldFeatures.length,
       producingFields: fieldFeatures.filter((f) => f.properties.status === 'Producing').length,
