@@ -4,6 +4,7 @@ import { countryName, type CountryOption } from '../lib/countryNames';
 import { fmt, msm3ToKboed } from '../lib/format';
 import { FACILITY_TYPES, KINDS, SORTS, TOP_LISTS, listRows, rowsOf, type BrowseFile, type BrowseKind, type BrowseQuery, type BrowseRow, type FacilityType } from '../lib/browseCore.mjs';
 import type { BasinsFile } from '../map/basins';
+import { companiesInPlace } from '../lib/placeCore.mjs';
 import type { CompaniesFile, ViewStats } from '../types';
 
 const PAGE = 50;
@@ -157,18 +158,7 @@ function BrowseList({ query: q, onQuery, view, index, basins, countries, compani
       }
       case 'companies': {
         if (!companies) return [];
-        const inPlace = q.where === 'world' ? null : new Map(placeFields.map((f) => [f.id, f]));
-        const list = companies.companies.map((c) => {
-          if (!inPlace) return { c, equity: c.equity12, operated: c.operated12, n: c.fields.length };
-          let equity = 0, operated = 0, n = 0;
-          for (const f of c.fields) {
-            if (!inPlace.has(f.id)) continue;
-            n++;
-            equity += (f.share / 100) * f.oe12;
-            if (f.operator) operated += f.oe12;
-          }
-          return { c, equity, operated, n };
-        }).filter((x) => x.n > 0 && (x.equity > 0 || x.operated > 0));
+        const list = companiesInPlace(companies.companies, q.where === 'world' ? null : placeFields).filter((x) => x.equity > 0 || x.operated > 0);
         const key = q.sort === 'operated' ? 'operated' : q.sort === 'fields' ? 'n' : 'equity';
         list.sort((a, b) => b[key] - a[key]);
         const max = Math.max(...list.map((x) => x[key]), 1e-9);
