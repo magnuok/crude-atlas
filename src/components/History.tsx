@@ -142,7 +142,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
 
       <p className="muted small">{data.note}</p>
       <p className="source small muted">
-        Source: <a href={data.sourceUrl} target="_blank" rel="noreferrer">U.S. EIA</a> from 1980, <a href="https://ourworldindata.org/grapher/fossil-fuels?fuel=oil&amp;metric=production" target="_blank" rel="noreferrer">Our World in Data</a> before. {data.source} {data.licence}. Conversions to barrels and m³ are approximate.
+        Source: {data.source} Data: <a href={data.sourceUrl} target="_blank" rel="noreferrer">U.S. EIA</a> · <a href="https://ourworldindata.org/grapher/fossil-fuels?fuel=oil&amp;metric=production" target="_blank" rel="noreferrer">Our World in Data</a>. {data.licence}. Conversions to barrels and m³ are approximate.
       </p>
     </div>
   );
