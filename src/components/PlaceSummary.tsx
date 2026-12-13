@@ -43,7 +43,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
   const share = worldTotal > 0 ? total / worldTotal : 0;
   const stats = energy ? officialProduction(energy.place, energy.world) : null;
   const totalKboed = msm3ToKboed(total, 365);
-  const cover = stats ? fieldCoverage(totalKboed, stats.kboed) : null;
+  const cover = stats ? fieldCoverage(totalKboed, stats.fieldBasisKboed) : null;
 
   return (
     <div className="panel-body place-summary">
@@ -61,7 +61,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
           </div>
           <p className="small muted">
             Official production ({energy!.source}): oil and other liquids, {stats.oilPeriod ?? '–'}; dry gas, {stats.gasPeriod ?? '–'}.{' '}
-            {producing.length > 0 && <>The fields in the data{world && ` (${fmt(countries, 0)} countries)`} produce {kboe(totalKboed)} of oil and gas{cover && (cover.above ? ' – more than the official total (estimates from other years, gas before processing)' : ` – ${cover.pct} % of the official ${kboe(stats.kboed)}`)}.</>}
+            {producing.length > 0 && <>The fields in the data{world && ` (${fmt(countries, 0)} countries)`} produce {kboe(totalKboed)} of oil and gas{cover && (cover.above ? ' – more than the official total (estimates from other years, gas before processing)' : ` – ${cover.pct} % of the official ${kboe(stats.fieldBasisKboed)} of crude, condensate and gas`)}.</>}
           </p>
         </>
       ) : producing.length === 0 ? (

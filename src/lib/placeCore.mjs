@@ -96,7 +96,8 @@ const KBOED_PER_BCM = 6.2898e3 / 365;
 /**
  * A country's or the world's production from official statistics (EIA, countries.json): oil as all liquids
  * (kb/d, the last 12 months when EIA has them monthly, else its latest year), dry gas (bcm/yr), both together
- * in kboe/d, and each as a share of the world. null when EIA has neither.
+ * in kboe/d, the same with crude and condensate in place of all liquids (what field data measures; for the
+ * fields' coverage), and each as a share of the world. null when EIA has neither.
  */
 export function officialProduction(e, world) {
   if (!e) return null;
@@ -113,6 +114,8 @@ export function officialProduction(e, world) {
     gasBcm,
     gasPeriod: e.gasYear != null ? String(e.gasYear) : null,
     kboed: (oilKbd ?? 0) + (gasBcm ?? 0) * KBOED_PER_BCM,
+    // like for like with the fields: crude and condensate (no NGL, biofuels, refinery gain) and gas
+    fieldBasisKboed: (e.crudeKbd ?? oilKbd ?? 0) + (gasBcm ?? 0) * KBOED_PER_BCM,
     oilShare: share(oilKbd, wOil),
     gasShare: share(gasBcm, world?.gasBcm),
   };
