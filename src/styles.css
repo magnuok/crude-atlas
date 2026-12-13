@@ -874,7 +874,9 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .place-bar { padding: 6px 14px 6px; }
   .place-pick { font-size: 17px; }
 }
-.companies-title { font-size: 19px; margin: 2px 0 8px; }
+.companies-title { font-size: 16px; margin: 0 0 6px; }
+.companies-list .rank { margin-bottom: 6px; }
+.companies-list .tiles { margin-top: 10px; }
 .metric-seg { margin: 0 0 4px; }
-.metric-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.metric-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
 .seg-sub { font-size: 10.5px; font-weight: 500; color: var(--muted); }

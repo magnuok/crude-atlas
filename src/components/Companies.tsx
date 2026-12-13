@@ -9,7 +9,7 @@ import type { CompanyInPlace, CompanyMetric } from '../lib/placeCore.mjs';
 
 type Metric = CompanyMetric;
 const METRICS: { id: Metric; label: string; sub?: string; unit: string; conv: (v: number) => number; hint: string }[] = [
-  { id: 'equity12', label: 'Equity production', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Field production × licence share, last 12 months' },
+  { id: 'equity12', label: 'Equity', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Field production × licence share, last 12 months' },
   { id: 'operated12', label: 'Operated', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Gross production from fields the company operates' },
   { id: 'remainingNet', label: 'Net reserves', sub: 'Norwegian shelf only', unit: 'MSm³ o.e.', conv: (v) => v, hint: 'Remaining reserves × licence share, whole Norwegian shelf' },
 ];
@@ -22,7 +22,7 @@ export function companyColor(rank: number) {
 /** List / treemap of the companies in the panel's place: who are the big players vs the long tail? */
 const RANK_MAX = 150;
 
-export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, note, worldRank, onPick }: {
+export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, note, onPick }: {
   /** the companies with their numbers in the place; null while loading */
   ranked: CompanyInPlace[] | null;
   /** "Norway", "Map area · …" */
@@ -34,8 +34,6 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
   metrics: Metric[];
   cutoff: string;
   note: string;
-  /** world rank by equity production (company colours) */
-  worldRank: Map<string, number>;
   onPick: (id: string) => void;
 }) {
   const [chosen, setMetric] = useState<Metric>('equity12');
@@ -46,11 +44,13 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
     () => (ranked ? ranked.filter((x) => valueOf(x, metric) > 0).sort((a, b) => valueOf(b, metric) - valueOf(a, metric)) : []),
     [ranked, metric],
   );
+  /** colours by equity rank in the place: the same company keeps its colour when the metric changes */
+  const placeRank = useMemo(() => new Map([...(ranked ?? [])].sort((a, b) => b.equity - a.equity).map((x, i) => [x.c.id, i] as const)), [ranked]);
   if (!ranked) return <div className="panel-body muted">Loading…</div>;
 
   const total = list.reduce((sum, x) => sum + valueOf(x, metric), 0) || 1;
   const top = (n: number) => list.slice(0, n).reduce((sum, x) => sum + valueOf(x, metric), 0) / total;
-  const color = (id: string) => companyColor(worldRank.get(id) ?? 99);
+  const color = (id: string) => companyColor(placeRank.get(id) ?? 99);
 
   const TOP_N = 10;
   const treeData = [
@@ -63,7 +63,7 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
 
   return (
     <div className="panel-body companies-list">
-      <h2 className="companies-title">Who produces {world ? 'in the world' : `in ${placeName}`}?</h2>
+      <h2 className="companies-title">Who produces {world ? 'in the world' : `in ${placeName}`}? <span className="muted small">{m.unit}</span></h2>
       {metrics.length > 1 && (
         <div className="seg full metric-seg">
           {METRICS.filter((x) => metrics.includes(x.id)).map((x) => (
@@ -73,28 +73,11 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
           ))}
         </div>
       )}
-      <p className="muted small" title={`Latest month per source: ${cutoff}`}>{m.hint}. {basis ? `${basis}. ` : ''}{latestData(cutoff)}</p>
 
       {list.length === 0 ? (
-        <p className="muted">No company numbers for this place in the data.</p>
+        <p className="muted">No company numbers for this place in the data. {basis ? `${basis}.` : ''}</p>
       ) : (
         <>
-          <div className="tiles">
-            <div className="tile big">
-              <div className="tile-v">{fmt(top(3) * 100, 0)} %</div>
-              <div className="tile-l">held by top 3</div>
-            </div>
-            <div className="tile">
-              <div className="tile-v">{list.length}</div>
-              <div className="tile-l">companies</div>
-            </div>
-            <div className="tile">
-              <div className="tile-v">{fmt(top(10) * 100, 0)} %</div>
-              <div className="tile-l">held by top 10</div>
-            </div>
-          </div>
-
-          <h3>Ranking <span className="muted small">({m.unit})</span></h3>
           <ol className="rank">
             {list.slice(0, RANK_MAX).map((x) => {
               const v = valueOf(x, metric);
@@ -113,6 +96,22 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
             })}
           </ol>
           {list.length > RANK_MAX && <p className="small muted">Top {RANK_MAX} of {list.length} – search for any company by name.</p>}
+          <p className="muted small" title={`Latest month per source: ${cutoff}`}>{m.hint}. {basis ? `${basis}. ` : ''}{latestData(cutoff)}</p>
+          <div className="tiles">
+            <div className="tile big">
+              <div className="tile-v">{fmt(top(3) * 100, 0)} %</div>
+              <div className="tile-l">held by top 3</div>
+            </div>
+            <div className="tile">
+              <div className="tile-v">{list.length}</div>
+              <div className="tile-l">companies</div>
+            </div>
+            <div className="tile">
+              <div className="tile-v">{fmt(top(10) * 100, 0)} %</div>
+              <div className="tile-l">held by top 10</div>
+            </div>
+          </div>
+
 
           <h3>Shares</h3>
           <div className="treemap">

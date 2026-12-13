@@ -19,6 +19,7 @@ import MoreMenu from './components/MoreMenu';
 import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
 import { queryFromParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
+import { useSwipeBack } from './lib/swipeBack';
 import { paramsFromState, shouldPush, stateFromParams, type NavState } from './lib/navCore.mjs';
 import { areaCountries, companiesInPlace, dataBasis, metricsFor, placeLabel, placeRows, type Place } from './lib/placeCore.mjs';
 import Logo from './components/Logo';
@@ -920,6 +921,17 @@ export default function App() {
   const overview = !!basins?.basins.length && !historyOn && mapLayers.mode !== 'world' && mapLayers.visible.bubbles && clusteredView(mapLayers, !!focus);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closeAbout = useCallback(() => goBack(() => setAboutOpen(false)), [goBack]);
+  /** What the panel's "←" goes back to (what a right swipe does on the phone); null on a page without one. */
+  const panelParent: (() => void) | null = selected ? () => setSelectedId(null)
+    : tab === 'companies' && company ? () => setCompanyId(null)
+    : tab === 'explore' && lens === 'oilgas' && overviewRegion ? () => setOverviewRegion(null)
+    : tab === 'explore' && lens === 'oilgas' && browse ? () => setBrowse(null)
+    : tab === 'explore' && lens === 'energy' && countryCode ? () => pickCountry(null)
+    : null;
+  useSwipeBack(sheet.scrollRef, {
+    enabled: mobile && sheet.snap !== 'peek' && !!panelParent && !overlay,
+    onBack: () => { if (panelParent) goBack(panelParent); },
+  });
   const overlayShown = false;
   const placeBar = (
     <PlaceBar
@@ -1137,7 +1149,6 @@ export default function App() {
                 metrics={metricsFor(place.where, placeFields)}
                 cutoff={allCompanies?.cutoff ?? ''}
                 note={allCompanies?.note ?? ''}
-                worldRank={rankById}
                 onPick={(id) => pickCompany(id)}
               />
               </>
