@@ -285,6 +285,7 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
           ['Nation', p.nation],
         ]}
       />
+      {p.fixNote ? <p className="muted small">Corrected by Crude Atlas: {String(p.fixNote)}</p> : null}
       {parent ? (
         <>
           <h3>

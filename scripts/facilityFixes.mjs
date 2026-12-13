@@ -1,0 +1,103 @@
+/**
+ * Known errors in OGIM's facilities (scripts/fetch-ogim.mjs), corrected when the tiles are built
+ * (scripts/build-tiles.mjs), so a fix needs no new OGIM download. Each entry names the OGIM ids, what is done and
+ * why; the reason is shown on the facility (`fixNote`). The data check (scripts/check-data.mjs) compares refinery
+ * capacity per country with scripts/data-check-baseline.json and points to what is still off.
+ *
+ *   scale      the capacity is in the wrong unit: multiplied by `factor`
+ *   duplicate  the same plant listed again under another name (the one kept is `of`): left out
+ *   closed     no longer runs: inactive, phase "CLOSED <year>"
+ *   country    the plant is in `country`
+ *   remove     not what the category says (e.g. a petrochemical plant listed as a refinery): left out
+ *
+ * US petroleum terminals (from US registers) give their tank storage in barrels, which OGIM files as bbl/d:
+ * shown as storage, and not ranked as a flow (storageTerminal).
+ */
+const BBL_PER_M3 = 6.2898;
+
+export const FACILITY_FIXES = [
+  {
+    ids: ['ogim-64', 'ogim-57', 'ogim-56', 'ogim-59', 'ogim-67', 'ogim-58', 'ogim-54', 'ogim-66', 'ogim-55'],
+    fix: 'scale', factor: 1 / BBL_PER_M3,
+    why: 'OGIM lists Canadian refinery capacities 6.29 times too high (barrels counted as m³); e.g. Nanticoke is about 113 000 bbl/d, not 714 000',
+  },
+  // Brazil: an older list of Petrobras plants repeats ANP's refineries under the company's name
+  { ids: ['ogim-511'], fix: 'duplicate', of: 'ogim-37', why: 'the same refinery as Refinaria de Paulínia (REPLAN)' },
+  { ids: ['ogim-510'], fix: 'duplicate', of: 'ogim-38', why: 'the same refinery as Refinaria de Mataripe' },
+  { ids: ['ogim-506'], fix: 'duplicate', of: 'ogim-46', why: 'the same refinery as Refinaria Duque de Caxias (REDUC)' },
+  { ids: ['ogim-513'], fix: 'duplicate', of: 'ogim-41', why: 'the same refinery as Refinaria Henrique Lage (REVAP, São José dos Campos)' },
+  { ids: ['ogim-505'], fix: 'duplicate', of: 'ogim-39', why: 'the same refinery as Refinaria Presidente Getúlio Vargas (REPAR, Araucária)' },
+  { ids: ['ogim-504'], fix: 'duplicate', of: 'ogim-43', why: 'the same refinery as Refinaria Alberto Pasqualini (REFAP, Canoas)' },
+  { ids: ['ogim-509'], fix: 'duplicate', of: 'ogim-42', why: 'the same refinery as Refinaria Presidente Bernardes (RPBC, Cubatão)' },
+  { ids: ['ogim-508'], fix: 'duplicate', of: 'ogim-36', why: 'the same refinery as Refinaria Gabriel Passos (REGAP, Betim)' },
+  { ids: ['ogim-507'], fix: 'duplicate', of: 'ogim-44', why: 'the same refinery as Refinaria de Capuava (RECAP)' },
+  { ids: ['ogim-514'], fix: 'duplicate', of: 'ogim-33', why: 'the same refinery as Refinaria da Amazônia (REAM, Manaus)' },
+  { ids: ['ogim-512'], fix: 'duplicate', of: 'ogim-32', why: 'the same plant as Lubnor (Fortaleza)' },
+  { ids: ['ogim-515'], fix: 'duplicate', of: 'ogim-40', why: 'the same refinery as Refinaria de Manguinhos' },
+  { ids: ['ogim-503'], fix: 'duplicate', of: 'ogim-45', why: 'the same refinery as Refinaria de Petróleo Riograndense (formerly Ipiranga)' },
+  { ids: ['ogim-187'], fix: 'duplicate', of: 'ogim-181', why: 'the same refinery as South Killingholme (Humber refinery)' },
+  // closed or converted
+  { ids: ['ogim-180'], fix: 'closed', year: 2012, why: 'Coryton refinery closed in 2012; the site is an import terminal' },
+  { ids: ['ogim-186'], fix: 'closed', year: 2014, why: 'Murco’s Milford Haven refinery closed in 2014' },
+  { ids: ['ogim-189'], fix: 'closed', year: 2016, why: 'Nynas Dundee stopped refining in 2016 and became a terminal' },
+  { ids: ['ogim-190'], fix: 'closed', year: 2025, why: 'Grangemouth stopped refining in 2025 and became an import terminal' },
+  { ids: ['ogim-125'], fix: 'closed', year: 2013, why: 'Petit-Couronne refinery closed in 2013' },
+  { ids: ['ogim-127'], fix: 'closed', year: 2010, why: 'TotalEnergies’ Flandres refinery at Dunkirk closed in 2010' },
+  { ids: ['ogim-123'], fix: 'closed', year: 2016, why: 'the SRD bitumen refinery at Dunkirk closed in 2016' },
+  { ids: ['ogim-134'], fix: 'closed', year: 2016, why: 'La Mède stopped refining crude in 2016; a biorefinery since 2019' },
+  { ids: ['ogim-122'], fix: 'closed', year: 2011, why: 'Petroplus’ Reichstett refinery closed in 2011' },
+  { ids: ['ogim-132'], fix: 'closed', year: 2012, why: 'LyondellBasell’s Berre l’Étang refinery closed in 2012' },
+  { ids: ['ogim-129'], fix: 'closed', year: 2021, why: 'Grandpuits stopped refining crude in 2021 (converted to biofuels and bioplastics)' },
+  { ids: ['ogim-20'], fix: 'closed', year: 2014, why: 'Kurnell refinery closed in 2014; an import terminal since' },
+  { ids: ['ogim-21'], fix: 'closed', year: 2015, why: 'Bulwer Island refinery closed in 2015' },
+  { ids: ['ogim-22'], fix: 'closed', year: 2012, why: 'Clyde refinery closed in 2012' },
+  { ids: ['ogim-24'], fix: 'closed', year: 2003, why: 'Port Stanvac refinery was mothballed in 2003 and later dismantled' },
+  { ids: ['ogim-17'], fix: 'closed', year: 2021, why: 'Altona refinery closed in 2021' },
+  { ids: ['ogim-26'], fix: 'closed', year: 2021, why: 'BP’s Kwinana refinery closed in 2021' },
+  { ids: ['ogim-448'], fix: 'closed', year: 2014, why: 'Muroran stopped refining in 2014' },
+  { ids: ['ogim-474'], fix: 'closed', year: 2023, why: 'ENEOS’ Wakayama refinery closed in 2023' },
+  { ids: ['ogim-458'], fix: 'closed', year: 2020, why: 'the Osaka refinery (Takaishi) closed in 2020' },
+  { ids: ['ogim-468'], fix: 'closed', year: 2015, why: 'Nansei Sekiyu’s Nishihara refinery in Okinawa closed in 2015' },
+  { ids: ['ogim-542'], fix: 'closed', year: 2021, why: 'Hovensa closed in 2012; as Limetree Bay it restarted briefly in 2021 and has been idle since' },
+  { ids: ['ogim-61'], fix: 'closed', year: 2020, why: 'Come By Chance stopped refining crude in 2020 (renewable diesel since)' },
+  { ids: ['ogim-625'], fix: 'closed', year: 2024, why: 'Phillips 66’s Rodeo refinery stopped refining crude in 2024 (renewable fuels)' },
+  { ids: ['ogim-643'], fix: 'closed', year: 2025, why: 'LyondellBasell’s Houston refinery closed in 2025' },
+  { ids: ['ogim-626'], fix: 'closed', year: 2025, why: 'Phillips 66’s Los Angeles refinery (Wilmington) closed in 2025' },
+  // wrong country, wrong kind
+  { ids: ['ogim-188'], fix: 'country', country: 'IE', why: 'Whitegate refinery is in Ireland (Cork harbour), not the United Kingdom' },
+  { ids: ['ogim-200'], fix: 'remove', why: 'Tiszaújváros is MOL’s petrochemical plant, not a refinery (Hungary’s refinery is Százhalombatta)' },
+];
+
+const BY_ID = new Map(FACILITY_FIXES.flatMap((f) => f.ids.map((id) => [id, f])));
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ');
+const number = (text) => Number(/([\d\s.,]+)/.exec(String(text ?? ''))?.[1].replace(/[\s,]/g, ''));
+
+/** US petroleum terminals: the figure is tank storage in barrels. */
+function storageTerminal(p) {
+  if (p.category !== 'terminal' || p.country !== 'US' || !/bbl\/d/i.test(p.capacity ?? '')) return p;
+  const n = number(p.capacity);
+  if (!Number.isFinite(n)) return p;
+  return { ...p, capacity: `${fmtInt(n)} bbl storage`, fixNote: 'The US registers give a terminal’s tank storage in barrels; OGIM lists it as barrels a day.' };
+}
+
+/** The facility as it should be shown, or null when it should be left out. */
+export function fixFacility(p) {
+  const f = BY_ID.get(p.id);
+  if (!f) return storageTerminal(p);
+  switch (f.fix) {
+    case 'duplicate':
+    case 'remove':
+      return null;
+    case 'closed':
+      return { ...p, active: false, phase: `CLOSED ${f.year}`, fixNote: `${f.why}.` };
+    case 'country':
+      return { ...p, country: f.country, fixNote: `${f.why}.` };
+    case 'scale': {
+      const n = number(p.capacity);
+      if (!Number.isFinite(n)) return p;
+      return { ...p, capacity: `${fmtInt(Math.round((n * f.factor) / 500) * 500)} bbl/d`, fixNote: `${f.why}.` };
+    }
+    default:
+      return p;
+  }
+}

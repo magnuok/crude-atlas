@@ -95,6 +95,68 @@ export function checkOfficialWorld(world, { oilKbd = [80000, 125000], gasBcm = [
   return off.length ? [{ level: 'error', code: 'official-off', text: `Official world production from EIA looks wrong: ${off.join(', ')} – a changed series or unit? See scripts/eiaCore.mjs` }] : [];
 }
 
+/**
+ * Refinery capacity per country (active plants with a capacity, kb/d) against `reference` (about what the
+ * country has). More than the upper tolerance is an error – listed twice, closed, wrong unit –; less than the lower
+ * one a warning – plants or capacities missing. `countries` accepts known ranges ({min, max, why}).
+ */
+export function checkRefineries(rows, { reference, tolerance = [0.5, 1.4], countries = {} }) {
+  const sum = new Map();
+  for (const r of rows) {
+    if (r.type !== 'refinery' || r.active === false || r.active === 0 || !(Number(r.cap) > 0)) continue;
+    sum.set(r.country, (sum.get(r.country) ?? 0) + Number(r.cap));
+  }
+  const out = [];
+  for (const [code, want] of Object.entries(reference)) {
+    const have = sum.get(code) ?? 0, ratio = have / want;
+    const text = `Refineries in ${code}: ${Math.round(have)} kb/d of capacity against about ${want} – ${ratio.toFixed(2)}×`;
+    const known = countries[code];
+    if (known) {
+      if (ratio >= known.min && ratio <= known.max) out.push({ level: 'known', code: 'refinery-known', text: `${text} (${known.why})` });
+      else out.push({ level: ratio > tolerance[1] ? 'error' : 'warning', code: 'refinery-off', text: `${text}, outside its accepted ${known.min}–${known.max}× (${known.why})` });
+    } else if (ratio > tolerance[1]) out.push({ level: 'error', code: 'refinery-off', text: `${text}: refineries listed twice, closed or in the wrong unit? Fix them in scripts/facilityFixes.mjs` });
+    else if (ratio < tolerance[0]) out.push({ level: 'warning', code: 'refinery-gap', text: `${text}: refineries or capacities missing` });
+  }
+  return out;
+}
+
+/** Capacities no single plant has: a terminal above 3 000 kb/d (storage read as flow), a refinery above 1 500 kb/d. */
+export function checkFacilityCaps(rows, { terminal = 3000, refinery = 1500 } = {}) {
+  const max = { terminal, refinery };
+  return rows
+    .filter((r) => max[r.type] && Number(r.cap) > max[r.type])
+    .map((r) => ({ level: 'error', code: 'capacity-off', text: `${r.name} (${r.id}, ${r.type}, ${r.country}): ${Math.round(Number(r.cap))} kb/d – more than any ${r.type} has; a storage volume or the wrong unit?` }));
+}
+
+/**
+ * A company's equity production in a country (kboe/d) above `max` × the country's official total. Countries in
+ * `known` (code → reason: their field data is an accepted deviation) give known findings.
+ */
+export function checkCompanyCountries(companies, official, { max = 1.1, known = new Map() } = {}) {
+  const out = [];
+  for (const c of companies) {
+    for (const [code, have] of c.byCountry) {
+      const want = official.get(code);
+      if (want > 0 && have > want * max) {
+        const text = `${c.name}: ${Math.round(have)} kboe/d in ${code}, more than the country’s official ${Math.round(want)} kboe/d`;
+        out.push(known.has(code) ? { level: 'known', code: 'company-known', text: `${text} (${known.get(code)})` } : { level: 'warning', code: 'company-over', text: `${text} – the field estimates there are too high` });
+      }
+    }
+  }
+  return out;
+}
+
+/** Owners' shares of one field adding up to more than 100 %. */
+export function checkShares(companies, { max = 101.5 } = {}) {
+  const by = new Map();
+  for (const c of companies) for (const f of c.fields) {
+    const t = by.get(f.id) ?? { name: f.name, share: 0 };
+    t.share += Number(f.share) || 0;
+    by.set(f.id, t);
+  }
+  return [...by].filter(([, t]) => t.share > max).map(([id, t]) => ({ level: 'warning', code: 'shares-over', text: `${t.name} (${id}): its owners’ shares add up to ${Math.round(t.share)} %` }));
+}
+
 const WORDS = /\b(oil and gas|gas and condensate|oil|gas|condensate|asset|field|fields|project|concession|complex|development|area|block|unit|lng)\b/g;
 const normName = (n) => String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(WORDS, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const km = (a, b) => Math.hypot((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111;

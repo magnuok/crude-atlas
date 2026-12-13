@@ -5,7 +5,9 @@
  *    deviations accepted in scripts/data-check-baseline.json, each with its reason;
  *  - look-alike producing fields that may be one production listed twice (new sources, renamed units);
  *  - curated overlaps (scripts/overlaps.mjs) whose ids are gone;
- *  - fields with production but no country.
+ *  - fields with production but no country;
+ *  - refinery capacity per country against an approximate reference, capacities no plant has, companies with more
+ *    production in a country than the country has, owners' shares above 100 %;
  * Writes the report to stdout, to the GitHub Actions job summary (when run there) and to
  * public/data/check.json. Exits 1 on errors, so the workflow does not publish – unless --force.
  *
@@ -13,8 +15,11 @@
  */
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkCountries, checkDuplicates, checkOfficialWorld, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report } from './checkCore.mjs';
+import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkShares, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report } from './checkCore.mjs';
+import { ISO3 } from './iso3166.mjs';
 import { missingOverlaps } from './overlaps.mjs';
+import { groupOf } from '../src/lib/companyGroups.mjs';
+import { officialProduction } from '../src/lib/placeCore.mjs';
 import { SOURCES } from './sources.mjs';
 
 const args = process.argv.slice(2);
@@ -35,6 +40,7 @@ const reference = energy.countries;
 
 // every field id (parts of other fields too – the browse rows leave those out) and the estimates' years
 const ids = new Set();
+const countryOf = new Map(); // field id → country (parts of other fields too: companies list them)
 let stale = 0, counted = 0;
 const listed = new Set(rows.map((r) => r.id));
 for (const region of index.regions) {
@@ -42,6 +48,7 @@ for (const region of index.regions) {
   for (const { p } of records) {
     if (p?.kind !== 'field') continue;
     ids.add(p.id);
+    countryOf.set(p.id, p.country);
     if (!listed.has(p.id) || !(Number(p.oe12) > 0)) continue;
     counted += Number(p.oe12);
     if (p.prodYear && p.prodYear <= baseline.staleYear) stale += Number(p.oe12);
@@ -53,6 +60,35 @@ const ref = referenceTotals(reference);
 const have = [...ours.values()].reduce((s, t) => s + t.mboed, 0);
 const want = [...ref.values()].reduce((s, t) => s + t.mboed, 0);
 const producing = rows.filter((r) => Number(r.oe12) > 0);
+// facilities (browse rows: active plants with their capacity in kb/d)
+const fcols = browse.cols.facilities;
+const facilities = browse.facilities.map((r) => Object.fromEntries(fcols.map((c, i) => [c, r[i]])));
+
+// companies: equity per country (kboe/d) against the country's official production; owners' shares per field
+const iso2Of = new Map(Object.entries(ISO3).map(([iso2, iso3]) => [iso3, iso2]));
+const officialKboed = new Map();
+for (const e of reference) {
+  const o = officialProduction(e, energy.world);
+  if (o && iso2Of.has(e.code)) officialKboed.set(iso2Of.get(e.code), o.kboed);
+}
+const companyFiles = [];
+for (const region of index.regions) {
+  const file = await readJson(path.join(DATA, region, 'companies.json')).catch(() => null);
+  if (file) companyFiles.push(...file.companies);
+}
+const groups = new Map();
+for (const c of companyFiles) {
+  const g = groupOf(c.name);
+  if (!g.id) continue;
+  const t = groups.get(g.id) ?? { name: g.name, byCountry: new Map() };
+  for (const f of c.fields) {
+    const cc = countryOf.get(f.id);
+    if (!cc || !ids.has(f.id)) continue;
+    t.byCountry.set(cc, (t.byCountry.get(cc) ?? 0) + mboed((f.oe12 * f.share) / 100) * 1000);
+  }
+  groups.set(g.id, t);
+}
+
 const findings = [
   ...checkWorld(have, want, baseline.world),
   ...checkOfficialWorld(energy.world),
@@ -60,6 +96,10 @@ const findings = [
   ...rows.filter((r) => r.oe12 != null && !(Number(r.oe12) >= 0)).map((r) => ({ level: 'error', code: 'bad-number', text: `${r.name} (${r.id}): production ${r.oe12}` })),
   ...checkCountries(ours, ref, baseline),
   ...checkDuplicates(duplicateCandidates(rows, { reviewed: baseline.distinct, registers }), { errorKboed: baseline.duplicateErrorKboed }),
+  ...checkRefineries(facilities, baseline.refineries),
+  ...checkFacilityCaps(facilities),
+  ...checkCompanyCountries([...groups.values()], officialKboed, { max: baseline.companyMax, known: new Map(Object.entries(baseline.countries).filter(([iso3]) => iso2Of.has(iso3)).map(([iso3, k]) => [iso2Of.get(iso3), k.why])) }),
+  ...checkShares(companyFiles),
   ...missingOverlaps(ids).map((o) => ({ level: 'warning', code: 'overlap-gone', text: `Curated overlap ${o.part} → ${o.of} no longer matches the data (renamed upstream?) – review scripts/overlaps.mjs` })),
 ];
 const totals = {

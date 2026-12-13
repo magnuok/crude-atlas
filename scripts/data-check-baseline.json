@@ -126,5 +126,132 @@
    "cis-field-severo-talakanskoye-oil-and-gas-asset",
    "cis-field-talakanskoye"
   ]
- ]
+ ],
+ "companyMax": 1.1,
+ "refineries": {
+  "about": "Approximate crude distillation capacity per country, thousand barrels a day (rounded, 2024–2025; public industry statistics). Only for spotting errors in OGIM's refinery list – not shown in the app.",
+  "tolerance": [
+   0.5,
+   1.4
+  ],
+  "reference": {
+   "US": 18300,
+   "CN": 18500,
+   "RU": 6600,
+   "IN": 5200,
+   "KR": 3500,
+   "JP": 3200,
+   "SA": 3300,
+   "IR": 2600,
+   "BR": 2300,
+   "DE": 2000,
+   "CA": 1900,
+   "IT": 1900,
+   "ES": 1600,
+   "MX": 1700,
+   "KW": 1400,
+   "NL": 1250,
+   "AE": 1300,
+   "SG": 1300,
+   "TH": 1250,
+   "FR": 1150,
+   "UK": 1000,
+   "ID": 1150,
+   "TW": 1000,
+   "EG": 850,
+   "TR": 1000,
+   "IQ": 1300,
+   "DZ": 650,
+   "NG": 1100,
+   "BE": 800,
+   "VE": 1300,
+   "AU": 250,
+   "MY": 900,
+   "AR": 650,
+   "PL": 650,
+   "GR": 550,
+   "KZ": 350,
+   "PK": 450,
+   "OM": 500,
+   "QA": 450,
+   "ZA": 500
+  },
+  "countries": {
+   "CN": {
+    "min": 0,
+    "max": 0.41,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "IN": {
+    "min": 0,
+    "max": 0.24,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "CA": {
+    "min": 0,
+    "max": 0.5,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "MX": {
+    "min": 0,
+    "max": 0.05,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "AE": {
+    "min": 0,
+    "max": 0.05,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "TH": {
+    "min": 0,
+    "max": 0.65,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "IQ": {
+    "min": 0,
+    "max": 0.51,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "NG": {
+    "min": 0,
+    "max": 0.55,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "BE": {
+    "min": 0,
+    "max": 0.64,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "VE": {
+    "min": 0,
+    "max": 0.05,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "AU": {
+    "min": 0,
+    "max": 0.05,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "MY": {
+    "min": 0,
+    "max": 0.59,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "AR": {
+    "min": 0,
+    "max": 0.05,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "OM": {
+    "min": 0,
+    "max": 0.31,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   },
+   "QA": {
+    "min": 0,
+    "max": 0.6,
+    "why": "OGIM has capacities for only some of the country’s refineries"
+   }
+  }
+ }
 }
