@@ -188,6 +188,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
       ) : null}
 
       {d?.reserves ? <Reserves r={d.reserves} /> : null}
+      {d?.reportedReserves ? <ReportedReserves r={d.reportedReserves} /> : null}
 
       {facilities.length ? (
         <>
@@ -250,6 +251,27 @@ function Reserves({ r }: { r: NonNullable<FieldDetail['reserves']> }) {
           ))}
         </tbody>
       </table>
+    </>
+  );
+}
+
+/** One reported figure per fuel, in the class and year of the source (GEM's GOGET workbook) – not comparable between fields. */
+function ReportedReserves({ r }: { r: NonNullable<FieldDetail['reportedReserves']> }) {
+  return (
+    <>
+      <h3>Reserves</h3>
+      <table className="table">
+        <tbody>
+          {r.items.map((x) => (
+            <tr key={`${x.fuel}-${x.unit}`}>
+              <td>{x.fuel}</td>
+              <td>{fmt(x.value, x.value < 10 ? 2 : x.value < 1000 ? 1 : 0)} {x.unit}</td>
+              <td className="muted small">{x.label}{x.year ? `, ${x.year}` : ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">{r.source}, as reported by the sources GEM cites. Reserve classes and years differ between fields.</p>
     </>
   );
 }

@@ -43,6 +43,8 @@ export interface FieldDetail {
     remaining: Record<string, number | null>;
     inPlace: Record<string, number | null>;
   };
+  /** reserves as reported by the source Global Energy Monitor cites (GOGET workbook): one class and year per field, never summed */
+  reportedReserves?: { source: string; items: { fuel: string; value: number; unit: string; label: string; year: number | null }[] };
   licensees: { company: string; share: number; sdfi: number | null }[];
   operators: { company: string; from: string | null; to: string | null }[];
   statusHistory: { status: string; from: string | null; to: string | null }[];
