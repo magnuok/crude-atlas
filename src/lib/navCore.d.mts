@@ -14,6 +14,8 @@ export interface NavState {
   focus: string | null;
   country: string | null;
   year: number | null;
+  /** the official statistics page of a reporting region (no, uk, …), or null */
+  stats?: string | null;
 }
 
 export function pageKey(s: NavState): string;

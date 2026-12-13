@@ -8,10 +8,11 @@ import { normalizeLens } from './lensCore.mjs';
 const PLACE = /^(world|view|c:[A-Z]{2}|b:[a-z0-9-]+)$/;
 const listOpen = (s) => !!s.browse && s.tab === 'explore' && s.lens === 'oilgas';
 
-/** What makes a page: tab, lens, the open list (or the start page), the feature, the company, About data. */
+/** What makes a page: tab, lens, the open list (or the start page, or the official statistics), the Energy & trade country, the feature, the company, About data. */
 export function pageKey(s) {
-  const list = listOpen(s) ? `${s.browse.what}:${s.browse.type ?? ''}` : 'start';
-  return [s.tab, s.lens, list, s.id ?? '', s.company ?? '', s.about ? 'about' : ''].join('|');
+  const list = listOpen(s) ? `${s.browse.what}:${s.browse.type ?? ''}` : s.stats && s.tab === 'explore' ? `stats:${s.stats}` : 'start';
+  const country = s.lens === 'energy' && s.country ? s.country : '';
+  return [s.tab, s.lens, list, country, s.id ?? '', s.company ?? '', s.about ? 'about' : ''].join('|');
 }
 
 /** A new page → push; the same page changed (sort, filter, place, camera) → replace. A map click from one feature to the next replaces too. */
@@ -34,6 +35,7 @@ export function paramsFromState(s) {
   // the list's place is the panel's place (written once, below)
   if (listOpen(s)) Object.assign(p, queryToParams({ ...s.browse, where: 'world' }));
   if (s.where && s.where !== 'world') p.where = s.where;
+  if (s.stats && s.tab === 'explore' && !listOpen(s)) p.stats = s.stats;
   if (s.about) p.tab = 'data';
   else if (s.tab !== 'explore') p.tab = s.tab;
   return p;
@@ -61,5 +63,6 @@ export function stateFromParams(params, fallback) {
     focus: params.get('focus'),
     country: params.get('country'),
     year: year ? Number(year) : null,
+    stats: /^[a-z]+$/.test(params.get('stats') ?? '') ? params.get('stats') : null,
   };
 }

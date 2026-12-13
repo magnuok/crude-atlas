@@ -18,7 +18,8 @@ import MapLegend from './components/MapLegend';
 import MoreMenu from './components/MoreMenu';
 import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
-import { queryFromParams, queryToParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
+import { queryFromParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
+import { paramsFromState, shouldPush, stateFromParams, type NavState } from './lib/navCore.mjs';
 import { areaCountries, companiesInPlace, dataBasis, metricsFor, placeLabel, placeRows, type Place } from './lib/placeCore.mjs';
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
@@ -189,7 +190,7 @@ export default function App() {
   const [companyFiles, setCompanyFiles] = useState<Record<string, CompaniesFile> | null>(null);
   const [countryData, setCountryData] = useState<CountriesFile | null>(null);
   const [countryDataError, setCountryDataError] = useState<string | null>(null);
-  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse'));
+  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse') || params.get('where') || params.get('stats'));
   const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' ? (params.get('tab') as Tab) : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
@@ -215,7 +216,7 @@ export default function App() {
     return { where: /^(world|view|c:[A-Z]{2}|b:[a-z0-9-]+)$/.test(w) ? w : 'world' };
   });
   /** the official statistics of a data region (Overview), opened from the place summary */
-  const [overviewRegion, setOverviewRegion] = useState<string | null>(null);
+  const [overviewRegion, setOverviewRegion] = useState<string | null>(() => (/^[a-z]+$/.test(params.get('stats') ?? '') ? params.get('stats') : null));
   /** the open list, within the place (the Countries list is always the world) */
   const browseList = useMemo<BrowseQuery | null>(
     () => (browse ? { ...browse, where: browse.what === 'countries' ? 'world' : place.where, viewBox: place.viewBox } : null),
@@ -396,7 +397,10 @@ export default function App() {
   useEffect(() => {
     if (!companyId || !companyFiles || !allCompanies || allCompanies.companies.some((c) => c.id === companyId)) return;
     const entity = Object.values(companyFiles).flatMap((f) => f.companies).find((c) => c.id === companyId);
-    if (entity) setCompanyId(groupOf(entity.name).id);
+    if (!entity) return;
+    // the same page under its group's name: in place of the history entry
+    replaceNext.current = true;
+    setCompanyId(groupOf(entity.name).id);
   }, [companyId, companyFiles, allCompanies]);
   /** the companies with their numbers in the place (the world: their totals) */
   const companiesRanked = useMemo(() => {
@@ -430,30 +434,69 @@ export default function App() {
     }
   }, [layers]);
 
-  // Keep the view in the URL so it can be shared (the camera is in #map=).
+  // The panel in the URL, so it can be shared (the camera is in #map=), and its pages in the browser's history:
+  // a new page is pushed, so the system's back, the browser's back and the panel's "←" all go back to it; a change
+  // within a page (sort, place, a map click from one feature to the next) replaces.
+  const navState: NavState = {
+    tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
+    focus: null, country: countryCode, year: lens === 'history' ? hist.year : null, stats: overviewRegion,
+  };
+  const navRef = useRef(navState);
+  navRef.current = navState;
+  const prevNav = useRef<NavState | null>(null);
+  /** the next change was a click on the map (feature → feature replaces) */
+  const lastPickFromMap = useRef(false);
+  /** the next change restores or goes back to a page: replace, never push */
+  const replaceNext = useRef(false);
   useEffect(() => {
     const u = new URL(location.href);
-    u.searchParams.delete('region');
-    if (selectedId) u.searchParams.set('id', selectedId);
-    else u.searchParams.delete('id');
-    if (companyId) u.searchParams.set('company', companyId);
-    else u.searchParams.delete('company');
-    u.searchParams.delete('focus');
-    if (countryCode && lens === 'energy') u.searchParams.set('country', countryCode);
-    else u.searchParams.delete('country');
-    if (lens === 'history') u.searchParams.set('year', String(hist.year));
-    else u.searchParams.delete('year');
-    // History and a country carry their lens in ?year= / ?country=
-    if (lens !== 'oilgas' && lens !== 'history' && !(lens === 'energy' && countryCode)) u.searchParams.set('lens', lens);
-    else u.searchParams.delete('lens');
-    for (const k of ['browse', 'where', 'sort', 'type']) u.searchParams.delete(k);
-    if (browseList && tab === 'explore' && lens === 'oilgas') for (const [k, v] of Object.entries(queryToParams({ ...browseList, where: 'world' }))) u.searchParams.set(k, v);
-    if (place.where !== 'world') u.searchParams.set('where', place.where);
-    if (aboutOpen) u.searchParams.set('tab', 'data');
-    else if (tab === 'nearby') u.searchParams.set('tab', tab);
-    else u.searchParams.delete('tab');
-    history.replaceState(null, '', u);
-  }, [selectedId, companyId, place.where, countryCode, tab, lens, hist.year, aboutOpen, browseList]);
+    u.search = new URLSearchParams(paramsFromState(navState)).toString();
+    const st = history.state as { ca?: boolean; depth?: number } | null;
+    const depth = st?.ca && typeof st.depth === 'number' ? st.depth : 0;
+    const prev = prevNav.current;
+    if (prev && !replaceNext.current && u.search !== location.search && shouldPush(prev, navState, { fromMap: lastPickFromMap.current })) {
+      history.pushState({ ca: true, depth: depth + 1 }, '', u);
+    } else history.replaceState({ ca: true, depth }, '', u);
+    prevNav.current = navState;
+    replaceNext.current = false;
+    lastPickFromMap.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, companyId, place.where, countryCode, tab, lens, navState.year, aboutOpen, browse, overviewRegion]);
+  // the browser's back and forward: the page the URL names (the map stays where it is)
+  useEffect(() => {
+    const onPop = () => {
+      const s = stateFromParams(new URLSearchParams(location.search), navRef.current);
+      replaceNext.current = true;
+      // a popstate that changes nothing leaves no effect run to clear the mark
+      requestAnimationFrame(() => { replaceNext.current = false; });
+      setTab(s.tab);
+      setLayers((l) => (l.lens === s.lens ? l : { ...l, lens: s.lens as Lens }));
+      setPlaceState((p) => (p.where === s.where ? p : { where: s.where, viewBox: s.where === 'view' ? viewRef.current?.bounds : undefined }));
+      setBrowse(s.browse);
+      setSelectedId(s.id);
+      setCompanyId(s.company);
+      setAboutOpen(s.about);
+      setCountryCode(s.country);
+      setOverviewRegion(s.stats ?? null);
+      if (s.year != null) setHist((h) => ({ ...h, year: s.year as number, playing: false }));
+      if (s.id || s.company || s.browse || s.stats || s.tab !== 'explore') setPanelOpenDesktop(true);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  /**
+   * A panel "←": back in the browser's history when the page came from this visit; on the page a link opened,
+   * `parent` (what "←" did before), in place of the link's entry so the system's back still leaves the site.
+   */
+  const goBack = useCallback((parent: () => void) => {
+    const st = history.state as { ca?: boolean; depth?: number } | null;
+    if (st?.ca && (st.depth ?? 0) > 0) {
+      history.back();
+      return;
+    }
+    replaceNext.current = true;
+    parent();
+  }, []);
 
   // --- History timeline -------------------------------------------------------
   const historyOn = lens === 'history';
@@ -566,6 +609,7 @@ export default function App() {
     // a click on the map closes the layers drop-down (desktop) – it covered the map until closed by hand
     setLayersOpenDesktop(false);
     clicked.current = p;
+    lastPickFromMap.current = true;
     setSelectedId(p?.id ?? null);
     if (p) setPanelOpen(true);
   }, [setPanelOpen]);
@@ -875,7 +919,7 @@ export default function App() {
   }, [mobile, menuOpen]);
   const overview = !!basins?.basins.length && !historyOn && mapLayers.mode !== 'world' && mapLayers.visible.bubbles && clusteredView(mapLayers, !!focus);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const closeAbout = useCallback(() => setAboutOpen(false), []);
+  const closeAbout = useCallback(() => goBack(() => setAboutOpen(false)), [goBack]);
   const overlayShown = false;
   const placeBar = (
     <PlaceBar
@@ -1033,12 +1077,12 @@ export default function App() {
               mmsi={vesselMmsi}
               data={ais.data}
               backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]}
-              onClose={() => setSelectedId(null)}
+              onClose={() => goBack(() => setSelectedId(null))}
               onPickSite={(id) => pick(id)}
               onFly={(lon, lat) => { limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
             />
           ) : selected ? (
-            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => setSelectedId(null)} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
+            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
               <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} />
@@ -1067,7 +1111,7 @@ export default function App() {
               data={countryData}
               error={countryDataError}
               selected={countryCode}
-              onSelect={(code) => pickCountry(code, true)}
+              onSelect={(code) => (code ? pickCountry(code, true) : goBack(() => pickCountry(null)))}
               world={mapLayers.world}
               onWorldChange={setWorld}
               onShowWorld={showWorld}
@@ -1081,7 +1125,7 @@ export default function App() {
             />
           ) : tab === 'companies' ? (
             company ? (
-              <CompanyDetail company={company} rank={rankById.get(company.id) ?? 99} onBack={() => setCompanyId(null)} onPickField={pick} />
+              <CompanyDetail company={company} rank={rankById.get(company.id) ?? 99} onBack={() => goBack(() => setCompanyId(null))} onPickField={pick} />
             ) : (
               <>
               {placeBar}
@@ -1102,11 +1146,15 @@ export default function App() {
             <>
               {placeBar}
               {overviewRegion ? (
-                <Overview summary={summaries[overviewRegion] ?? null} onPick={pick} onBack={() => setOverviewRegion(null)} backLabel={placeName} onShowOnMap={() => flyRegion(overviewRegion)} />
+                <Overview summary={summaries[overviewRegion] ?? null} onPick={pick} onBack={() => goBack(() => setOverviewRegion(null))} backLabel={placeName} onShowOnMap={() => flyRegion(overviewRegion)} />
               ) : browseList ? (
                 <Browse
                   query={browseList}
-                  onQuery={(q) => { setBrowse(q); sheet.scrollRef.current?.scrollTo({ top: 0 }); }}
+                  onQuery={(q) => {
+                    if (!q) return goBack(() => setBrowse(null));
+                    setBrowse(q);
+                    sheet.scrollRef.current?.scrollTo({ top: 0 });
+                  }}
                   index={browseFile}
                   basins={basins}
                   countries={countryOptions}

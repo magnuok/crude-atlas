@@ -57,3 +57,17 @@ test('lens, year, country and about round-trip as App writes them', () => {
   // a list belongs to Oil & gas Explore: not written elsewhere
   assert.deepEqual(paramsFromState({ ...list, tab: 'companies' }), { tab: 'companies' });
 });
+
+test('the official statistics page is a page and round-trips', () => {
+  const s = { ...base, where: 'c:NO', stats: 'no' };
+  assert.equal(shouldPush({ ...base, where: 'c:NO' }, s), true);
+  assert.deepEqual(paramsFromState(s), { where: 'c:NO', stats: 'no' });
+  assert.equal(stateFromParams(new URLSearchParams('where=c:NO&stats=no'), base).stats, 'no');
+  assert.equal(stateFromParams(new URLSearchParams('where=c:NO'), base).stats, null);
+});
+
+test('a country in Energy & trade is a page', () => {
+  const energy = { ...base, lens: 'energy' };
+  assert.equal(shouldPush(energy, { ...energy, country: 'NOR' }), true);
+  assert.equal(shouldPush({ ...energy, country: 'NOR' }, { ...energy, country: 'NOR', year: null }), false);
+});
