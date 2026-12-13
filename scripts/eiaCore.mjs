@@ -82,3 +82,31 @@ export function volumes(series) {
   const order = ['liquidsKbd', 'liquidsYear', 'liquids12Kbd', 'liquids12To', 'crudeKbd', 'crudeYear', 'gasBcm', 'gasYear'];
   return new Map([...out].map(([k, v]) => [k, Object.fromEntries(order.filter((f) => f in v).map((f) => [f, v[f]]))]));
 }
+
+const ENERGY = {
+  '4415-1': { key: 'oil', name: /^total energy production from petroleum and other liquids/i },
+  '4413-1': { key: 'gas', name: /^total energy production from natural gas/i },
+};
+export const TWH_PER_QUAD = 293.071;
+
+/**
+ * Annual production in energy terms – INTL.4415-1 (petroleum and other liquids) and 4413-1 (natural gas), quadrillion
+ * Btu → TWh – per area: Map<code, { oil: Map<year, TWh>, gas: Map<year, TWh> }>. The same series the Countries panel
+ * shows (fetch-countries.mjs); the History timeline uses them from 1980.
+ */
+export function energyProduction(series) {
+  const out = new Map();
+  for (const s of series) {
+    const m = /^INTL\.(\d+-\d+)-([A-Z]{3,4})-QBTU\.A$/.exec(String(s.series_id ?? ''));
+    const kind = m && ENERGY[m[1]];
+    if (!kind || !kind.name.test(String(s.name ?? '')) || !Array.isArray(s.data)) continue;
+    if (!out.has(m[2])) out.set(m[2], { oil: new Map(), gas: new Map() });
+    const byYear = out.get(m[2])[kind.key];
+    for (const [y, v] of s.data) {
+      const year = Number(y), n = value(v);
+      if (Number.isInteger(year) && Number.isFinite(n)) byYear.set(year, round(n * TWH_PER_QUAD, 3));
+    }
+  }
+  for (const a of out.values()) for (const k of ['oil', 'gas']) a[k] = new Map([...a[k]].sort((x, y) => x[0] - y[0]));
+  return out;
+}

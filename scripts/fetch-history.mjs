@@ -9,6 +9,10 @@
  *     readable 1900–1979 via The Shift Project), the Energy Institute Statistical Review and the U.S. EIA.
  *     Historical entities (USSR, Czechoslovakia, Yugoslavia, …) are included for the years when no
  *     successor state reports.
+ *   - U.S. EIA International Energy Statistics (INTL.zip, public domain): annual production in energy terms per
+ *     country from 1980 – the same series as the Countries panel (fetch-countries.mjs). From each country's first
+ *     EIA year on the timeline shows the EIA's values; OWID's older years are scaled to meet them
+ *     (historyCore.mjs), so the series does not jump. The timeline ends with the EIA's latest year.
  *   - U.S. EIA "U.S. Field Production of Crude Oil" (public domain): annual 1859–today, used for the
  *     years before 1900 and scaled so the series joins OWID's value in 1900.
  *   - Approximate pre-1900 Russian Empire (Baku) output from standard histories, flagged as approximate.
@@ -19,6 +23,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { dataDir, makeLog, parseCsv, round, runIfMain } from './lib.mjs';
+import { bulkFile } from './fetch-countries.mjs';
+import { energyProduction } from './eiaCore.mjs';
+import { joinAtEia } from './historyCore.mjs';
 
 const OUT = dataDir('history.json');
 const CACHE = path.resolve('.cache/owid');
@@ -27,6 +34,14 @@ const COUNTRIES_GEOJSON = [dataDir('countries.geojson'), path.resolve('public/da
 const OWID_URL = (fuel) => `https://ourworldindata.org/grapher/fossil-fuels.csv?fuel=${fuel}&metric=production&per_capita=total`;
 const EIA_URL = 'https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=MCRFPUS1&f=A';
 const log = makeLog('history');
+/** EIA production series (energy terms) by ISO3 code – the history uses them from 1980. */
+async function fetchEiaEnergy() {
+  const series = [];
+  for (const line of (await bulkFile()).split('\n')) if (/"series_id":\s*"INTL\.(4415|4413)-1-[A-Z]{3,4}-QBTU\.A"/.test(line)) series.push(JSON.parse(line));
+  const m = energyProduction(series);
+  if (!m.get('WORL')?.oil.size || !m.get('WORL')?.gas.size) throw new Error(`EIA INTL: no world energy production series (${series.length} series) – format changed?`);
+  return m;
+}
 
 /** OWID entity → successor ISO3 codes. The entity is kept only in years when none of them has data. */
 const SUCCESSORS = {
@@ -89,17 +104,6 @@ async function fetchOwid(fuel) {
   return entities;
 }
 
-/** World total from OWID (the "World" entity) → Map<year, TWh> */
-async function fetchOwidWorld(fuel) {
-  const rows = parseCsv(await cached(`${fuel}-production.csv`, OWID_URL(fuel)));
-  const header = rows.shift();
-  const ei = header.indexOf('Entity'), yi = header.indexOf('Year');
-  const vi = header.findIndex((c) => c.toLowerCase() === fuel);
-  const byYear = new Map();
-  for (const r of rows) if (r[ei] === 'World' && Number.isFinite(Number(r[vi]))) byYear.set(Number(r[yi]), Number(r[vi]));
-  return byYear;
-}
-
 /** EIA annual U.S. crude production (thousand barrels) → Map<year, kbbl>, parsed from the "decade table". */
 async function fetchEiaUs() {
   const html = await cached('eia-us-crude-annual.html', EIA_URL);
@@ -140,7 +144,7 @@ function interpolate(points, from, to) {
 }
 
 export async function build() {
-  const [oil, gas, worldOil, worldGas, eiaUs] = await Promise.all([fetchOwid('oil'), fetchOwid('gas'), fetchOwidWorld('oil'), fetchOwidWorld('gas'), fetchEiaUs()]);
+  const [oil, gas, eiaUs, eia] = await Promise.all([fetchOwid('oil'), fetchOwid('gas'), fetchEiaUs(), fetchEiaEnergy()]);
   const points = labelPoints();
 
   // US before 1900: EIA barrels scaled so that 1900 equals OWID (TWh per barrel differs slightly between sources)
@@ -168,7 +172,23 @@ export async function build() {
     }
   }
 
-  const to = Math.max(...worldOil.keys());
+  // from 1980: the EIA's figures (the Countries panel's), OWID's older years scaled to meet them
+  const unscaled = [];
+  let joined = 0;
+  for (const [fuel, fuelMap] of [['oil', oil], ['gas', gas]]) {
+    for (const e of fuelMap.values()) {
+      const r = joinAtEia(e.byYear, eia.get(e.code)?.[fuel]);
+      e.byYear = r.byYear;
+      if (r.joinYear) joined++;
+      if (r.joinYear && r.scale === 1 && Math.max(...r.byYear.values()) > 50) unscaled.push(`${fuel} ${e.name}`);
+    }
+  }
+  const owidCodes = new Set([...oil.values(), ...gas.values()].map((e) => e.code));
+  // three-letter codes are countries (aggregates have four); the EIA's former states are OWID's historical entities
+  const missing = [...eia].filter(([code, s]) => code.length === 3 && !['SUN', 'YUG', 'CSK', 'DDR', 'SCG'].includes(code) && !owidCodes.has(code) && Math.max(0, ...s.oil.values(), ...s.gas.values()) > 50).map(([code]) => code);
+  log(`EIA from 1980: ${joined} country series joined${unscaled.length ? `; not scaled (sources too far apart where they meet): ${unscaled.join(', ')}` : ''}${missing.length ? `; EIA producers without an OWID series (left out): ${missing.join(', ')}` : ''}`);
+  // the timeline ends with the EIA's latest year
+  const to = Math.max(...[...eia.get('WORL').oil].filter(([, v]) => v > 0).map(([y]) => y));
   const names = new Set([...oil.keys(), ...gas.keys()]);
   const countries = [];
   for (const name of names) {
@@ -193,21 +213,23 @@ export async function build() {
   }
   countries.sort((a, b) => a.name.localeCompare(b.name));
 
-  // World: OWID from 1900, sum of the available country series before that
+  // World: the sum of the country series, so shares add up. The EIA's own world total is no use before 1992
+  // (1980–1983 hold only the US, the USSR has no oil); from 1992 the sum is within 1 % of it (the EIA has no
+  // recent figure for Guyana, which keeps OWID's).
   const world = { oil: [], gas: [] };
   for (let y = START_YEAR; y <= to; y++) {
     const sum = (fuel) => countries.reduce((s, c) => s + (c[fuel][y - c.from] ?? 0), 0);
-    world.oil.push(round(y >= 1900 ? worldOil.get(y) ?? sum('oil') : sum('oil'), 1));
-    world.gas.push(round(y >= 1900 ? worldGas.get(y) ?? sum('gas') : sum('gas'), 1));
+    world.oil.push(round(sum('oil'), 1));
+    world.gas.push(round(sum('gas'), 1));
   }
 
   const snapshot = {
-    source: 'Our World in Data – fossil fuel production (Energy Institute Statistical Review of World Energy; Etemad & Luciani, World Energy Production 1800–1985, via The Shift Project; U.S. EIA). U.S. 1859–1899 from the U.S. EIA; Russian Empire before 1900 approximate.',
-    sourceUrl: 'https://ourworldindata.org/grapher/fossil-fuels?fuel=oil&metric=production',
-    licence: 'CC BY 4.0 (Our World in Data); U.S. EIA data public domain',
+    source: 'From 1980: U.S. EIA International Energy Statistics, as in the Countries panel. Before: Our World in Data – fossil fuel production (Etemad & Luciani, World Energy Production 1800–1985, via The Shift Project; Energy Institute Statistical Review), scaled to meet the EIA in 1980. U.S. 1859–1899 from the U.S. EIA; Russian Empire before 1900 approximate.',
+    sourceUrl: 'https://www.eia.gov/international/data/world',
+    licence: 'U.S. EIA data public domain; Our World in Data CC BY 4.0',
     fetchedAt: new Date().toISOString(),
     unit: 'TWh',
-    note: 'Annual production in energy terms (TWh). Country series start when the source first reports output; the USSR is shown as one unit until its successor states report separately (1985). Values before 1900 are approximate.',
+    note: 'Annual production in energy terms (TWh). Country series start when the source first reports output; the USSR is shown as one unit until its successor states report separately (1985). Values before 1900 are approximate. From 1980 the figures are the EIA\'s (gas at gross calorific value); earlier years are OWID\'s, scaled per country to meet them.',
     from: START_YEAR,
     to,
     world,

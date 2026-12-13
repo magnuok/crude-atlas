@@ -315,9 +315,9 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   function setAttribution(map: MLMap) {
     const regionConfigs = regionIdsRef.current.map((id) => REGIONS.find((x) => x.id === id) ?? regionById(id));
     const credits = [
-      // World energy / History: trade flows and history come from the Energy Institute – credited first; country figures from the EIA
-      ...(layersRef.current.mode !== 'regions' || historyRef.current ? [EI_CREDIT] : []),
-      ...(layersRef.current.mode !== 'regions' && !historyRef.current ? [EIA_CREDIT] : []),
+      // World energy / History: trade flows (and history before 1980, via OWID) come from the Energy Institute – credited
+      // first; country figures, and the history from 1980, from the EIA
+      ...(layersRef.current.mode !== 'regions' || historyRef.current ? [EI_CREDIT, EIA_CREDIT] : []),
       ...regionConfigs.map((r) => `Data © <a href="${r.sourceUrl ?? '#'}" target="_blank">${r.sourceShort ?? r.source ?? ''}</a>${r.licence ? ` (${r.licence})` : ''}`),
       ...regionConfigs.flatMap((r) => r.moreCredits ?? []).map((c) => `<a href="${c.url}" target="_blank">${c.name}</a> (${c.licence})`),
       ...extrasRef.current
