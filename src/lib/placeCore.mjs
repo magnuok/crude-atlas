@@ -78,3 +78,13 @@ export function companiesInPlace(companies, fields) {
   }
   return out;
 }
+
+/**
+ * The company measures a place can rank by. Net reserves are reported per company for the whole Norwegian
+ * shelf only (Sodir), so they are offered for Norway – never for the world, a basin or a map area, where a
+ * shelf total would read as the place's own.
+ */
+export function metricsFor(where, fields) {
+  const base = ['equity12', 'operated12'];
+  return where === 'c:NO' && fields && reservesAvailable(fields) ? [...base, 'remainingNet'] : base;
+}

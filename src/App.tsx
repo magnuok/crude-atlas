@@ -19,7 +19,7 @@ import MoreMenu from './components/MoreMenu';
 import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
 import { queryFromParams, queryToParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
-import { areaCountries, dataBasis, placeLabel, placeRows, type Place } from './lib/placeCore.mjs';
+import { areaCountries, companiesInPlace, dataBasis, metricsFor, placeLabel, placeRows, type Place } from './lib/placeCore.mjs';
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
 import VesselDetail from './components/VesselDetail';
@@ -187,11 +187,10 @@ export default function App() {
   const [summaries, setSummaries] = useState<Record<string, Summary>>({});
   /** companies.json per region – loaded when the Companies tab or a company is opened */
   const [companyFiles, setCompanyFiles] = useState<Record<string, CompaniesFile> | null>(null);
-  const [companyScope, setCompanyScope] = useState<'world' | 'view'>('world');
   const [countryData, setCountryData] = useState<CountriesFile | null>(null);
   const [countryDataError, setCountryDataError] = useState<string | null>(null);
   const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse'));
-  const [tab, setTab] = useState<Tab>(params.get('company') ? 'companies' : params.get('tab') === 'nearby' ? 'nearby' : 'explore');
+  const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' ? (params.get('tab') as Tab) : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
   const [menuOpen, setMenuOpen] = useState(params.get('tab') === 'settings');
@@ -371,7 +370,6 @@ export default function App() {
       .then((list) => { if (active) setCompanyFiles(Object.fromEntries(list.filter((x): x is readonly [string, CompaniesFile] => !!x))); });
     return () => { active = false; };
   }, [dataVersion, companiesWanted]);
-  const viewRegionKey = view?.regions.map((r) => r.id).sort().join(',') ?? '';
   const allCompanies = useMemo(() => (companyFiles ? mergeCompanies(Object.values(companyFiles)) : null), [companyFiles]);
 
   // --- The place: its fields, name and data basis ---------------------------------------------------
@@ -380,7 +378,7 @@ export default function App() {
   const placeFields = useMemo(() => (allFieldRows ? placeRows(allFieldRows, place) : null), [allFieldRows, place]);
   const worldTotal = useMemo(() => allFieldRows?.reduce((sum, f) => sum + (Number(f.oe12) || 0), 0) ?? 0, [allFieldRows]);
   const placeRegions = useMemo(() => [...new Set((placeFields ?? []).filter((f) => Number(f.oe12) > 0).map((f) => String(f.region ?? '')).filter(Boolean))], [placeFields]);
-  const placeBasis = placeFields ? dataBasis(placeRegions, REGION_SOURCES).text : '';
+  const placeBasis = placeFields ? dataBasis(placeRegions, REGION_SOURCES).text : place.where === 'world' ? 'Reported where available, estimates elsewhere' : '';
   const placeName = placeLabel(place, {
     countryName,
     basinName: (id) => basins?.basins.find((b) => b.id === id)?.name ?? id,
@@ -400,10 +398,13 @@ export default function App() {
     const entity = Object.values(companyFiles).flatMap((f) => f.companies).find((c) => c.id === companyId);
     if (entity) setCompanyId(groupOf(entity.name).id);
   }, [companyId, companyFiles, allCompanies]);
-  const companies = useMemo(() => {
-    if (!companyFiles || companyScope === 'world' || !viewRegionKey) return allCompanies;
-    return mergeCompanies(viewRegionKey.split(',').map((r) => companyFiles[r]).filter(Boolean));
-  }, [companyFiles, allCompanies, companyScope, viewRegionKey]);
+  /** the companies with their numbers in the place (the world: their totals) */
+  const companiesRanked = useMemo(() => {
+    if (!allCompanies) return null;
+    if (place.where === 'world') return companiesInPlace(allCompanies.companies, null);
+    if (browseFile === 'missing') return [];
+    return placeFields ? companiesInPlace(allCompanies.companies, placeFields) : null;
+  }, [allCompanies, place.where, placeFields, browseFile]);
 
   useEffect(() => {
     loadCountries()
@@ -1085,11 +1086,15 @@ export default function App() {
               <>
               {placeBar}
               <CompanyList
-                data={companies}
+                ranked={companiesRanked}
+                placeName={placeName}
+                world={place.where === 'world'}
+                basis={placeBasis}
+                metrics={metricsFor(place.where, placeFields)}
+                cutoff={allCompanies?.cutoff ?? ''}
+                note={allCompanies?.note ?? ''}
+                worldRank={rankById}
                 onPick={(id) => pickCompany(id)}
-                scope={companyScope}
-                onScope={setCompanyScope}
-                scopeLabel={view && view.regions.length && view.zoom >= 2.5 ? (view.regions.length === 1 ? regionById(view.regions[0].id).name : `${view.regions.length} regions in view`) : null}
               />
               </>
             )

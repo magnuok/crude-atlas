@@ -29,3 +29,5 @@ export function placeLabel(place: Place | null, ctx: { countryName: (code: strin
 export function dataBasis(regionIds: string[], sources: Record<string, string>): { kind: 'reported' | 'estimates' | 'mixed'; text: string };
 export function reservesAvailable(fields: BrowseRow[]): boolean;
 export function companiesInPlace(companies: Company[], fields: BrowseRow[] | null): CompanyInPlace[];
+export type CompanyMetric = 'equity12' | 'operated12' | 'remainingNet';
+export function metricsFor(where: string, fields: BrowseRow[] | null): CompanyMetric[];

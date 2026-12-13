@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, REPORTED_REGIONS } from '../src/lib/placeCore.mjs';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, REPORTED_REGIONS } from '../src/lib/placeCore.mjs';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };
@@ -64,4 +64,13 @@ test('companiesInPlace uses totals for the world and sums the fields in a place'
   assert.equal(p[0].operated, 10);
   assert.equal(p[0].n, 1);
   assert.equal(companiesInPlace([A], []).length, 0);
+});
+
+test('metricsFor drops reserves outside Norway', () => {
+  assert.deepEqual(metricsFor('world', null), ['equity12', 'operated12']);
+  assert.deepEqual(metricsFor('c:NO', [no]), ['equity12', 'operated12', 'remainingNet']);
+  assert.deepEqual(metricsFor('c:NO', null), ['equity12', 'operated12']);
+  // reserves are company totals for the whole shelf: not shown as if they were a basin's or an area's
+  assert.deepEqual(metricsFor('b:north-sea', [no]), ['equity12', 'operated12']);
+  assert.deepEqual(metricsFor('view', [no, gb]), ['equity12', 'operated12']);
 });
