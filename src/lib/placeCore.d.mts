@@ -32,6 +32,8 @@ export interface OfficialProduction {
   gasPeriod: string | null;
   /** oil and gas together, thousand barrels of oil equivalent a day */
   kboed: number;
+  /** crude and condensate (all liquids when EIA has no crude figure) and gas, kboe/d – what field data measures */
+  fieldBasisKboed: number;
   /** of world production (0–1); null for the world itself */
   oilShare: number | null;
   gasShare: number | null;

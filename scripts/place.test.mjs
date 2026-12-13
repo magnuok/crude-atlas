@@ -78,7 +78,7 @@ test('metricsFor drops reserves outside Norway', () => {
 const worldE = { code: 'WORL', liquidsKbd: 103000, liquidsYear: 2025, liquids12Kbd: 104000, liquids12To: '2026-08', gasBcm: 4000, gasYear: 2024 };
 
 test('officialProduction: oil from the last 12 months when EIA has them, gas a year, shares of the world', () => {
-  const nor = { code: 'NOR', liquidsKbd: 2000, liquidsYear: 2025, liquids12Kbd: 2080, liquids12To: '2026-08', gasBcm: 120, gasYear: 2024 };
+  const nor = { code: 'NOR', liquidsKbd: 2000, liquidsYear: 2025, liquids12Kbd: 2080, liquids12To: '2026-08', crudeKbd: 1860, crudeYear: 2025, gasBcm: 120, gasYear: 2024 };
   const o = officialProduction(nor, worldE);
   assert.equal(o.oilKbd, 2080);
   assert.equal(o.oilPeriod, '12 months to Aug 2026');
@@ -88,11 +88,14 @@ test('officialProduction: oil from the last 12 months when EIA has them, gas a y
   assert.equal(o.gasShare, 0.03);
   // gas as oil equivalent: 1 bcm = 1 million Sm³ o.e. a year
   assert.equal(Math.round(o.kboed), Math.round(2080 + (120 * 6.2898e3) / 365));
+  // what fields measure: crude and condensate (no NGL, biofuels, refinery gain) and gas
+  assert.equal(Math.round(o.fieldBasisKboed), Math.round(1860 + (120 * 6.2898e3) / 365));
 });
 
 test('officialProduction: the annual figure without monthly data; the world has no share; nothing without figures', () => {
   const o = officialProduction({ code: 'X', liquidsKbd: 50, liquidsYear: 2024 }, worldE);
   assert.equal(o.oilPeriod, '2024');
+  assert.equal(o.fieldBasisKboed, 50); // no crude figure: all liquids
   assert.equal(o.gasBcm, null);
   assert.equal(o.gasShare, null);
   assert.equal(officialProduction(worldE, worldE).oilShare, null);

@@ -19,11 +19,6 @@
    "max": 0.69,
    "why": "Bu Hasa and other ADNOC onshore fields missing in GEM; Lower Zakum estimate far too low"
   },
-  "CAN": {
-   "min": 0.44,
-   "max": 0.74,
-   "why": "oil sands only partly covered"
-  },
   "CMR": {
    "min": 0,
    "max": 0.06,
@@ -125,6 +120,14 @@
   [
    "cis-field-severo-talakanskoye-oil-and-gas-asset",
    "cis-field-talakanskoye"
+  ],
+  [
+   "ca-field-10773qqq-athabasca-oil-asset",
+   "ca-field-8591ffff-athabasca-oil-asset"
+  ],
+  [
+   "ca-field-7936eee-cold-lake-oil-asset",
+   "ca-field-8558bbb-cold-lake-oil-asset"
   ]
  ],
  "companyMax": 1.1,

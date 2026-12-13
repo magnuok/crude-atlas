@@ -22,6 +22,8 @@ export interface Region {
   sourceShort?: string;
   sourceUrl?: string;
   licence?: string;
+  /** Further sources of part of the region's data, credited after the main one */
+  moreCredits?: { name: string; url: string; licence: string }[];
 }
 
 const GEM = {
@@ -72,7 +74,11 @@ export const REGIONS: Region[] = [
   { id: 'me', name: 'Middle East', group: 'Middle East', bbox: [34, 12, 64, 40], available: true, ...GEM },
   { id: 'cis', name: 'Russia & Caspian', group: 'Russia & Caspian', bbox: [27, 36, 180, 78], available: true, ...GEM },
   { id: 'af', name: 'Africa', group: 'Africa', bbox: [-20, -36, 52, 38], available: true, ...GEM },
-  { id: 'ca', name: 'Canada (excl. Newfoundland offshore)', group: 'Americas', bbox: [-141, 42, -52, 76], available: true, ...GEM },
+  {
+    id: 'ca', name: 'Canada (excl. Newfoundland offshore)', group: 'Americas', bbox: [-141, 42, -52, 76], available: true, ...GEM,
+    // Alberta's oil sands: reported monthly bitumen production (scripts/aer.mjs)
+    moreCredits: [{ name: 'Alberta Energy Regulator', url: 'https://www.aer.ca/data-and-performance-reports/statistical-reports', licence: 'non-commercial use' }],
+  },
   {
     id: 'nfl',
     name: 'Canada – Newfoundland & Labrador offshore',

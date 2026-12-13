@@ -45,6 +45,11 @@ export const OVERLAPS = [
   { part: 'cis-field-chirag', of: 'cis-field-azeri-chirag-gunashli', why: 'Chirag is part of the Azeri-Chirag-Gunashli (ACG) project' },
   { part: 'asia-field-kebabangan', of: 'asia-field-kebabangan-cluster', why: 'the Kebabangan field is the Kebabangan cluster development' },
   { part: 'sa-field-castilla-castilla-nueva', of: 'sa-field-castilla', why: 'Castilla Nueva is GEM\'s second entry for the Castilla field' },
+  // Canada – in-situ oil sands: two GEM units under one AER approval (scheme); the AER's reported production goes to
+  // the unit with the larger estimate (aerFields in aer.mjs), the other is the same scheme
+  { part: 'ca-field-10419yy-athabasca-oil-asset', of: 'ca-field-10419hh-athabasca-oil-and-gas-asset', why: 'both are AER approval 10419, the Sunrise scheme' },
+  { part: 'ca-field-12564g-peace-river-area-2-oil-asset', of: 'ca-field-12564j-peace-river-area-2-oil-asset', why: 'both are AER approval 12564, one Peace River scheme (not in the AER in-situ report)' },
+  { part: 'ca-field-8623iiii-athabasca-oil-and-gas-asset', of: 'ca-field-8623fffff-athabasca-oil-asset', why: 'both are AER approval 8623, the Foster Creek scheme' },
 ];
 
 const byPart = new Map(OVERLAPS.map((o) => [o.part, o]));

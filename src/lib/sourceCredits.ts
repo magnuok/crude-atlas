@@ -23,7 +23,7 @@ const WORLD: Record<string, Credit[]> = {
 export function creditsOf(source: DataSource, entry?: ManifestEntry): Credit[] {
   if (WORLD[source.id]) return WORLD[source.id];
   const region = source.kind === 'region' ? REGIONS.find((r) => r.id === source.id) : undefined;
-  if (region?.sourceShort) return [{ name: region.sourceShort, url: region.sourceUrl, licence: region.licence }];
+  if (region?.sourceShort) return [{ name: region.sourceShort, url: region.sourceUrl, licence: region.licence }, ...(region.moreCredits ?? [])];
   const name = entry?.attribution ?? source.attribution;
   const url = entry?.url ?? source.url;
   const licence = entry?.licence ?? source.licence;

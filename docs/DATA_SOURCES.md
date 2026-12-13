@@ -137,6 +137,15 @@ use the downloads they offer under "Models, maps and datasets".
 | Licence | Public information; no licence stated ("for illustrative and reference purposes only") – see docs/LICENSING.md |
 | Script | `scripts/fetch-cnloer.mjs` → `public/data/nfl/`; needs `pdftotext` (the refresh workflow installs poppler-utils) |
 
+### ✅ Canada – Alberta oil sands – Alberta Energy Regulator (inside the `ca` GEM region)
+| | |
+|---|---|
+| Production | Two statistical reports, Excel 97 workbooks read by `scripts/xls.mjs` (no dependency): **ST39** *Alberta Mineable Oil Sands Plant Statistics* – a monthly balance per plant; the crude bitumen produced by the eight plants that mine oil sands (Horizon, Muskeg River, Jackpine, Fort Hills, Kearl, Suncor Base, Syncrude Mildred Lake and Aurora, ~1.8 Mb/d). **ST53** *Alberta In Situ Oil Sands Production Summary* – bitumen m³/day per scheme and month, by AER approval number (~2.0 Mb/d). The current workbook and last year's give the last 12 months; links are read from the report pages and cached in `.cache/aer` for a week |
+| Fields | The mines are not in GEM (two placeholder units without production are replaced): they are added as points at the plant site with owners from the companies' reports (`MINES` in `scripts/aer.mjs`; an unknown plant in ST39 is logged). GEM names its in-situ units after the approval ("8623FFFFF/Athabasca Oil Asset"): the unit with the largest GEM estimate per approval gets the reported production, the scheme's name and today's operator; ~50 small schemes (~150 kb/d, largest Narrows Lake) have no GEM unit and no location and are left out |
+| Not covered | Conventional oil and gas in Alberta and the rest of Canada stays GEM's annual estimate (Petrinex publishes well-level volumes, but under Government of Alberta terms that also need consent for commercial use) |
+| Licence | AER copyright – non-commercial use with the AER named as the source; commercial use needs permission (docs/LICENSING.md) |
+| Script | `scripts/aer.mjs`, called by `scripts/fetch-gem.mjs ca`; if the AER cannot be reached Canada keeps GEM's estimates (logged as a warning) |
+
 ### ✅ Brazil – ANP (Agência Nacional do Petróleo, Gás Natural e Biocombustíveis)
 | | |
 |---|---|

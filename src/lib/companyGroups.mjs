@@ -57,6 +57,8 @@ export const GROUPS = [
   ['wintershall-dea', 'Wintershall Dea', /^wintershall/],
   ['pttep', 'PTTEP', /^pttep|^ptt exploration/],
   ['cnrl', 'Canadian Natural Resources', /^canadian natural|^cnr international/],
+  // Imperial Oil (Canada, 69.6 % ExxonMobil) – not the Australian Imperial Oil & Gas
+  ['imperial-oil', 'Imperial Oil', /^imperial oil\b(?!\s*&)/],
 ].map(([id, name, match]) => ({ id, name, match }));
 
 const LEGAL =
