@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+/**
+ * Checks the built data as a whole before it is published (after `npm run data:tiles`):
+ *  - production of the world and of every producing country against EIA (countries.json), with the known
+ *    deviations accepted in scripts/data-check-baseline.json, each with its reason;
+ *  - look-alike producing fields that may be one production listed twice (new sources, renamed units);
+ *  - curated overlaps (scripts/overlaps.mjs) whose ids are gone;
+ *  - fields with production but no country.
+ * Writes the report to stdout, to the GitHub Actions job summary (when run there) and to
+ * public/data/check.json. Exits 1 on errors, so the workflow does not publish – unless --force.
+ *
+ *   node scripts/check-data.mjs [--data public/data] [--force]
+ */
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { checkCountries, checkDuplicates, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report } from './checkCore.mjs';
+import { missingOverlaps } from './overlaps.mjs';
+import { SOURCES } from './sources.mjs';
+
+const args = process.argv.slice(2);
+const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const DATA = path.resolve(opt('--data') ?? 'public/data');
+const FORCE = args.includes('--force');
+const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
+// regions from an authority's own field register (Sodir, NSTA, ANP …): two of their fields are never one field
+const registers = Object.values(SOURCES).filter((s) => s.kind === 'region' && !s.script.includes('fetch-gem')).flatMap((s) => s.outputs);
+
+const baseline = await readJson(new URL('./data-check-baseline.json', import.meta.url));
+const index = await readJson(path.join(DATA, 'tiles/index.json'));
+const browse = await readJson(path.join(DATA, 'tiles/lookup/browse.json'));
+const cols = browse.cols.fields;
+const rows = browse.fields.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]])));
+const reference = (await readJson(path.join(DATA, 'countries.json'))).countries;
+
+// every field id (parts of other fields too – the browse rows leave those out) and the estimates' years
+const ids = new Set();
+let stale = 0, counted = 0;
+const listed = new Set(rows.map((r) => r.id));
+for (const region of index.regions) {
+  const records = await readJson(path.join(DATA, 'tiles/lookup', `${region}.json`)).catch(() => []);
+  for (const { p } of records) {
+    if (p?.kind !== 'field') continue;
+    ids.add(p.id);
+    if (!listed.has(p.id) || !(Number(p.oe12) > 0)) continue;
+    counted += Number(p.oe12);
+    if (p.prodYear && p.prodYear <= baseline.staleYear) stale += Number(p.oe12);
+  }
+}
+
+const ours = countryTotals(rows);
+const ref = referenceTotals(reference);
+const have = [...ours.values()].reduce((s, t) => s + t.mboed, 0);
+const want = [...ref.values()].reduce((s, t) => s + t.mboed, 0);
+const producing = rows.filter((r) => Number(r.oe12) > 0);
+const findings = [
+  ...checkWorld(have, want, baseline.world),
+  ...producing.filter((r) => !r.country).map((r) => ({ level: 'error', code: 'no-country', text: `${r.name} (${r.id}) produces but has no country` })),
+  ...rows.filter((r) => r.oe12 != null && !(Number(r.oe12) >= 0)).map((r) => ({ level: 'error', code: 'bad-number', text: `${r.name} (${r.id}): production ${r.oe12}` })),
+  ...checkCountries(ours, ref, baseline),
+  ...checkDuplicates(duplicateCandidates(rows, { reviewed: baseline.distinct, registers }), { errorKboed: baseline.duplicateErrorKboed }),
+  ...missingOverlaps(ids).map((o) => ({ level: 'warning', code: 'overlap-gone', text: `Curated overlap ${o.part} → ${o.of} no longer matches the data (renamed upstream?) – review scripts/overlaps.mjs` })),
+];
+const totals = {
+  world: `World: ${have.toFixed(1)} Mboe/d from ${producing.length} producing fields in ${ours.size} countries; reference (EIA) ${want.toFixed(1)} Mboe/d`,
+  stale: `Estimates from ${baseline.staleYear} or earlier: ${mboed(stale).toFixed(1)} Mboe/d (${((stale / (counted || 1)) * 100).toFixed(0)} % of the total)`,
+};
+
+const md = report(findings, totals);
+console.log(md);
+if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
+await writeFile(path.join(DATA, 'check.json'), JSON.stringify({ generatedAt: new Date().toISOString(), version: index.version, totals, findings }, null, 1));
+
+const errors = errorsIn(findings);
+if (errors && !FORCE) {
+  console.error(`\n${errors} error(s): not published. Fix the data, accept a known deviation in scripts/data-check-baseline.json, or re-run with --force.`);
+  process.exit(1);
+}

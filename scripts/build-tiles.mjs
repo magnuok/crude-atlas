@@ -32,7 +32,8 @@ import geojsonvt from 'geojson-vt';
 import vtpbf from 'vt-pbf';
 import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
-import { basinOf, subunitIds } from './basins.mjs';
+import { basinOf } from './basins.mjs';
+import { fieldParts } from './overlaps.mjs';
 import { browseRecord, buildBrowse } from './browse.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
 import { niceName, sameName } from '../src/lib/names.mjs';
@@ -500,9 +501,10 @@ export async function build({ ifMissing = false } = {}) {
     });
     log(`${layer} by minzoom: ${Object.entries(hist).map(([z, n]) => `z${z} ${n}`).join(', ')}`);
   }
-  // GEM units that are parts of another field (company assets, development phases) would count twice in sums
-  // (fetch-gem marks them with `sub`; snapshots from before that are matched here by the same name rule)
-  const subunits = new Set([...producing.filter((pt) => pt.sub).map((pt) => pt.id), ...subunitIds(producing).keys()]);
+  // GEM units that are parts of another field (company assets, development phases, curated overlaps in
+  // overlaps.mjs) would count twice in sums (fetch-gem marks them with `sub`; snapshots from before that are
+  // matched here by the same rules)
+  const subunits = new Set([...producing.filter((pt) => pt.sub).map((pt) => pt.id), ...fieldParts(producing).keys()]);
   const counted = producing.filter((pt) => !subunits.has(pt.id));
   const browseFile = buildBrowse(browse, subunits);
   const browseJson = JSON.stringify(browseFile);

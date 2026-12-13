@@ -23,6 +23,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { format } from 'node:util';
+import { snapshotProblems } from './checkCore.mjs';
 import { ALL_SOURCES, SOURCES, expandSelection } from './sources.mjs';
 
 const DATA = path.resolve('public/data');
@@ -82,7 +83,7 @@ const REGION_COUNTS = ['fields', 'producingFields', 'discoveries', 'facilities',
 async function describe(source, base) {
   const acc = { files: 0, bytes: 0 };
   for (const out of source.outputs) await walk(path.join(base, out), acc);
-  let fetchedAt = null, productionCutoff = null;
+  let fetchedAt = null, productionCutoff = null, production;
   const counts = {};
   if (source.kind === 'layer') {
     // layer sources describe themselves in <output>/index.json (see scripts/fetch-ogim.mjs)
@@ -98,6 +99,8 @@ async function describe(source, base) {
     fetchedAt = summary.fetchedAt;
     productionCutoff = summary.productionCutoff ?? null;
     for (const k of REGION_COUNTS) if (summary.counts?.[k] != null) counts[k] = summary.counts[k];
+    // total production, MSm³ o.e. a year: a jump or fall against the previous snapshot rejects the new one
+    if (summary.last12?.oe != null) production = summary.last12.oe;
   } else {
     for (const out of source.outputs) {
       const j = await readJson(path.join(base, out)).catch(() => null);
@@ -108,21 +111,11 @@ async function describe(source, base) {
     if (source.id === 'trade') productionCutoff = null;
   }
   if (!fetchedAt) throw new Error('snapshot has no fetchedAt');
-  return { fetchedAt, productionCutoff, counts, bytes: acc.bytes, files: acc.files };
+  return { fetchedAt, productionCutoff, counts, ...(production != null ? { production } : {}), bytes: acc.bytes, files: acc.files };
 }
 
-/** Problems that most likely mean the upstream source changed or the download was incomplete. */
-function sanityProblems(prev, next) {
-  const problems = [];
-  for (const [k, v] of Object.entries(prev.counts ?? {})) {
-    const n = next.counts[k] ?? 0;
-    if (v >= 20 && n < v * MIN_COUNT_RATIO) problems.push(`${k} fell from ${v} to ${n}`);
-  }
-  if (prev.productionCutoff && next.productionCutoff && next.productionCutoff < prev.productionCutoff) {
-    problems.push(`production cutoff went back from ${prev.productionCutoff} to ${next.productionCutoff}`);
-  }
-  return problems;
-}
+/** Problems that most likely mean the upstream source changed or the download was incomplete (checkCore.mjs). */
+const sanityProblems = (prev, next) => snapshotProblems(prev, next, { minCountRatio: MIN_COUNT_RATIO });
 
 // ---- manifest & swap --------------------------------------------------------
 

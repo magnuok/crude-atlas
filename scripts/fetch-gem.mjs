@@ -35,7 +35,7 @@ import {
 import { zipEntries } from './xlsx.mjs';
 import { GEM_REGIONS } from './gem-regions.mjs';
 import { areaOf, nationalCountryNames } from './sources.mjs';
-import { subunitIds } from './basins.mjs';
+import { fieldParts, overlapOf } from './overlaps.mjs';
 
 export { GEM_REGIONS };
 /** Countries covered by an enabled national regulator source (scripts/sources.mjs) instead of GEM. */
@@ -324,7 +324,7 @@ async function buildRegion(regionId) {
 
 /**
  * GEM lists some big fields twice: the field and, as units of their own, the company assets or development
- * phases inside it (see subunitIds in basins.mjs). Each part gets `partOf` (the field's id) and `sub`, which
+ * phases inside it (see subunitIds in basins.mjs), and some under names no rule can match (overlaps.mjs). Each part gets `partOf` (the field's id) and `sub`, which
  * production totals skip: 1 – the field has no operator, so the part still counts for its operator; 2 – the
  * field carries the operator itself, so the part counts nowhere. Company equity follows the same rule with
  * owners: a part's owners count only when the field has none.
@@ -336,7 +336,7 @@ function markSubunits(fieldFeatures, fieldInfo, fieldDocs) {
       const [lon, lat] = labelPoint(f.geometry);
       return { id: f.properties.id, name: f.properties.name, oe12: f.properties.oe12, lon, lat };
     });
-  const parentOf = subunitIds(points);
+  const parentOf = fieldParts(points);
   const info = new Map(fieldInfo.map((x) => [x.id, x]));
   for (const f of fieldFeatures) {
     const parentId = parentOf.get(f.properties.id);
@@ -349,7 +349,10 @@ function markSubunits(fieldFeatures, fieldInfo, fieldDocs) {
     if (parent.operator) own.operator = null;
     const doc = fieldDocs.find((d) => d.npdid === f.properties.npdid);
     doc.partOf = { id: parentId, name: parent.name };
-    doc.note = `${doc.note} This unit is part of ${parent.name}, which GEM also lists with its own estimate – totals on the map count ${parent.name} only.`;
+    const why = overlapOf(f.properties.id)?.why;
+    doc.note = why
+      ? `${doc.note} GEM lists this production twice: ${why}. Totals on the map count ${parent.name} only.`
+      : `${doc.note} This unit is part of ${parent.name}, which GEM also lists with its own estimate – totals on the map count ${parent.name} only.`;
   }
   log(`sub-units: ${parentOf.size} producing units are parts of another field (${round([...parentOf.keys()].reduce((s, id) => s + info.get(id).oe12, 0), 1)} MSm³ o.e./y left out of totals)`);
 }
