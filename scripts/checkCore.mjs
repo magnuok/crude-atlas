@@ -1,0 +1,171 @@
+/**
+ * Checks of the built data as a whole (scripts/check-data.mjs runs them before a data version is published):
+ * production per country and for the world against an independent reference (EIA, countries.json), and
+ * look-alike producing fields that may be the same production listed twice. Known deviations are accepted in
+ * scripts/data-check-baseline.json, each with its reason, so a check fails only on something new.
+ *
+ * Findings: { level: 'error' | 'warning' | 'known', code, country?, text }.
+ */
+import { iso3Of } from './iso3166.mjs';
+
+const SM3_TO_BBL = 6.2898;
+/** 1 barrel of oil equivalent ≈ 5.8 MMBtu = 1.6994 MWh */
+const MWH_PER_BOE = 1.6994;
+
+/** MSm³ o.e. a year → million barrels of oil equivalent a day */
+export const mboed = (msm3) => (msm3 * SM3_TO_BBL) / 365;
+/** TWh a year → million barrels of oil equivalent a day */
+export const twhToMboed = (twh) => (twh * 1e6) / MWH_PER_BOE / 365 / 1e6;
+const fmt = (v) => (v >= 10 ? v.toFixed(1) : v.toFixed(2));
+
+/** Producing fields per country (ISO3): {code (as the data names it), fields, mboed}. */
+export function countryTotals(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const oe = Number(r.oe12) || 0;
+    if (oe <= 0 || !r.country) continue;
+    const key = iso3Of(r.country) ?? r.country;
+    const t = out.get(key) ?? { code: r.country, fields: 0, mboed: 0 };
+    t.fields++;
+    t.mboed += mboed(oe);
+    out.set(key, t);
+  }
+  return out;
+}
+
+/** The reference (EIA countries.json rows): ISO3 → {name, mboed, years}. */
+export function referenceTotals(countries) {
+  const out = new Map();
+  for (const c of countries) {
+    const twh = (Number(c.oilProductionTwh) || 0) + (Number(c.gasProductionTwh) || 0);
+    out.set(c.code, { name: c.name, mboed: twhToMboed(twh), years: [c.oilProductionYear, c.gasProductionYear].filter(Boolean).join('/') });
+  }
+  return out;
+}
+
+/** Every country producing at least `minMboed` (in the data or the reference) against the reference. */
+export function checkCountries(ours, ref, baseline) {
+  const { tolerance: [lo, hi], minMboed, countries: accepted = {}, missing = {} } = baseline;
+  const out = [];
+  const keys = new Set([...ref.keys(), ...ours.keys()]);
+  for (const key of [...keys].sort()) {
+    const o = ours.get(key), r = ref.get(key);
+    const have = o?.mboed ?? 0, want = r?.mboed ?? 0;
+    if (Math.max(have, want) < minMboed) continue;
+    const name = r?.name ?? o?.code ?? key;
+    if (!o) {
+      out.push(missing[key]
+        ? { level: 'known', code: 'country-missing', country: key, text: `${name}: no producing fields (reference ${fmt(want)} Mboe/d) – ${missing[key]}` }
+        : { level: 'error', code: 'country-missing', country: key, text: `${name}: no producing fields in the data, the reference has ${fmt(want)} Mboe/d` });
+      continue;
+    }
+    if (!r || want === 0) {
+      const why = baseline.noReference?.[key];
+      out.push(why
+        ? { level: 'known', code: 'no-reference', country: key, text: `${name}: ${fmt(have)} Mboe/d in the data, none in the reference – ${why}` }
+        : { level: 'warning', code: 'no-reference', country: key, text: `${name}: ${fmt(have)} Mboe/d in the data, none in the reference` });
+      continue;
+    }
+    const ratio = have / want;
+    const line = `${name}: ${fmt(have)} Mboe/d against ${fmt(want)} (${r.years}) – ${ratio.toFixed(2)}×`;
+    const known = accepted[key];
+    if (ratio >= lo && ratio <= hi) {
+      if (known) out.push({ level: 'warning', code: 'baseline-stale', country: key, text: `${line}, now within tolerance: remove it from the baseline` });
+      continue;
+    }
+    if (known && ratio >= known.min && ratio <= known.max) out.push({ level: 'known', code: 'country-off', country: key, ratio, text: `${line} – ${known.why}` });
+    else out.push({ level: 'error', code: 'country-off', country: key, ratio, text: known ? `${line}, outside its accepted ${known.min}–${known.max}× (${known.why})` : line });
+  }
+  return out;
+}
+
+/** The world total against the reference's. */
+export function checkWorld(have, want, tolerance) {
+  const ratio = have / want;
+  return Math.abs(ratio - 1) <= tolerance ? [] : [{ level: 'error', code: 'world-off', text: `World: ${fmt(have)} Mboe/d against ${fmt(want)} – ${ratio.toFixed(2)}×` }];
+}
+
+const WORDS = /\b(oil and gas|gas and condensate|oil|gas|condensate|asset|field|fields|project|concession|complex|development|area|block|unit|lng)\b/g;
+const normName = (n) => String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(WORDS, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const km = (a, b) => Math.hypot((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111;
+const contains = (x, y) => new RegExp(`\\b${y.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(x);
+
+/**
+ * Producing fields in one country whose names are the same or one inside the other (once words like "field",
+ * "project", "asset" are left out), within `maxKm` of each other: possibly one production listed twice.
+ * `reviewed`: pairs of ids looked at and found to be different fields. `registers`: regions whose fields come from
+ * an authority's own field register (Sodir, ANP …) – two of its fields are different fields by definition.
+ * Sorted by the smaller one's production.
+ */
+export function duplicateCandidates(rows, { reviewed = [], registers = [], maxKm = 60, minKboed = 20 } = {}) {
+  const register = new Set(registers);
+  const ok = new Set(reviewed.map(([a, b]) => [a, b].sort().join('|')));
+  const byCountry = new Map();
+  for (const r of rows) {
+    if (!(Number(r.oe12) > 0) || mboed(r.oe12) * 1000 < minKboed) continue;
+    const n = normName(r.name);
+    if (n.length < 4) continue;
+    if (!byCountry.has(r.country)) byCountry.set(r.country, []);
+    byCountry.get(r.country).push({ r, n });
+  }
+  const out = [];
+  for (const list of byCountry.values()) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const [x, y] = [list[i], list[j]];
+        if (!(x.n === y.n || contains(x.n, y.n) || contains(y.n, x.n)) || km(x.r, y.r) > maxKm) continue;
+        if (ok.has([x.r.id, y.r.id].sort().join('|')) || (register.has(x.r.region) && register.has(y.r.region))) continue;
+        out.push({ a: x.r, b: y.r, kboed: Math.min(mboed(x.r.oe12), mboed(y.r.oe12)) * 1000, km: km(x.r, y.r) });
+      }
+    }
+  }
+  return out.sort((p, q) => q.kboed - p.kboed);
+}
+
+/** Unreviewed candidates: an error from `errorKboed` (the smaller one's production), else a warning. */
+export function checkDuplicates(candidates, { errorKboed }) {
+  return candidates.map((c) => ({
+    level: c.kboed >= errorKboed ? 'error' : 'warning',
+    code: 'duplicate-candidate',
+    country: c.a.country,
+    text: `${c.a.name} (${c.a.id}, ${Math.round(mboed(c.a.oe12) * 1000)} kboe/d) and ${c.b.name} (${c.b.id}, ${Math.round(mboed(c.b.oe12) * 1000)} kboe/d), ${Math.round(c.km)} km apart: the same production twice? Add the pair to scripts/overlaps.mjs, or to "distinct" in the baseline when they are different fields`,
+  }));
+}
+
+export const errorsIn = (findings) => findings.filter((f) => f.level === 'error').length;
+
+const HEAD = { error: 'Errors – the data version is not published', warning: 'Warnings', known: 'Known deviations (scripts/data-check-baseline.json)' };
+
+/** Markdown for the workflow summary: the totals, then errors, warnings and the known deviations. */
+export function report(findings, totals) {
+  const lines = ['## Data check', '', ...Object.values(totals).map((t) => `- ${t}`), ''];
+  for (const level of ['error', 'warning', 'known']) {
+    const f = findings.filter((x) => x.level === level);
+    if (!f.length) continue;
+    lines.push(`### ${HEAD[level]} (${f.length})`, '', ...f.map((x) => `- ${x.text}`), '');
+  }
+  if (!errorsIn(findings)) lines.push('No errors.');
+  return lines.join('\n');
+}
+
+/**
+ * Problems with a source's new snapshot against its previous one that most likely mean the upstream source changed
+ * or the download was incomplete: far fewer features, an older production cutoff, or total production (MSm³ o.e.
+ * a year, `production`) outside `productionRange` × the previous. scripts/build.mjs then keeps the previous snapshot.
+ */
+export function snapshotProblems(prev, next, { minCountRatio = 0.7, productionRange = [0.6, 1.6] } = {}) {
+  const problems = [];
+  for (const [k, v] of Object.entries(prev.counts ?? {})) {
+    const n = next.counts?.[k] ?? 0;
+    if (v >= 20 && n < v * minCountRatio) problems.push(`${k} fell from ${v} to ${n}`);
+  }
+  if (prev.productionCutoff && next.productionCutoff && next.productionCutoff < prev.productionCutoff) {
+    problems.push(`production cutoff went back from ${prev.productionCutoff} to ${next.productionCutoff}`);
+  }
+  if (prev.production > 1 && next.production != null) {
+    const r = next.production / prev.production;
+    if (r < productionRange[0]) problems.push(`production fell from ${prev.production} to ${next.production} MSm³ o.e./y`);
+    if (r > productionRange[1]) problems.push(`production rose from ${prev.production} to ${next.production} MSm³ o.e./y`);
+  }
+  return problems;
+}

@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, duplicateCandidates, checkDuplicates, errorsIn, report, snapshotProblems } from './checkCore.mjs';
+
+const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
+const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
+const base = { tolerance: [0.65, 1.5], minMboed: 0.1, world: 0.1, countries: {}, missing: {}, distinct: [] };
+
+test('units: Sm³ o.e. a year and TWh a year to Mboe/d', () => {
+  assert.equal(Math.round(mboed(245.27) * 100) / 100, 4.23); // Norway, Sodir
+  assert.equal(Math.round(twhToMboed(2606) * 100) / 100, 4.2); // Norway, EIA
+});
+
+test('country totals key on ISO3 and skip fields without production', () => {
+  const t = countryTotals([row('a', 'A', 'NO', 100), row('b', 'B', 'UK', 50), row('c', 'C', 'NO', 0)]);
+  assert.equal(t.get('NOR').fields, 1);
+  assert.equal(t.get('GBR').code, 'UK');
+});
+
+test('a country within tolerance passes; outside it is an error', () => {
+  const ours = countryTotals([row('a', 'A', 'NO', 245), row('b', 'B', 'CA', 100)]);
+  const ref = referenceTotals([eia('NOR', 'Norway', 1180, 1426), eia('CAN', 'Canada', 3450, 2170)]);
+  const f = checkCountries(ours, ref, base);
+  assert.equal(f.filter((x) => x.country === 'NOR').length, 0);
+  const ca = f.find((x) => x.country === 'CAN');
+  assert.equal(ca.level, 'error');
+  assert.equal(ca.code, 'country-off');
+});
+
+test('a known deviation inside its accepted range is listed, not an error; outside it is', () => {
+  const ours = countryTotals([row('b', 'B', 'CA', 100)]);
+  const ref = referenceTotals([eia('CAN', 'Canada', 3450, 2170)]);
+  const ratio = mboed(100) / twhToMboed(5620);
+  const ok = checkCountries(ours, ref, { ...base, countries: { CAN: { min: ratio - 0.05, max: ratio + 0.05, why: 'oil sands' } } });
+  assert.equal(ok[0].level, 'known');
+  const off = checkCountries(ours, ref, { ...base, countries: { CAN: { min: ratio + 0.1, max: ratio + 0.2, why: 'oil sands' } } });
+  assert.equal(off[0].level, 'error');
+});
+
+test('a known deviation that is now within tolerance asks for the baseline to be cleaned', () => {
+  const ours = countryTotals([row('a', 'A', 'NO', 245)]);
+  const ref = referenceTotals([eia('NOR', 'Norway', 1180, 1426)]);
+  const f = checkCountries(ours, ref, { ...base, countries: { NOR: { min: 0.4, max: 0.6, why: 'x' } } });
+  assert.equal(f[0].code, 'baseline-stale');
+  assert.equal(f[0].level, 'warning');
+});
+
+test('a producer with no fields is an error unless accepted', () => {
+  const ref = referenceTotals([eia('MOZ', 'Mozambique', 0, 380)]);
+  assert.equal(checkCountries(new Map(), ref, base)[0].code, 'country-missing');
+  assert.equal(checkCountries(new Map(), ref, { ...base, missing: { MOZ: 'Coral FLNG not in GEM' } })[0].level, 'known');
+});
+
+test('small producers are not checked', () => {
+  const ref = referenceTotals([eia('ALB', 'Albania', 20, 0)]);
+  assert.equal(checkCountries(new Map(), ref, base).length, 0);
+});
+
+test('the world total is an error past its tolerance', () => {
+  assert.equal(checkWorld(160, 165, 0.1).length, 0);
+  assert.equal(checkWorld(130, 165, 0.1)[0].level, 'error');
+});
+
+test('look-alike producing fields close together are duplicate candidates; reviewed pairs are not', () => {
+  const rows = [row('kz-a', 'Kashagan', 'KZ', 30), row('kz-b', 'Kashagan Oil Project', 'KZ', 31, 10.1), row('kz-c', 'Tengiz', 'KZ', 50), row('kz-d', 'Kashagan', 'KZ', 20, 40)];
+  const c = duplicateCandidates(rows, {});
+  assert.deepEqual(c.map((x) => [x.a.id, x.b.id].sort()), [['kz-a', 'kz-b']]);
+  assert.equal(duplicateCandidates(rows, { reviewed: [['kz-b', 'kz-a']] }).length, 0);
+});
+
+test('a big unreviewed duplicate candidate is an error, a small one a warning', () => {
+  const big = duplicateCandidates([row('a', 'Azeri', 'AZ', 14), row('b', 'Azeri Field', 'AZ', 14)], {});
+  assert.equal(checkDuplicates(big, { errorKboed: 100 })[0].level, 'error');
+  const small = duplicateCandidates([row('a', 'Azeri', 'AZ', 2), row('b', 'Azeri Field', 'AZ', 2)], {});
+  assert.equal(checkDuplicates(small, { errorKboed: 100 })[0].level, 'warning');
+});
+
+test('the report lists errors first and says what to do', () => {
+  const md = report([{ level: 'warning', code: 'x', text: 'w' }, { level: 'error', code: 'y', text: 'e' }], { world: 'World 164 Mboe/d' });
+  assert.ok(md.indexOf('e') < md.indexOf('w'));
+  assert.match(md, /World 164/);
+  assert.equal(errorsIn([{ level: 'error' }, { level: 'known' }]), 1);
+});
+
+test('two fields of one authority\'s register are never duplicate candidates', () => {
+  const rows = [row('a', 'Oseberg', 'NO', 9, 2.8, 60.5, 'no'), row('b', 'Oseberg Sør', 'NO', 3, 2.8, 60.4, 'no'), row('c', 'Oseberg Oil Asset', 'NO', 3, 2.8, 60.45, 'eu')];
+  const c = duplicateCandidates(rows, { registers: ['no'] });
+  assert.deepEqual(c.map((x) => [x.a.id, x.b.id].sort().join()), ['a,c', 'b,c']);
+});
+
+test('a producer the reference has no figure for can be accepted', () => {
+  const ours = countryTotals([row('a', 'Liza', 'GY', 20)]);
+  const ref = referenceTotals([eia('GUY', 'Guyana', 0, 0)]);
+  assert.equal(checkCountries(ours, ref, base)[0].level, 'warning');
+  assert.equal(checkCountries(ours, ref, { ...base, noReference: { GUY: 'EIA has no 2024 figure' } })[0].level, 'known');
+});
+
+test('a source snapshot: far fewer features, an older cutoff or a production jump are problems', () => {
+  const prev = { counts: { fields: 100 }, productionCutoff: '2026-09', production: 245 };
+  assert.deepEqual(snapshotProblems(prev, { counts: { fields: 98 }, productionCutoff: '2026-10', production: 250 }), []);
+  assert.match(snapshotProblems(prev, { counts: { fields: 40 }, productionCutoff: '2026-10', production: 250 })[0], /fields fell/);
+  assert.match(snapshotProblems(prev, { counts: { fields: 100 }, productionCutoff: '2026-08', production: 250 })[0], /cutoff went back/);
+  assert.match(snapshotProblems(prev, { counts: { fields: 100 }, productionCutoff: '2026-10', production: 120 })[0], /production fell/);
+  assert.match(snapshotProblems(prev, { counts: { fields: 100 }, productionCutoff: '2026-10', production: 500 })[0], /production rose/);
+  // a snapshot from before production was recorded has nothing to compare
+  assert.deepEqual(snapshotProblems({ counts: {} }, { counts: {}, production: 500 }), []);
+});

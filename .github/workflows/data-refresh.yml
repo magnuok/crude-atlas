@@ -55,5 +55,7 @@ jobs:
           node scripts/build.mjs ${{ inputs.sources || 'scheduled' }} --no-tiles ${{ inputs.force && '--force' || '' }} \
             || echo "::warning::Some sources failed or were rejected – they keep their previous snapshot (see the log)"
       - run: npm run data:tiles
+      # compares the built data with EIA per country and looks for production counted twice; stops the publish on errors
+      - run: node scripts/check-data.mjs ${{ inputs.force && '--force' || '' }}
       - run: node scripts/r2.mjs publish
       - run: node scripts/r2.mjs prune --keep 3

@@ -1,0 +1,130 @@
+{
+ "about": "Known deviations the data check accepts, each with its reason (scripts/check-data.mjs). Ratios are the field data against EIA. Remove an entry when it is fixed; the check says so.",
+ "tolerance": [
+  0.65,
+  1.5
+ ],
+ "minMboed": 0.1,
+ "world": 0.1,
+ "staleYear": 2019,
+ "duplicateErrorKboed": 100,
+ "countries": {
+  "AGO": {
+   "min": 1.46,
+   "max": 2.42,
+   "why": "GEM estimates partly from 2016–2019, gas gross of reinjection"
+  },
+  "ARE": {
+   "min": 0.41,
+   "max": 0.69,
+   "why": "Bu Hasa and other ADNOC onshore fields missing in GEM; Lower Zakum estimate far too low"
+  },
+  "CAN": {
+   "min": 0.44,
+   "max": 0.74,
+   "why": "oil sands only partly covered"
+  },
+  "CMR": {
+   "min": 0,
+   "max": 0.06,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "GAB": {
+   "min": 0,
+   "max": 0.15,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "GNQ": {
+   "min": 0.2,
+   "max": 0.33,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "LBY": {
+   "min": 1.14,
+   "max": 1.9,
+   "why": "several GEM estimates from before the outages of 2011–2020"
+  },
+  "MMR": {
+   "min": 0.44,
+   "max": 0.74,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "PNG": {
+   "min": 0,
+   "max": 0.09,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "ROU": {
+   "min": 0.31,
+   "max": 0.51,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "SSD": {
+   "min": 2.96,
+   "max": 4.92,
+   "why": "GEM estimates from before the 2013 war"
+  },
+  "TKM": {
+   "min": 0.32,
+   "max": 0.54,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "TTO": {
+   "min": 0.28,
+   "max": 0.46,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "UKR": {
+   "min": 0.41,
+   "max": 0.69,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "UZB": {
+   "min": 0.35,
+   "max": 0.59,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "VNM": {
+   "min": 0.45,
+   "max": 0.75,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "YEM": {
+   "min": 5.91,
+   "max": 9.85,
+   "why": "GEM estimates from before the 2015 war"
+  }
+ },
+ "missing": {
+  "MOZ": "Coral South FLNG has no GEM production estimate"
+ },
+ "noReference": {
+  "GUY": "EIA has no 2024 figure for Guyana"
+ },
+ "distinct": [
+  [
+   "af-field-hassi-berkine",
+   "af-field-hassi-berkine-sud"
+  ],
+  [
+   "sa-field-liza",
+   "sa-field-liza-deep"
+  ],
+  [
+   "me-field-mabrouk-northeast",
+   "me-field-mabrouk-l100000312553"
+  ],
+  [
+   "cis-field-arlanskoye-bashneft-oil-asset",
+   "cis-field-arlanskoye-vyatska-area-oil-asset"
+  ],
+  [
+   "me-field-yibal",
+   "me-field-yibal-khuff"
+  ],
+  [
+   "cis-field-severo-talakanskoye-oil-and-gas-asset",
+   "cis-field-talakanskoye"
+  ]
+ ]
+}
