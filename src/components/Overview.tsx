@@ -4,15 +4,17 @@ import { fmt, msm3ToKboed } from '../lib/format';
 import type { Summary } from '../types';
 import ProductionChart from './ProductionChart';
 
-/** Statistics of one data region (summary.json): production, history, largest fields. Opened from Explore. */
+/** Statistics of one data region (summary.json): production, history, largest fields. Opened from the place summary in Explore. */
 interface Props {
   summary: Summary | null;
   onPick: (id: string) => void;
   onBack?: () => void;
+  /** what "←" returns to (the place) */
+  backLabel?: string;
   onShowOnMap?: () => void;
 }
 
-export default function Overview({ summary, onPick, onBack, onShowOnMap }: Props) {
+export default function Overview({ summary, onPick, onBack, backLabel = 'Explore', onShowOnMap }: Props) {
   if (!summary) return <div className="panel-body muted">Loading…</div>;
   const l = summary.last12;
   const kboed = msm3ToKboed(l.oe, 365);
@@ -21,8 +23,8 @@ export default function Overview({ summary, onPick, onBack, onShowOnMap }: Props
 
   return (
     <div className="panel-body">
-      {onBack && <button className="back" onClick={onBack}>← In view</button>}
-      <div className="kicker">Data region</div>
+      {onBack && <button className="back" onClick={onBack}>← {backLabel}</button>}
+      <div className="kicker">Official statistics</div>
       <h2>{summary.name}</h2>
       <p className="muted small">
         Production last 12 months up to <b>{summary.productionCutoff}</b>

@@ -133,6 +133,11 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
       if (y0 == null) return;
       const y = e.touches[0].clientY;
       if (!active) {
+        // a sideways swipe (back) owns this touch
+        if (el.dataset.swiping) {
+          y0 = null;
+          return;
+        }
         const pullingDown = y - y0 > 6 && el.scrollTop <= 0;
         const pushingUp = y0 - y > 6 && snapRef.current !== 'full' && el.scrollTop <= 0;
         if (!pullingDown && !pushingUp) {

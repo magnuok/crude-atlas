@@ -4,118 +4,130 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, Treemap, 
 import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import { fmtCutoff } from '../lib/sourceCredits';
-import type { CompaniesFile, Company } from '../types';
+import type { Company } from '../types';
+import type { CompanyInPlace, CompanyMetric } from '../lib/placeCore.mjs';
 
-type Metric = 'equity12' | 'operated12' | 'remainingNet';
-const METRICS: { id: Metric; label: string; unit: string; conv: (v: number) => number; hint: string }[] = [
-  { id: 'equity12', label: 'Equity production', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Field production × licence share, last 12 months' },
+type Metric = CompanyMetric;
+const METRICS: { id: Metric; label: string; sub?: string; unit: string; conv: (v: number) => number; hint: string }[] = [
+  { id: 'equity12', label: 'Equity', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Field production × licence share, last 12 months' },
   { id: 'operated12', label: 'Operated', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Gross production from fields the company operates' },
-  { id: 'remainingNet', label: 'Net reserves', unit: 'MSm³ o.e.', conv: (v) => v, hint: 'Remaining reserves × licence share' },
+  { id: 'remainingNet', label: 'Net reserves', sub: 'Norwegian shelf only', unit: 'MSm³ o.e.', conv: (v) => v, hint: 'Remaining reserves × licence share, whole Norwegian shelf' },
 ];
+const valueOf = (x: CompanyInPlace, m: Metric) => (m === 'equity12' ? x.equity : m === 'operated12' ? x.operated : x.reserves);
 
 export function companyColor(rank: number) {
   return rank < COMPANY_COLORS.length ? COMPANY_COLORS[rank] : '#64748b';
 }
 
-/** List / treemap of all companies: who are the big players vs the long tail? */
+/** List / treemap of the companies in the panel's place: who are the big players vs the long tail? */
 const RANK_MAX = 150;
 
-export function CompanyList({ data, onPick, scope = 'world', onScope, scopeLabel }: {
-  data: CompaniesFile | null;
+export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, note, onPick }: {
+  /** the companies with their numbers in the place; null while loading */
+  ranked: CompanyInPlace[] | null;
+  /** "Norway", "Map area · …" */
+  placeName: string;
+  world: boolean;
+  /** what the numbers rest on ("Reported data: Sodir") */
+  basis: string;
+  /** the measures the place has data for */
+  metrics: Metric[];
+  cutoff: string;
+  note: string;
   onPick: (id: string) => void;
-  /** whole world, or only the data regions in view */
-  scope?: 'world' | 'view';
-  onScope?: (s: 'world' | 'view') => void;
-  /** name of what is in view ("Norway – …", "3 regions in view"); null when the map shows the world */
-  scopeLabel?: string | null;
 }) {
-  const [metric, setMetric] = useState<Metric>('equity12');
+  const [chosen, setMetric] = useState<Metric>('equity12');
+  const metric = metrics.includes(chosen) ? chosen : 'equity12';
   const m = METRICS.find((x) => x.id === metric)!;
 
-  const ranked = useMemo(
-    () => (data ? [...data.companies].filter((c) => c[metric] > 0).sort((a, b) => b[metric] - a[metric]) : []),
-    [data, metric],
+  const list = useMemo(
+    () => (ranked ? ranked.filter((x) => valueOf(x, metric) > 0).sort((a, b) => valueOf(b, metric) - valueOf(a, metric)) : []),
+    [ranked, metric],
   );
-  if (!data) return <div className="panel-body muted">Loading…</div>;
+  /** colours by equity rank in the place: the same company keeps its colour when the metric changes */
+  const placeRank = useMemo(() => new Map([...(ranked ?? [])].sort((a, b) => b.equity - a.equity).map((x, i) => [x.c.id, i] as const)), [ranked]);
+  if (!ranked) return <div className="panel-body muted">Loading…</div>;
 
-  const total = ranked.reduce((s, c) => s + c[metric], 0);
-  const top = (n: number) => ranked.slice(0, n).reduce((s, c) => s + c[metric], 0) / total;
-  const rankOf = new Map(
-    [...data.companies].sort((a, b) => b.equity12 - a.equity12).map((c, i) => [c.id, i] as const),
-  );
+  const total = list.reduce((sum, x) => sum + valueOf(x, metric), 0) || 1;
+  const top = (n: number) => list.slice(0, n).reduce((sum, x) => sum + valueOf(x, metric), 0) / total;
+  const color = (id: string) => companyColor(placeRank.get(id) ?? 99);
 
   const TOP_N = 10;
   const treeData = [
-    ...ranked.slice(0, TOP_N).map((c) => ({ name: c.short, id: c.id, size: m.conv(c[metric]), fill: companyColor(rankOf.get(c.id)!) })),
-    ...(ranked.length > TOP_N
-      ? [{ name: `${ranked.length - TOP_N} others`, id: '', size: m.conv(ranked.slice(TOP_N).reduce((s, c) => s + c[metric], 0)), fill: '#475569' }]
+    ...list.slice(0, TOP_N).map((x) => ({ name: x.c.short, id: x.c.id, size: m.conv(valueOf(x, metric)), fill: color(x.c.id) })),
+    ...(list.length > TOP_N
+      ? [{ name: `${list.length - TOP_N} others`, id: '', size: m.conv(list.slice(TOP_N).reduce((sum, x) => sum + valueOf(x, metric), 0)), fill: '#475569' }]
       : []),
   ];
-  const max = ranked[0]?.[metric] ?? 1;
+  const max = list[0] ? valueOf(list[0], metric) : 1;
 
   return (
-    <div className="panel-body">
-      <div className="kicker">Companies</div>
-      <h2>Who produces?</h2>
-      {onScope && (
-        <div className="seg full scope-seg" role="group" aria-label="Companies of">
-          <button className={scope === 'world' || !scopeLabel ? 'on' : ''} onClick={() => onScope('world')}>Whole world</button>
-          <button className={scope === 'view' && scopeLabel ? 'on' : ''} disabled={!scopeLabel} onClick={() => onScope('view')} title={scopeLabel ? `Data regions in view: ${scopeLabel}` : 'Zoom in to rank the companies of the regions in view'}>
-            {scopeLabel && scope === 'view' ? scopeLabel : 'Regions in view'}
-          </button>
+    <div className="panel-body companies-list">
+      <h2 className="companies-title">Who produces {world ? 'in the world' : `in ${placeName}`}? <span className="muted small">{m.unit}</span></h2>
+      {metrics.length > 1 && (
+        <div className="seg full metric-seg">
+          {METRICS.filter((x) => metrics.includes(x.id)).map((x) => (
+            <button key={x.id} className={metric === x.id ? 'on' : ''} onClick={() => setMetric(x.id)}>
+              {x.label}{x.sub && <span className="seg-sub">{x.sub}</span>}
+            </button>
+          ))}
         </div>
       )}
-      <div className="seg full" style={{ margin: '6px 0 4px' }}>
-        {METRICS.map((x) => (
-          <button key={x.id} className={metric === x.id ? 'on' : ''} onClick={() => setMetric(x.id)}>{x.label}</button>
-        ))}
-      </div>
-      <p className="muted small" title={`Latest month per source: ${data.cutoff}`}>{m.hint}. {latestData(data.cutoff)}</p>
 
-      <div className="tiles">
-        <div className="tile big">
-          <div className="tile-v">{fmt(top(3) * 100, 0)} %</div>
-          <div className="tile-l">held by top 3</div>
-        </div>
-        <div className="tile">
-          <div className="tile-v">{ranked.length}</div>
-          <div className="tile-l">companies</div>
-        </div>
-        <div className="tile">
-          <div className="tile-v">{fmt(top(10) * 100, 0)} %</div>
-          <div className="tile-l">held by top 10</div>
-        </div>
-      </div>
+      {list.length === 0 ? (
+        <p className="muted">No company numbers for this place in the data. {basis ? `${basis}.` : ''}</p>
+      ) : (
+        <>
+          <ol className="rank">
+            {list.slice(0, RANK_MAX).map((x) => {
+              const v = valueOf(x, metric);
+              return (
+                <li key={x.c.id} onClick={() => onPick(x.c.id)} title={x.c.name}>
+                  <span className="rank-name">
+                    <i style={{ background: color(x.c.id) }} />
+                    {x.c.short}
+                  </span>
+                  <span className="rank-bar">
+                    <span style={{ width: `${Math.max(0.8, (v / max) * 100)}%`, background: color(x.c.id) }} />
+                  </span>
+                  <span className="rank-v">{fmt(m.conv(v), m.conv(v) < 10 ? 1 : 0)}</span>
+                </li>
+              );
+            })}
+          </ol>
+          {list.length > RANK_MAX && <p className="small muted">Top {RANK_MAX} of {list.length} – search for any company by name.</p>}
+          <p className="muted small" title={`Latest month per source: ${cutoff}`}>{m.hint}. {basis ? `${basis}. ` : ''}{latestData(cutoff)}</p>
+          <div className="tiles">
+            <div className="tile big">
+              <div className="tile-v">{fmt(top(3) * 100, 0)} %</div>
+              <div className="tile-l">held by top 3</div>
+            </div>
+            <div className="tile">
+              <div className="tile-v">{list.length}</div>
+              <div className="tile-l">companies</div>
+            </div>
+            <div className="tile">
+              <div className="tile-v">{fmt(top(10) * 100, 0)} %</div>
+              <div className="tile-l">held by top 10</div>
+            </div>
+          </div>
 
-      <div className="treemap">
-        <ResponsiveContainer width="100%" height={210}>
-          <Treemap
-            data={treeData}
-            dataKey="size"
-            isAnimationActive={false}
-            stroke="var(--panel-solid)"
-            content={<TreeCell onPick={onPick} total={treeData.reduce((s, d) => s + d.size, 0)} />}
-          />
-        </ResponsiveContainer>
-      </div>
 
-      <h3>Ranking <span className="muted small">({m.unit})</span></h3>
-      <ol className="rank">
-        {ranked.slice(0, RANK_MAX).map((c) => (
-          <li key={c.id} onClick={() => onPick(c.id)} title={c.name}>
-            <span className="rank-name">
-              <i style={{ background: companyColor(rankOf.get(c.id)!) }} />
-              {c.short}
-            </span>
-            <span className="rank-bar">
-              <span style={{ width: `${Math.max(0.8, (c[metric] / max) * 100)}%`, background: companyColor(rankOf.get(c.id)!) }} />
-            </span>
-            <span className="rank-v">{fmt(m.conv(c[metric]), m.conv(c[metric]) < 10 ? 1 : 0)}</span>
-          </li>
-        ))}
-      </ol>
-      {ranked.length > RANK_MAX && <p className="small muted">Top {RANK_MAX} of {ranked.length} – search for any company by name.</p>}
-      <p className="source small muted">{data.note} Petoro manages the Norwegian State's Direct Financial Interest (SDFI).</p>
+          <h3>Shares</h3>
+          <div className="treemap">
+            <ResponsiveContainer width="100%" height={210}>
+              <Treemap
+                data={treeData}
+                dataKey="size"
+                isAnimationActive={false}
+                stroke="var(--panel-solid)"
+                content={<TreeCell onPick={onPick} total={treeData.reduce((sum, d) => sum + d.size, 0)} />}
+              />
+            </ResponsiveContainer>
+          </div>
+        </>
+      )}
+      <p className="source small muted">{note} Petoro manages the Norwegian State's Direct Financial Interest (SDFI).</p>
     </div>
   );
 }
@@ -165,7 +177,7 @@ export function CompanyDetail({
       <div className="detail-head">
         <button className="back" onClick={onBack}>← All companies</button>
       </div>
-      <div className="kicker"><i className="dot" style={{ background: color }} />Company · #{rank + 1} by equity production</div>
+      <div className="kicker"><i className="dot" style={{ background: color }} />Company · #{rank + 1} worldwide by equity production</div>
       <h2>{c.name}</h2>
 
       <div className="tiles">
@@ -177,10 +189,12 @@ export function CompanyDetail({
           <div className="tile-v">{fmt(msm3ToKboed(c.operated12, 365), 0)}</div>
           <div className="tile-l">kboe/d operated</div>
         </div>
-        <div className="tile">
-          <div className="tile-v">{fmt(c.remainingNet, 1)}</div>
-          <div className="tile-l">MSm³ o.e. net reserves</div>
-        </div>
+        {c.remainingNet > 0 && (
+          <div className="tile">
+            <div className="tile-v">{fmt(c.remainingNet, 1)}</div>
+            <div className="tile-l">MSm³ o.e. net reserves (Norwegian shelf)</div>
+          </div>
+        )}
       </div>
       <p className="small muted">
         Partner in <b>{c.fields.length}</b> fields, operator of <b>{c.operatedFields}</b>. Fields where the company holds a share are
