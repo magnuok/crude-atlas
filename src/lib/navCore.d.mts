@@ -22,3 +22,13 @@ export function pageKey(s: NavState): string;
 export function shouldPush(prev: NavState, next: NavState, opts?: { fromMap?: boolean }): boolean;
 export function paramsFromState(s: NavState): Record<string, string>;
 export function stateFromParams(params: URLSearchParams, fallback: NavState): NavState;
+export interface UrlWriter {
+  replace(state: unknown, url: string | URL): void;
+  push(state: unknown, url: string | URL): void;
+  cancel(): void;
+  flush(): void;
+}
+export function createUrlWriter(
+  h: Pick<History, 'pushState' | 'replaceState'>,
+  opts?: { interval?: number; freshen?: (url: string | URL) => string | URL; now?: () => number; setTimeout?: (fn: () => void, ms: number) => unknown; clearTimeout?: (t: unknown) => void },
+): UrlWriter;

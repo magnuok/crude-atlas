@@ -20,7 +20,7 @@ import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
 import { queryFromParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
 import { useSwipeBack } from './lib/swipeBack';
-import { paramsFromState, shouldPush, stateFromParams, type NavState } from './lib/navCore.mjs';
+import { createUrlWriter, paramsFromState, shouldPush, stateFromParams, type NavState } from './lib/navCore.mjs';
 import { areaCountries, companiesInPlace, dataBasis, metricsFor, placeLabel, placeRows, type Place } from './lib/placeCore.mjs';
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
@@ -449,6 +449,17 @@ export default function App() {
   const lastPickFromMap = useRef(false);
   /** the next change restores or goes back to a page: replace, never push */
   const replaceNext = useRef(false);
+  /** history writes that cannot fail the app, a run of replaces (the timeline's years) coalesced */
+  const [urlWriter] = useState(() =>
+    createUrlWriter(history, {
+      // the map writes its camera into #map= by itself – a delayed write keeps the current one
+      freshen: (url) => {
+        const u = new URL(url, location.href);
+        u.hash = location.hash;
+        return u;
+      },
+    }),
+  );
   useEffect(() => {
     const u = new URL(location.href);
     u.search = new URLSearchParams(paramsFromState(navState)).toString();
@@ -456,8 +467,8 @@ export default function App() {
     const depth = st?.ca && typeof st.depth === 'number' ? st.depth : 0;
     const prev = prevNav.current;
     if (prev && !replaceNext.current && u.search !== location.search && shouldPush(prev, navState, { fromMap: lastPickFromMap.current })) {
-      history.pushState({ ca: true, depth: depth + 1 }, '', u);
-    } else history.replaceState({ ca: true, depth }, '', u);
+      urlWriter.push({ ca: true, depth: depth + 1 }, u);
+    } else urlWriter.replace({ ca: true, depth }, u);
     prevNav.current = navState;
     replaceNext.current = false;
     lastPickFromMap.current = false;
@@ -466,6 +477,8 @@ export default function App() {
   // the browser's back and forward: the page the URL names (the map stays where it is)
   useEffect(() => {
     const onPop = () => {
+      // a replace still waiting belongs to the entry the browser has left
+      urlWriter.cancel();
       const s = stateFromParams(new URLSearchParams(location.search), navRef.current);
       replaceNext.current = true;
       // a popstate that changes nothing leaves no effect run to clear the mark
@@ -492,6 +505,7 @@ export default function App() {
   const goBack = useCallback((parent: () => void) => {
     const st = history.state as { ca?: boolean; depth?: number } | null;
     if (st?.ca && (st.depth ?? 0) > 0) {
+      urlWriter.flush();
       history.back();
       return;
     }

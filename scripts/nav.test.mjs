@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageKey, paramsFromState, stateFromParams, shouldPush } from '../src/lib/navCore.mjs';
+import { pageKey, paramsFromState, stateFromParams, shouldPush, createUrlWriter } from '../src/lib/navCore.mjs';
 
 const base = { tab: 'explore', lens: 'oilgas', where: 'world', browse: null, id: null, company: null, about: false, focus: null, country: null, year: null };
 const list = { ...base, browse: { what: 'fields', where: 'world', sort: 'oe12' } };
@@ -70,4 +70,66 @@ test('a country in Energy & trade is a page', () => {
   const energy = { ...base, lens: 'energy' };
   assert.equal(shouldPush(energy, { ...energy, country: 'NOR' }), true);
   assert.equal(shouldPush({ ...energy, country: 'NOR' }, { ...energy, country: 'NOR', year: null }), false);
+});
+
+// ---- URL writer: browsers throw after ~100 history calls in 10 s (Safari, Firefox) – dragging the timeline made one per year
+function fakeHistory({ throws = false } = {}) {
+  const calls = [];
+  const api = {
+    calls,
+    pushState: (state, _t, url) => { if (throws) throw new DOMException('too many', 'SecurityError'); calls.push(['push', String(url), state]); },
+    replaceState: (state, _t, url) => { if (throws) throw new DOMException('too many', 'SecurityError'); calls.push(['replace', String(url), state]); },
+  };
+  return api;
+}
+function fakeClock() {
+  let now = 0;
+  const timers = [];
+  return {
+    now: () => now,
+    setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; },
+    clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
+    advance(ms) {
+      now += ms;
+      for (const t of [...timers].sort((a, b) => a.at - b.at)) if (t.at <= now) { timers.splice(timers.indexOf(t), 1); t.fn(); }
+    },
+  };
+}
+
+test('urlWriter: a run of replaces writes the first at once and the last when it settles', () => {
+  const h = fakeHistory(), clock = fakeClock();
+  const w = createUrlWriter(h, { ...clock, interval: 300 });
+  for (let y = 1900; y <= 2024; y++) { w.replace({ y }, `?year=${y}`); clock.advance(5); }
+  assert.deepEqual(h.calls.map((c) => c[1]), ['?year=1900']);
+  clock.advance(300);
+  assert.deepEqual(h.calls.map((c) => c[1]), ['?year=1900', '?year=2024']);
+  assert.deepEqual(h.calls[1][2], { y: 2024 });
+});
+
+test('urlWriter: a push writes at once, after the replace still waiting', () => {
+  const h = fakeHistory(), clock = fakeClock();
+  const w = createUrlWriter(h, { ...clock, interval: 300 });
+  w.replace({}, '?year=1950');
+  w.replace({}, '?year=1960');
+  w.push({}, '?id=x');
+  assert.deepEqual(h.calls.map((c) => c[0] + ' ' + c[1]), ['replace ?year=1950', 'replace ?year=1960', 'push ?id=x']);
+  clock.advance(1000);
+  assert.equal(h.calls.length, 3);
+});
+
+test('urlWriter: a browser refusing the call does not throw (the app must not go blank)', () => {
+  const h = fakeHistory({ throws: true }), clock = fakeClock();
+  const w = createUrlWriter(h, { ...clock, interval: 300 });
+  assert.doesNotThrow(() => { w.replace({}, '?a'); w.replace({}, '?b'); w.push({}, '?c'); clock.advance(1000); });
+});
+
+test('urlWriter: a delayed write is made fresh when written (the map moved its #map= hash meanwhile)', () => {
+  const h = fakeHistory(), clock = fakeClock();
+  let hash = '#map=2/0/0';
+  const w = createUrlWriter(h, { ...clock, interval: 300, freshen: (url) => `${String(url).split('#')[0]}${hash}` });
+  w.replace({}, '?year=1950#map=2/0/0');
+  w.replace({}, '?year=1960#map=2/0/0');
+  hash = '#map=5/60/10';
+  clock.advance(300);
+  assert.deepEqual(h.calls.map((c) => c[1]), ['?year=1950#map=2/0/0', '?year=1960#map=5/60/10']);
 });
