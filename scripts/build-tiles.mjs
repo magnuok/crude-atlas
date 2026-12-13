@@ -34,6 +34,7 @@ import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
 import { basinOf } from './basins.mjs';
 import { fieldParts } from './overlaps.mjs';
+import { fixFacility } from './facilityFixes.mjs';
 import { browseRecord, buildBrowse } from './browse.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
 import { niceName, sameName } from '../src/lib/names.mjs';
@@ -369,6 +370,7 @@ export async function build({ ifMissing = false } = {}) {
   const density = new Map(); // cell key → count
   const producing = []; // producing fields at their bubble position, for clusterProduction
   let anchored = 0;
+  let fixedOut = 0; // OGIM facilities left out by scripts/facilityFixes.mjs
   /** slim global search index: named features of every region + companies (see searchRecord) */
   const search = [];
   /** rows of the Explore lists (scripts/browse.mjs) */
@@ -394,7 +396,12 @@ export async function build({ ifMissing = false } = {}) {
       const base = file && existsSync(file) ? (await readJson(file)).features : [];
       for (let f of [...base, ...(extra[layer] ?? [])]) {
         if (!f.geometry) continue;
-        const p = { ...f.properties, region };
+        let p = { ...f.properties, region };
+        // known errors in OGIM's facilities: wrong unit, listed twice, closed, wrong country (scripts/facilityFixes.mjs)
+        if (layer === 'facilities' && p.src === 'ogim') {
+          p = fixFacility(p);
+          if (!p) { fixedOut++; continue; }
+        }
         if (layer === 'fieldpoints' && hosts.has(p.id)) {
           f = { ...f, geometry: { type: 'Point', coordinates: hosts.get(p.id).coords } };
           p.host = hosts.get(p.id).name;
@@ -525,6 +532,7 @@ export async function build({ ifMissing = false } = {}) {
   counts.density = density.size;
   await writeBasins(STAGE, counted, subunits.size);
   log(`production bubbles: ${anchored} placed on their main installation`);
+  log(`facility fixes: ${fixedOut} OGIM duplicates or misfiled plants left out (scripts/facilityFixes.mjs)`);
   const clusterSizes = [];
   for (let z = 0; z <= CLUSTER_MAX_ZOOM; z++) {
     const cl = clusterProduction(counted, z);

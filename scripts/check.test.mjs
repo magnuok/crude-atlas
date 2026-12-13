@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, duplicateCandidates, checkDuplicates, errorsIn, report, snapshotProblems } from './checkCore.mjs';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, errorsIn, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
 const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
@@ -113,4 +113,41 @@ test('checkOfficialWorld: missing volumes warn; implausible ones stop the publis
   // a wrong series or unit: barrels a day read as thousands, bcf read as bcm
   assert.equal(checkOfficialWorld({ code: 'WORL', liquidsKbd: 103, gasBcm: 4100 })[0].code, 'official-off');
   assert.equal(checkOfficialWorld({ code: 'WORL', liquidsKbd: 103000, gasBcm: 145000 })[0].level, 'error');
+});
+
+const ref = (id, country, cap, active = true, type = 'refinery') => ({ id, name: id, country, type, cap, active });
+
+test('checkRefineries: above the reference is an error, below a warning, accepted ranges are known', () => {
+  const rows = [ref('a', 'CA', 4300), ref('b', 'FR', 1100), ref('c', 'IN', 800), ref('d', 'BR', 2400), ref('e', 'BR', 900, false)];
+  const out = checkRefineries(rows, { reference: { CA: 1900, FR: 1150, IN: 5200, BR: 2300 }, tolerance: [0.5, 1.4], countries: { IN: { min: 0.1, max: 0.3, why: 'OGIM lists few of India’s refineries' } } });
+  const by = Object.fromEntries(out.map((f) => [f.code + ':' + f.text.slice(0, 6), f.level]));
+  assert.equal(out.find((f) => f.text.startsWith('Canada') || f.text.includes('CA')).level, 'error');
+  assert.equal(out.filter((f) => f.level === 'error').length, 1);
+  assert.equal(out.find((f) => f.text.includes('IN')).level, 'known');
+  assert.ok(!out.some((f) => f.text.includes('BR')), JSON.stringify(by)); // the closed one does not count
+});
+
+test('checkFacilityCaps: flows no terminal or refinery has', () => {
+  const out = checkFacilityCaps([ref('Milford', 'US', 95000, true, 'terminal'), ref('Ulsan', 'KR', 880), ref('Big', 'XX', 2400)]);
+  assert.deepEqual(out.map((f) => f.level), ['error', 'error']);
+});
+
+test('checkCompanyCountries: a company with more in a country than the country produces', () => {
+  const official = new Map([['IR', 9000], ['NO', 4200]]);
+  const out = checkCompanyCountries([{ name: 'NIOC', byCountry: new Map([['IR', 12500]]) }, { name: 'Equinor', byCountry: new Map([['NO', 1400]]) }], official, { max: 1.1 });
+  assert.equal(out.length, 1);
+  assert.match(out[0].text, /NIOC/);
+  assert.equal(out[0].level, 'warning');
+});
+
+test('checkShares: owners of a field above 100 %', () => {
+  const out = checkShares([{ name: 'A', fields: [{ id: 'f1', name: 'F1', share: 60 }] }, { name: 'B', fields: [{ id: 'f1', name: 'F1', share: 60 }, { id: 'f2', name: 'F2', share: 100 }] }]);
+  assert.equal(out.length, 1);
+  assert.match(out[0].text, /F1.*120/);
+});
+
+test('checkCompanyCountries: a country whose field estimates are an accepted deviation gives a known finding', () => {
+  const out = checkCompanyCountries([{ name: 'CNPC', byCountry: new Map([['SS', 276]]) }], new Map([['SS', 140]]), { max: 1.1, known: new Map([['SS', 'estimates from before the war']]) });
+  assert.equal(out[0].level, 'known');
+  assert.match(out[0].text, /before the war/);
 });
