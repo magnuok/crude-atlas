@@ -19,7 +19,8 @@
  * Caveats baked into the output (also written to summary.note / field note):
  *   - production is ONE annual estimate per field (reference year varies), spread evenly over
  *     12 months so the app's charts and "last 12 months" figures work; it is not a time series
- *   - no wellbores, licences or reserves
+ *   - no wellbores or licences; reserves only where GEM's GOGET workbook has them (scripts/gogetReserves.mjs),
+ *     in the class and year of the source GEM cites – shown per field, never summed
  *
  * Usage: node scripts/fetch-gem.mjs <region> | all   (regions: see scripts/gem-regions.mjs; `npm run fetch:gem` builds all)
  *
@@ -39,6 +40,7 @@ import { GEM_REGIONS } from './gem-regions.mjs';
 import { areaOf, nationalCountryNames } from './sources.mjs';
 import { fieldParts, overlapOf } from './overlaps.mjs';
 import { aerFields, oilSands, operatorName } from './aer.mjs';
+import { loadGogetReserves } from './gogetReserves.mjs';
 
 export { GEM_REGIONS };
 /** Countries covered by an enabled national regulator source (scripts/sources.mjs) instead of GEM. */
@@ -241,6 +243,10 @@ async function buildRegion(regionId) {
   if (allUnits.some((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && carvedOut(f))) log(`left ${allUnits.filter((f) => f.geometry && acceptedInRegion(f.properties.CountriesOrAreas) && carvedOut(f)).length} offshore units to a national area source`);
   // Canada: the oil sands production reported to the AER replaces GEM's estimates
   const aer = REGION.id === 'ca' ? await canadaOilSands(units) : null;
+  const gogetReserves = loadGogetReserves();
+  const reservesSource = `Global Energy Monitor (GOGET${gogetReserves.release ? `, ${gogetReserves.release}` : ''})`;
+  const reservesOf = (unitId) => (unitId && gogetReserves.units[unitId]) || null;
+  let withReserves = 0;
   // the areas feed and the points feed are disjoint (points only for units without an outline), but be safe
   const seenProject = new Set();
   const seenId = new Map();
@@ -257,6 +263,7 @@ async function buildRegion(regionId) {
     if (aer?.replaced.has(p)) continue; // an oil sands mine, added from the AER below
 
     const reported = aer?.insitu.get(p);
+    if (reservesOf(p.ProjectID)) withReserves++;
     // ids follow GEM's names (overlaps.mjs and links use them); an AER scheme is shown under its own name
     const gemName = fieldName(p.PipelineName);
     const name = reported?.scheme.name || gemName;
@@ -332,6 +339,7 @@ async function buildRegion(regionId) {
       description: [],
       images: [],
       reserves: null,
+      ...(reservesOf(p.ProjectID) && { reportedReserves: { source: reservesSource, items: reservesOf(p.ProjectID) } }),
       licensees: owners.map((o) => ({ company: o.company, share: o.share ?? 0, sdfi: null })),
       operators: operator ? [{ company: operator, from: null, to: null }] : [],
       statusHistory: p.Status && p.Status !== 'not found' ? [{ status: p.Status, from: null, to: null }] : [],
@@ -341,6 +349,7 @@ async function buildRegion(regionId) {
   }
   for (const m of aer?.mines ?? []) addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYears });
   markSubunits(fieldFeatures, fieldInfo, fieldDocs);
+  if (withReserves) log(`reserves from ${reservesSource} for ${withReserves} fields`);
   for (const doc of fieldDocs) await write(`fields/${doc.npdid}.json`, doc);
   log(`fields: ${fieldFeatures.length} (${fieldFeatures.filter((f) => f.properties.oe12 > 0).length} with production, reference years ${[...refYears].sort().join('/')})`);
   await write('fields.geojson', fc(fieldFeatures));
