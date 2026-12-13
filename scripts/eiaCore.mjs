@@ -1,17 +1,17 @@
 /**
  * Physical production volumes from EIA's International Energy Statistics bulk file (INTL.zip): one JSON series a
  * line, ids INTL.<product>-<activity>-<area>-<unit>.<A|M>. Plain functions, tested in eia.test.mjs.
- *   53-1 TBPD  total petroleum and other liquids production (crude, condensate, NGL, biofuels, refinery gain) –
+ *   53-1 TBPD  petroleum and other liquids production (crude, condensate, NGL, biofuels, refinery gain) –
  *              the definition of the IEA's and OPEC's "world oil supply"
- *   55-1 TBPD  crude oil including lease condensate production
+ *   57-1 TBPD  crude oil including lease condensate production (55-1 is crude, NGPL and other liquids)
  *   26-1 BCM   dry natural gas production (BCF when there is no BCM series)
  * The series name must say what the id should mean, so a renumbered product is left out instead of misread.
  */
 const BCM_PER_BCF = 0.0283168466;
 const KINDS = {
-  '53-1': { key: 'liquids', name: /total petroleum and other liquids/i },
-  '55-1': { key: 'crude', name: /crude oil,? including lease condensate/i },
-  '26-1': { key: 'gas', name: /dry natural gas/i },
+  '53-1': { key: 'liquids', name: /^petroleum and other liquids production/i },
+  '57-1': { key: 'crude', name: /^crude oil including lease condensate production/i },
+  '26-1': { key: 'gas', name: /^dry natural gas production/i },
 };
 
 const value = (v) => (typeof v === 'number' ? v : Number(v));

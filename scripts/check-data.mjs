@@ -64,7 +64,7 @@ const findings = [
 ];
 const totals = {
   world: `World: ${have.toFixed(1)} Mboe/d from ${producing.length} producing fields in ${ours.size} countries; reference (EIA) ${want.toFixed(1)} Mboe/d`,
-  official: energy.world?.liquidsKbd ? `Official (EIA), shown in the panel: ${((energy.world.liquids12Kbd ?? energy.world.liquidsKbd) / 1000).toFixed(1)} Mb/d oil and other liquids (${energy.world.liquids12To ?? energy.world.liquidsYear}), ${energy.world.gasBcm} bcm dry gas (${energy.world.gasYear})` : 'Official (EIA): no world volumes',
+  official: energy.world?.liquidsKbd ? `Official (EIA), shown in the panel: ${((energy.world.liquids12Kbd ?? energy.world.liquidsKbd) / 1000).toFixed(1)} Mb/d oil and other liquids (${energy.world.liquids12To ?? energy.world.liquidsYear}), ${Math.round(energy.world.gasBcm)} bcm dry gas (${energy.world.gasYear})` : 'Official (EIA): no world volumes',
   stale: `Estimates from ${baseline.staleYear} or earlier: ${mboed(stale).toFixed(1)} Mboe/d (${((stale / (counted || 1)) * 100).toFixed(0)} % of the total)`,
 };
 

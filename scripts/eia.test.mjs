@@ -30,12 +30,12 @@ test('last12: average of the twelve months to the newest one', () => {
 
 test('volumes: liquids (annual and 12 months), crude and dry gas per area; world under WORL', () => {
   const v = volumes([
-    s('INTL.53-1-WORL-TBPD.A', 'Total petroleum and other liquids production, World, Annual', [['2024', 102000], ['2025', 103500]]),
-    s('INTL.53-1-WORL-TBPD.M', 'Total petroleum and other liquids production, World, Monthly', months('2026-08', 12, 104000)),
-    s('INTL.55-1-WORL-TBPD.A', 'Crude oil including lease condensate production, World, Annual', [['2025', 84000]]),
+    s('INTL.53-1-WORL-TBPD.A', 'Petroleum and other liquids production, World, Annual', [['2024', 102000], ['2025', 103500]]),
+    s('INTL.53-1-WORL-TBPD.M', 'Petroleum and other liquids production, World, Monthly', months('2026-08', 12, 104000)),
+    s('INTL.57-1-WORL-TBPD.A', 'Crude oil including lease condensate production, World, Annual', [['2025', 84000]]),
     s('INTL.26-1-WORL-BCM.A', 'Dry natural gas production, World, Annual', [['2024', 4100]]),
     s('INTL.26-1-NOR-BCF.A', 'Dry natural gas production, Norway, Annual', [['2024', 4000]]),
-    s('INTL.53-1-NOR-TBPD.A', 'Total petroleum and other liquids production, Norway, Annual', [['2025', 2050]]),
+    s('INTL.53-1-NOR-TBPD.A', 'Petroleum and other liquids production, Norway, Annual', [['2025', 2050]]),
   ]);
   assert.deepEqual(v.get('WORL'), { liquidsKbd: 103500, liquidsYear: 2025, liquids12Kbd: 104000, liquids12To: '2026-08', crudeKbd: 84000, crudeYear: 2025, gasBcm: 4100, gasYear: 2024 });
   const no = v.get('NOR');
@@ -57,5 +57,10 @@ test('volumes: a series whose name is not what the id should mean is left out', 
     s('INTL.53-1-NOR-TBPD.A', 'Refinery processing gain, Norway, Annual', [['2025', 10]]),
     s('INTL.53-2-NOR-TBPD.A', 'Total petroleum and other liquids consumption, Norway, Annual', [['2025', 200]]),
   ]);
+  assert.equal(v.get('NOR'), undefined);
+});
+
+test('volumes: crude, NGL and other liquids (55-1) is not the crude figure', () => {
+  const v = volumes([s('INTL.55-1-NOR-TBPD.A', 'Crude oil, NGPL, and other liquids production, Norway, Annual', [['2025', 2000]])]);
   assert.equal(v.get('NOR'), undefined);
 });

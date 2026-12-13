@@ -53,7 +53,7 @@ export async function build() {
   let series = 0, latestYear = 0;
   const volumeSeries = [];
   for (const line of text.split('\n')) {
-    if (/"series_id":\s*"INTL\.(53-1|55-1|26-1)-/.test(line)) volumeSeries.push(JSON.parse(line));
+    if (/"series_id":\s*"INTL\.(53-1|57-1|26-1)-/.test(line)) volumeSeries.push(JSON.parse(line));
     if (!line.includes('-QBTU.A"')) continue;
     const s = JSON.parse(line);
     const m = String(s.series_id ?? '').match(/^INTL\.(\d+-\d+)-([A-Z]{3})-QBTU\.A$/);

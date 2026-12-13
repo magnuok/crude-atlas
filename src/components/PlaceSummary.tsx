@@ -61,7 +61,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
           </div>
           <p className="small muted">
             Official production ({energy!.source}): oil and other liquids, {stats.oilPeriod ?? '–'}; dry gas, {stats.gasPeriod ?? '–'}.{' '}
-            {producing.length > 0 && <>The fields in the data{world && ` (${fmt(countries, 0)} countries)`} produce {kboe(totalKboed)} of oil and gas{cover && (cover.above ? ' – more than the official total (gross gas, older estimates)' : ` – ${cover.pct} % of the official ${kboe(stats.kboed)}`)}.</>}
+            {producing.length > 0 && <>The fields in the data{world && ` (${fmt(countries, 0)} countries)`} produce {kboe(totalKboed)} of oil and gas{cover && (cover.above ? ' – more than the official total (estimates from other years, gas before processing)' : ` – ${cover.pct} % of the official ${kboe(stats.kboed)}`)}.</>}
           </p>
         </>
       ) : producing.length === 0 ? (
