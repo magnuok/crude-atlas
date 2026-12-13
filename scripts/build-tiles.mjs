@@ -109,10 +109,11 @@ const RANKED = {
           (/SATELLITE-DETECTED/i.test(String(p.type ?? '')) ? 0 : 10),
   },
   // diameter in inches; named trunk lines and long lines first
-  // none at world zoom (z 0–2: the basins tell that story); from z 3 every tile – every continent – has its own top
-  // lines: a handful of trunk lines at region zoom (a z 3 tile is half the US), more on each step closer.
+  // none at world zoom (z 0–2: the basins tell that story); from z 3 a handful of trunk lines per quarter tile
+  // (counted on the next zoom's grid: a z 3 tile runs from the North Sea to the Volga, and the long Russian lines
+  // would take every slot), more on each step closer – 16 per quarter = 64 a tile from z 5.
   // Planned and proposed lines are hidden on the map unless "Shut down" is on: they take no ranking slot.
-  pipelines: { perTile: (z) => (z <= 3 ? 16 : z === 4 ? 32 : 64), minZoom: 3, maxZoom: 7, unranked: (p) => String(p.phase ?? '').toUpperCase() !== 'IN SERVICE', unrankedMinzoom: 6, score: (p, b) => (Number(p.dimension) || 0) + (p.label ? 40 : 0) + Math.min(60, Math.hypot(b[2] - b[0], b[3] - b[1]) * 10) },
+  pipelines: { perTile: (z) => (z <= 3 ? 5 : z === 4 ? 8 : 16), finer: 1, minZoom: 3, maxZoom: 7, unranked: (p) => String(p.phase ?? '').toUpperCase() !== 'IN SERVICE', unrankedMinzoom: 6, score: (p, b) => (Number(p.dimension) || 0) + (p.label ? 40 : 0) + Math.min(60, Math.hypot(b[2] - b[0], b[3] - b[1]) * 10) },
   // flared volume (million m³ in the latest year)
   flares: { perTile: 40, maxZoom: 7, score: (p) => Number(p.latest) || 0 },
   // Mt CO₂e in the latest year
@@ -135,14 +136,15 @@ function hash(id) {
   return (h >>> 0) / 4294967296;
 }
 
-/** items: { score, lon, lat, id } → minimum zoom per item (same order). perTile: a number, or one per zoom. */
-function rankedMinzooms(items, { perTile, maxZoom, minZoom = 0 }) {
+/** items: { score, lon, lat, id } → minimum zoom per item (same order). perTile: a number, or one per zoom;
+ * finer: count per tile of a closer zoom's grid (1 = per quarter tile). */
+function rankedMinzooms(items, { perTile, maxZoom, minZoom = 0, finer = 0 }) {
   const out = new Array(items.length).fill(maxZoom);
   const order = items.map((it, i) => ({ i, s: it.score + hash(it.id) * 1e-6 })).sort((a, b) => b.s - a.s);
   for (let z = minZoom; z < maxZoom; z++) {
     const taken = new Map(); // tile → features ranked so far (all of them, also those already in)
     for (const { i } of order) {
-      const k = tileOf(items[i].lon, items[i].lat, z);
+      const k = tileOf(items[i].lon, items[i].lat, z + finer);
       const c = taken.get(k) ?? 0;
       if (c >= (typeof perTile === 'function' ? perTile(z) : perTile)) continue;
       taken.set(k, c + 1);
