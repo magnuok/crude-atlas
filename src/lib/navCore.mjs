@@ -66,3 +66,51 @@ export function stateFromParams(params, fallback) {
     stats: /^[a-z]+$/.test(params.get('stats') ?? '') ? params.get('stats') : null,
   };
 }
+
+/**
+ * Writes the panel's URL into the browser's history without ever failing the app. Safari and Firefox throw a
+ * SecurityError after about 100 history calls in 10 s – dragging the timeline replaced the URL once per year, and the
+ * error, thrown in a React effect, unmounted the whole app (a blank screen). A run of replaces is therefore written
+ * once at its start and once when it has settled (`interval` ms without a new one); a push is written at once, after
+ * any replace still waiting; and a call the browser refuses is ignored – the URL catches up with the next write.
+ * `freshen(url)` brings a URL up to date as it is written (the map keeps its camera in the hash meanwhile).
+ */
+export function createUrlWriter(h, { interval = 300, now = () => Date.now(), setTimeout: setT = globalThis.setTimeout, clearTimeout: clearT = globalThis.clearTimeout, freshen = (url) => url } = {}) {
+  let last = -Infinity;
+  let pending = null;
+  let timer = null;
+  const write = (kind, state, url) => {
+    try {
+      if (kind === 'push') h.pushState(state, '', freshen(url));
+      else h.replaceState(state, '', freshen(url));
+    } catch {
+      /* refused (too many calls): the next write brings the URL up to date */
+    }
+    last = now();
+  };
+  const cancel = () => {
+    if (timer) clearT(timer);
+    timer = null;
+    pending = null;
+  };
+  const flush = () => {
+    const p = pending;
+    cancel();
+    if (p) write('replace', p.state, p.url);
+  };
+  return {
+    replace(state, url) {
+      if (!pending && now() - last >= interval) return write('replace', state, url);
+      pending = { state, url };
+      if (timer) clearT(timer);
+      timer = setT(flush, interval);
+    },
+    push(state, url) {
+      flush();
+      write('push', state, url);
+    },
+    /** drop a replace still waiting – the browser has moved to another entry (back / forward) */
+    cancel,
+    flush,
+  };
+}
