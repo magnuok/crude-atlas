@@ -85,6 +85,18 @@ function unzip(buf, match) {
 
 export const splitCountries = (s) => String(s ?? '').split(/;\s*|,\s*/).map((c) => c.trim()).filter(Boolean);
 const ALL_GEM_COUNTRIES = new Set(Object.values(GEM_REGIONS).flatMap((r) => Object.keys(r.countries)));
+const GEM_REGION_OF = new Map(Object.entries(GEM_REGIONS).flatMap(([id, r]) => Object.keys(r.countries).map((c) => [c, id])));
+
+/**
+ * The one GEM region that shows a pipeline crossing regions: its start country's, else the first listed country's
+ * with a region. null for pipelines touching a country with a national source – those follow the national
+ * sources' own rule (matchers' `exclude`).
+ */
+export function pipelineOwner(p) {
+  const countries = [p.StartCountryOrArea, p.CountriesOrAreas, p.EndCountryOrArea].flatMap(splitCountries);
+  if (countries.some((c) => NATIONAL_SOURCE_COUNTRIES.has(c))) return null;
+  return countries.map((c) => GEM_REGION_OF.get(c)).find(Boolean) ?? null;
+}
 
 /** "Saudi Arabian Oil Co [100.0%]; TotalEnergies SE [30.0%]" → [{company, share}] */
 export function parseOwners(s) {
@@ -460,6 +472,9 @@ export async function gemPipelines(REGION, { exclude = NATIONAL_SOURCE_COUNTRIES
     for (const f of j.features) {
       const p = f.properties;
       if (!f.geometry || !acceptedInRegion(p.CountriesOrAreas, p.StartCountryOrArea, p.EndCountryOrArea)) continue;
+      // a pipeline between two GEM regions is shown once, by the region that owns it
+      const owner = pipelineOwner(p);
+      if (owner && owner !== REGION.id) continue;
       vocab.Fuel.add(p.Fuel);
       vocab.Status.add(p.Status);
       let id = slug(`${p.PipelineName ?? ''} ${p.SegmentName ?? ''}`) || slug(p.ProjectID ?? '');
