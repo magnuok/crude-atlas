@@ -9,6 +9,8 @@
  *   INTL.4415-2-<ISO3>-QBTU.A  total energy consumption from petroleum and other liquids
  *   INTL.4413-1-<ISO3>-QBTU.A  total energy production from natural gas
  *   INTL.4413-2-<ISO3>-QBTU.A  total energy consumption from natural gas
+ * …and the physical volumes the panel shows as official production (scripts/eiaCore.mjs): liquids in kb/d
+ * (annual and the last 12 months), crude and condensate in kb/d, dry gas in bcm – per country and for the world.
  * Until Dec 2026 this came from Our World in Data (Energy Institute Statistical Review), whose terms do
  * not allow commercial reuse without permission – see docs/LICENSING.md.
  */
@@ -16,6 +18,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { dataDir, makeLog, round, runIfMain } from './lib.mjs';
+import { volumes } from './eiaCore.mjs';
 import { zipEntries } from './xlsx.mjs';
 
 const OUT = dataDir('countries.json');
@@ -48,7 +51,9 @@ export async function build() {
   const text = await bulkFile();
   const countries = new Map();
   let series = 0, latestYear = 0;
+  const volumeSeries = [];
   for (const line of text.split('\n')) {
+    if (/"series_id":\s*"INTL\.(53-1|55-1|26-1)-/.test(line)) volumeSeries.push(JSON.parse(line));
     if (!line.includes('-QBTU.A"')) continue;
     const s = JSON.parse(line);
     const m = String(s.series_id ?? '').match(/^INTL\.(\d+-\d+)-([A-Z]{3})-QBTU\.A$/);
@@ -73,6 +78,11 @@ export async function build() {
   // …and historical entities (East Germany, USSR …) that stopped reporting long ago
   const current = (c) => Math.max(...Object.entries(c).filter(([k]) => k.endsWith('Year')).map(([, v]) => v)) >= 2000;
   const list = [...countries.values()].filter(current).filter((c) => !/^(World|OPEC|Non-OPEC|OECD|Non-OECD|Africa|Asia|Europe|Eurasia|Middle East|.*America|Australia and Oceania|IEO|.*Union|Persian Gulf|Former)/i.test(c.name));
+  const vol = volumes(volumeSeries);
+  for (const c of list) Object.assign(c, vol.get(c.code));
+  const world = vol.get('WORL');
+  if (!world?.liquidsKbd || !world?.gasBcm) log(`::warning::no world oil or gas volumes in ${URL} (${volumeSeries.length} volume series) – the panel falls back to the sum of the fields`);
+  else log(`world: ${world.liquids12Kbd ?? world.liquidsKbd} kb/d liquids (${world.liquids12To ?? world.liquidsYear}), ${world.gasBcm} bcm gas (${world.gasYear}); volumes for ${list.filter((c) => c.liquidsKbd || c.gasBcm).length} countries`);
   const snapshot = {
     source: 'U.S. Energy Information Administration (EIA), International Energy Statistics',
     sourceUrl: 'https://www.eia.gov/international/data/world',
@@ -80,6 +90,8 @@ export async function build() {
     fetchedAt: new Date().toISOString(),
     unit: 'TWh/year',
     note: 'Latest available annual values (EIA "total energy production/consumption from petroleum and other liquids / natural gas", quadrillion Btu converted to TWh). Reference years can differ by country and series; oil and gas are energy-equivalent totals, not physical volumes.',
+    volumes: 'liquidsKbd: total petroleum and other liquids production (crude, condensate, NGL, biofuels, refinery gain), thousand barrels a day; liquids12Kbd: its average over the 12 months to liquids12To; crudeKbd: crude oil including lease condensate; gasBcm: dry natural gas production, billion cubic metres a year.',
+    world: world ? { code: 'WORL', name: 'World', ...world } : null,
     countries: list.sort((a, b) => a.name.localeCompare(b.name)),
   };
   await mkdir(path.dirname(OUT), { recursive: true });

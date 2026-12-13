@@ -88,3 +88,39 @@ export function metricsFor(where, fields) {
   const base = ['equity12', 'operated12'];
   return where === 'c:NO' && fields && reservesAvailable(fields) ? [...base, 'remainingNet'] : base;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** kboe/d of one bcm a year: 1 bcm of gas = 1 million Sm³ o.e. (the Norwegian convention the field data uses) */
+const KBOED_PER_BCM = 6.2898e3 / 365;
+
+/**
+ * A country's or the world's production from official statistics (EIA, countries.json): oil as all liquids
+ * (kb/d, the last 12 months when EIA has them monthly, else its latest year), dry gas (bcm/yr), both together
+ * in kboe/d, and each as a share of the world. null when EIA has neither.
+ */
+export function officialProduction(e, world) {
+  if (!e) return null;
+  const oilKbd = e.liquids12Kbd ?? e.liquidsKbd ?? null;
+  const gasBcm = e.gasBcm ?? null;
+  if (oilKbd == null && gasBcm == null) return null;
+  const oilPeriod = e.liquids12Kbd != null ? `12 months to ${MONTHS[Number(e.liquids12To.slice(5)) - 1]} ${e.liquids12To.slice(0, 4)}` : e.liquidsYear != null ? String(e.liquidsYear) : null;
+  const isWorld = !world || e === world || e.code === world.code;
+  const wOil = world?.liquids12Kbd ?? world?.liquidsKbd;
+  const share = (v, w) => (isWorld || v == null || !w ? null : Math.round((v / w) * 1000) / 1000);
+  return {
+    oilKbd,
+    oilPeriod,
+    gasBcm,
+    gasPeriod: e.gasYear != null ? String(e.gasYear) : null,
+    kboed: (oilKbd ?? 0) + (gasBcm ?? 0) * KBOED_PER_BCM,
+    oilShare: share(oilKbd, wOil),
+    gasShare: share(gasBcm, world?.gasBcm),
+  };
+}
+
+/** The field data's production as a share of the official total; `above` when it is more than 5 % over it. */
+export function fieldCoverage(fieldKboed, officialKboed) {
+  if (!(officialKboed > 0)) return null;
+  const r = fieldKboed / officialKboed;
+  return { pct: Math.round(r * 100), above: r > 1.05 };
+}

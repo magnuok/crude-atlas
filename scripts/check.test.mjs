@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, duplicateCandidates, checkDuplicates, errorsIn, report, snapshotProblems } from './checkCore.mjs';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, duplicateCandidates, checkDuplicates, errorsIn, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
 const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
@@ -104,4 +104,13 @@ test('a source snapshot: far fewer features, an older cutoff or a production jum
   assert.match(snapshotProblems(prev, { counts: { fields: 100 }, productionCutoff: '2026-10', production: 500 })[0], /production rose/);
   // a snapshot from before production was recorded has nothing to compare
   assert.deepEqual(snapshotProblems({ counts: {} }, { counts: {}, production: 500 }), []);
+});
+
+test('checkOfficialWorld: missing volumes warn; implausible ones stop the publish', () => {
+  assert.deepEqual(checkOfficialWorld({ code: 'WORL', liquidsKbd: 103000, liquids12Kbd: 104000, gasBcm: 4100 }), []);
+  assert.equal(checkOfficialWorld(null)[0].level, 'warning');
+  assert.equal(checkOfficialWorld({ code: 'WORL', gasBcm: 4100 })[0].level, 'warning');
+  // a wrong series or unit: barrels a day read as thousands, bcf read as bcm
+  assert.equal(checkOfficialWorld({ code: 'WORL', liquidsKbd: 103, gasBcm: 4100 })[0].code, 'official-off');
+  assert.equal(checkOfficialWorld({ code: 'WORL', liquidsKbd: 103000, gasBcm: 145000 })[0].level, 'error');
 });

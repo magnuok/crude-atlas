@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, REPORTED_REGIONS } from '../src/lib/placeCore.mjs';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS } from '../src/lib/placeCore.mjs';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };
@@ -73,4 +73,36 @@ test('metricsFor drops reserves outside Norway', () => {
   // reserves are company totals for the whole shelf: not shown as if they were a basin's or an area's
   assert.deepEqual(metricsFor('b:north-sea', [no]), ['equity12', 'operated12']);
   assert.deepEqual(metricsFor('view', [no, gb]), ['equity12', 'operated12']);
+});
+
+const worldE = { code: 'WORL', liquidsKbd: 103000, liquidsYear: 2025, liquids12Kbd: 104000, liquids12To: '2026-08', gasBcm: 4000, gasYear: 2024 };
+
+test('officialProduction: oil from the last 12 months when EIA has them, gas a year, shares of the world', () => {
+  const nor = { code: 'NOR', liquidsKbd: 2000, liquidsYear: 2025, liquids12Kbd: 2080, liquids12To: '2026-08', gasBcm: 120, gasYear: 2024 };
+  const o = officialProduction(nor, worldE);
+  assert.equal(o.oilKbd, 2080);
+  assert.equal(o.oilPeriod, '12 months to Aug 2026');
+  assert.equal(o.gasBcm, 120);
+  assert.equal(o.gasPeriod, '2024');
+  assert.equal(o.oilShare, 0.02);
+  assert.equal(o.gasShare, 0.03);
+  // gas as oil equivalent: 1 bcm = 1 million Sm³ o.e. a year
+  assert.equal(Math.round(o.kboed), Math.round(2080 + (120 * 6.2898e3) / 365));
+});
+
+test('officialProduction: the annual figure without monthly data; the world has no share; nothing without figures', () => {
+  const o = officialProduction({ code: 'X', liquidsKbd: 50, liquidsYear: 2024 }, worldE);
+  assert.equal(o.oilPeriod, '2024');
+  assert.equal(o.gasBcm, null);
+  assert.equal(o.gasShare, null);
+  assert.equal(officialProduction(worldE, worldE).oilShare, null);
+  assert.equal(officialProduction({ code: 'Y' }, worldE), null);
+  assert.equal(officialProduction(null, worldE), null);
+});
+
+test('fieldCoverage: share of the official total; above it beyond 5 %', () => {
+  assert.deepEqual(fieldCoverage(900, 1000), { pct: 90, above: false });
+  assert.deepEqual(fieldCoverage(1040, 1000), { pct: 104, above: false });
+  assert.deepEqual(fieldCoverage(1200, 1000), { pct: 120, above: true });
+  assert.equal(fieldCoverage(10, 0), null);
 });
