@@ -18,14 +18,13 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { dataDir, makeLog, round, runIfMain } from './lib.mjs';
-import { volumes } from './eiaCore.mjs';
+import { TWH_PER_QUAD, volumes } from './eiaCore.mjs';
 import { zipEntries } from './xlsx.mjs';
 
 const OUT = dataDir('countries.json');
 const log = makeLog('countries');
 const URL = 'https://www.eia.gov/opendata/bulk/INTL.zip';
 const CACHE = path.resolve('.cache/eia/INTL.zip');
-const TWH_PER_QUAD = 293.071;
 const SERIES = {
   '4415-1': ['oilProductionTwh', 'oilProductionYear'],
   '4415-2': ['oilConsumptionTwh', 'oilConsumptionYear'],
@@ -33,8 +32,8 @@ const SERIES = {
   '4413-2': ['gasConsumptionTwh', 'gasConsumptionYear'],
 };
 
-/** The bulk file is ~25 MB and changes a few times a year: re-download when older than a week. */
-async function bulkFile() {
+/** The bulk file is ~25 MB and changes a few times a year: re-download when older than a week. Also used by fetch-history.mjs. */
+export async function bulkFile() {
   const fresh = existsSync(CACHE) && Date.now() - (await stat(CACHE)).mtimeMs < 7 * 86400e3;
   if (!fresh) {
     log('downloading', URL);

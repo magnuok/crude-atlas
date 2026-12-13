@@ -17,7 +17,7 @@ const WORLD: Record<string, Credit[]> = {
     { name: 'Energy Institute Statistical Review of World Energy', url: 'https://www.energyinst.org/statistical-review' },
     { name: 'Natural Earth', url: 'https://www.naturalearthdata.com/', licence: 'public domain' },
   ],
-  history: [{ name: 'Our World in Data', url: 'https://ourworldindata.org/energy', licence: 'CC BY 4.0' }, EIA],
+  history: [EIA, { name: 'Our World in Data', url: 'https://ourworldindata.org/energy', licence: 'CC BY 4.0' }],
 };
 
 export function creditsOf(source: DataSource, entry?: ManifestEntry): Credit[] {
