@@ -31,6 +31,8 @@ import StarButton from './components/StarButton';
 import { useMine } from './lib/mine';
 import type { SavedItem } from './lib/mineCore.mjs';
 import { niceName } from './lib/names.mjs';
+import Tour from './components/Tour';
+import { TOUR_STEP_MS, stepTour, tourStops } from './lib/tourCore.mjs';
 import { compass as compassPoint, formatKm, useGeolocation, type NearbyItem } from './lib/nearby';
 import { useCompass } from './lib/compass';
 import { requestNotifications, useProximityAlerts } from './lib/proximity';
@@ -130,6 +132,8 @@ const TAB_ICONS: Record<Tab, React.ReactNode> = {
   companies: svg(<><rect x="4" y="3" width="10" height="18" rx="1" /><path d="M14 9h6v12h-6M7 7h4M7 11h4M7 15h4" /></>),
   more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
 };
+const TourIcon = () => svg(<><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" /></>);
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const GearIcon = () => svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>);
 /** What a saved feature is, in Mine */
 const KIND_NAMES: Record<string, string> = { field: 'Field', discovery: 'Discovery', facility: 'Facility', pipeline: 'Pipeline', wellbore: 'Wellbore', licence: 'Licence', flare: 'Gas flaring site', emission: 'Emission site' };
@@ -256,6 +260,10 @@ export default function App() {
   /** what the user saved (Mine), on this device */
   const mine = useMine();
   const minesHas = (kind: SavedItem['kind']) => mine.items.some((x) => x.kind === kind);
+  /** the Tour: which stop, playing or paused; null when not touring. ?tour starts it once the basins are in. */
+  const [tour, setTour] = useState<{ i: number; playing: boolean } | null>(null);
+  const tourOnLoad = useRef(params.has('tour'));
+  const touring = !!tour;
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
   const sheet = useSheet(mobile, deepLink ? 'half' : 'peek');
@@ -266,7 +274,7 @@ export default function App() {
     if (open) ensureSheet('half');
   }, [ensureSheet]);
   const panelOpen = mobile || panelOpenDesktop;
-  const leftInset = mobile ? 0 : RAIL_W + (panelOpen ? PANEL_W + 12 : 0);
+  const leftInset = mobile || touring ? 0 : RAIL_W + (panelOpen ? PANEL_W + 12 : 0);
   /** Bumped when a data snapshot was rebuilt from Settings – everything derived from public/data reloads. */
   const [dataVersion, setDataVersion] = useState(0);
   // supplementary layer sources from the manifest; the user can switch each one off (layers.sources)
@@ -597,6 +605,54 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [historyOn, timelineFrom, timelineTo]);
+  // --- Tour ----------------------------------------------------------------------------------------
+  const stops = useMemo(() => (basins ? tourStops(basins.basins, { world: worldBbox() }) : []), [basins]);
+  const startTour = useCallback(() => {
+    if (stops.length < 2) return;
+    setLayersOpenDesktop(false);
+    setMenuOpen(false);
+    setHover(null);
+    setTour({ i: 0, playing: true });
+  }, [stops.length]);
+  const endTour = useCallback(() => {
+    setTour(null);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (tourOnLoad.current && stops.length >= 2) {
+      tourOnLoad.current = false;
+      startTour();
+    }
+  }, [stops.length, startTour]);
+  // fly to the stop: the whole world first, then each basin
+  useEffect(() => {
+    if (!tour) return;
+    const stop = stops[tour.i];
+    if (!stop) return;
+    if (stop.world) setFlyTo({ ...worldFly(), instant: reducedMotion() });
+    else setFlyTo({ bbox: stop.bbox, key: Date.now(), instant: reducedMotion() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tour?.i, touring]);
+  useEffect(() => {
+    if (!tour?.playing || stops.length < 2) return;
+    const t = window.setTimeout(() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x)), TOUR_STEP_MS);
+    return () => window.clearTimeout(t);
+  }, [tour?.i, tour?.playing, stops.length]);
+  useEffect(() => {
+    if (!touring) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') endTour();
+      else if (e.key === 'ArrowRight') setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x));
+      else if (e.key === 'ArrowLeft') setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, -1) } : x));
+      else if (e.key === ' ') {
+        e.preventDefault();
+        setTour((x) => (x ? { ...x, playing: !x.playing } : x));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [touring, endTour, stops.length]);
+
   const openTab = (next: Tab) => {
     setTab(next);
     setOverlay(null);
@@ -1051,7 +1107,7 @@ export default function App() {
   return (
     <div
       ref={sheet.rootRef}
-      className={`app theme-${layers.basemap}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
+      className={`app theme-${layers.basemap}${touring ? ' touring' : ''}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
       style={(mobile ? { '--sheet-h': `${sheet.height}px` } : { '--map-left': `${leftInset}px` }) as unknown as React.CSSProperties}
     >
       <MapView
@@ -1107,6 +1163,11 @@ export default function App() {
               </button>
             );
           })}
+          <span className="rail-sep" aria-hidden />
+          <button className="rail-btn" onClick={startTour} disabled={stops.length < 2} title="Tour: the world's largest oil & gas basins, one after another (T)">
+            <TourIcon />
+            <span>Tour</span>
+          </button>
           <button className={`rail-btn rail-bottom${menuOpen ? ' on' : ''}`} onClick={toggleSettings} title="Settings, feedback and about the data" aria-expanded={menuOpen}>
             <GearIcon />
             <span>Settings</span>
@@ -1199,7 +1260,7 @@ export default function App() {
             <FeatureDetail star={featureStar(selected)} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
-              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} />
+              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} />
             </div>
           ) : tab === 'explore' && lens === 'history' ? (
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
@@ -1357,7 +1418,22 @@ export default function App() {
         </div>
       )}
 
-      {hover && (
+      {/* over the map while touring: a click or tap anywhere ends the tour, and the map can't be dragged off course */}
+      {tour && <div className="tour-catcher" onClick={endTour} aria-hidden />}
+      {tour && stops[tour.i] && (
+        <Tour
+          stop={stops[tour.i]}
+          index={tour.i}
+          count={stops.length}
+          playing={tour.playing}
+          onPrev={() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, -1) } : x))}
+          onNext={() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x))}
+          onPlay={() => setTour((x) => (x ? { ...x, playing: !x.playing } : x))}
+          onExit={endTour}
+        />
+      )}
+
+      {hover && !touring && (
         <div className="hover-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           <b>{hover.name}</b>
           <div className="muted small">{hover.sub}</div>

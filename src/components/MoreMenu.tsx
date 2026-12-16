@@ -5,10 +5,12 @@ interface Props {
   basemap: LayerState['basemap'];
   onBasemap: (b: LayerState['basemap']) => void;
   onAboutData: () => void;
+  /** start the Tour (phones: the More tab) */
+  onTour?: () => void;
 }
 
 /** Theme, about the data, feedback, legal – the gear menu on desktop, the More tab on phones. */
-export default function MoreMenu({ basemap, onBasemap, onAboutData }: Props) {
+export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour }: Props) {
   const base = import.meta.env.BASE_URL;
   return (
     <>
@@ -18,6 +20,11 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData }: Props) {
         <button className={basemap === 'dark' ? 'on' : ''} onClick={() => onBasemap('dark')}>Ink (dark)</button>
       </div>
       <div className="app-menu-items">
+        {onTour && (
+          <button role="menuitem" onClick={onTour}>
+            ▶ Tour the largest basins <span aria-hidden>›</span>
+          </button>
+        )}
         <button role="menuitem" onClick={onAboutData}>
           About the data <span aria-hidden>›</span>
         </button>
