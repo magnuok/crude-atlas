@@ -13,3 +13,4 @@ export interface TourStop {
 export const TOUR_STEP_MS: 9000;
 export function tourStops(basins: Basin[], opts: { count?: number; world: [number, number, number, number] }): TourStop[];
 export function stepTour(i: number, n: number, dir: 1 | -1): number;
+export function largestBasins(basins: Basin[], n: number): Basin[];

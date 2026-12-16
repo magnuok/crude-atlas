@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tourStops, stepTour, TOUR_STEP_MS } from '../src/lib/tourCore.mjs';
+import { tourStops, stepTour, largestBasins, TOUR_STEP_MS } from '../src/lib/tourCore.mjs';
 
 const WORLD = [-170, -55, 175, 75];
 const basin = (id, lon, kboed) => ({ id, name: id.toUpperCase(), lon, lat: 0, bbox: [lon - 1, -1, lon + 1, 1], kboed, fields: 10, top: ['A'], countries: ['XX'] });
@@ -41,4 +41,11 @@ test('largest fields without registry codes, each once', () => {
   const stops = tourStops([b('a', 0, ['8870EEEEE/Athabasca Oil Asset', '8591FFFF/Athabasca Oil Asset', 'Kakwa']), b('b', 1, ['SK408'])], { world: WORLD });
   assert.deepEqual(stops[1].top, ['Athabasca Oil Asset', 'Kakwa']);
   assert.deepEqual(stops[2].top, ['SK408']);
+});
+
+test('largestBasins: producing basins, largest first', () => {
+  const list = [basin('a', 0, 5), basin('b', 1, 50), basin('c', 2, 0), basin('d', 3, 20)];
+  assert.deepEqual(largestBasins(list, 2).map((b) => b.id), ['b', 'd']);
+  assert.deepEqual(largestBasins(list, 8).map((b) => b.id), ['b', 'd', 'a']);
+  assert.deepEqual(largestBasins([], 8), []);
 });

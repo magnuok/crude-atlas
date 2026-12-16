@@ -36,7 +36,7 @@ import Shortcuts from './components/Shortcuts';
 import { shortcutAction } from './lib/shortcutsCore.mjs';
 import MapMenu, { type MenuPoint } from './components/MapMenu';
 import { formatLatLon, placeId } from './lib/mapMenuCore.mjs';
-import { TOUR_STEP_MS, stepTour, tourStops } from './lib/tourCore.mjs';
+import { TOUR_STEP_MS, largestBasins, stepTour, tourStops } from './lib/tourCore.mjs';
 import { compass as compassPoint, formatKm, useGeolocation, type NearbyItem } from './lib/nearby';
 import { useCompass } from './lib/compass';
 import { requestNotifications, useProximityAlerts } from './lib/proximity';
@@ -615,6 +615,8 @@ export default function App() {
   }, [historyOn, timelineFrom, timelineTo]);
   // --- Tour ----------------------------------------------------------------------------------------
   const stops = useMemo(() => (basins ? tourStops(basins.basins, { world: worldBbox() }) : []), [basins]);
+  /** the empty search box: fly to one of the largest basins */
+  const jumps = useMemo(() => (basins ? largestBasins(basins.basins, 8) : []), [basins]);
   const startTour = useCallback(() => {
     if (stops.length < 2) return;
     setLayersOpenDesktop(false);
@@ -1215,6 +1217,8 @@ export default function App() {
           countryFilter={layers.countries}
           onPick={onSearchPick}
           placeholder={mobile ? 'Fields, companies, countries…' : undefined}
+          jumps={jumps}
+          onJump={(box) => { limitSheet('half'); setFlyTo({ bbox: box, key: Date.now() }); }}
           onFocus={() => {
             ensureSearch();
             if (mapLayers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true);
