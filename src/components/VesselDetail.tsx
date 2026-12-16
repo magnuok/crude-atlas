@@ -11,6 +11,8 @@ interface Props {
   /** open a loading site (FPSO, terminal …) when it is on the map */
   onPickSite: (id: string) => void;
   onFly: (lon: number, lat: number) => void;
+  /** ☆ in the head (Mine) */
+  star?: ReactNode;
 }
 
 const fmtTime = (ts: number) =>
@@ -19,7 +21,7 @@ const fmtTime = (ts: number) =>
 const duration = (s: number) => (s < 3600 ? `${Math.round(s / 60)} min` : s < 2 * 86400 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} days`);
 
 /** Fact box of a tanker: what it is, where it is going, where it loaded and discharged. */
-export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSite, onFly }: Props) {
+export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSite, onFly, star }: Props) {
   const v = data?.vessels.find((x) => x.m === mmsi);
   // re-render now and then: the estimated position and "x min ago" move on
   const [, tick] = useState(0);
@@ -33,6 +35,7 @@ export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSit
       <div className="panel-body">
         <div className="detail-head">
           <button className="back" onClick={onClose}>← {backLabel}</button>
+          {star}
         </div>
         <h2>MMSI {mmsi}</h2>
         <p className="muted">{data ? 'This ship is not in the latest AIS update.' : 'Loading AIS data…'}</p>
@@ -51,6 +54,7 @@ export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSit
     <div className="panel-body">
       <div className="detail-head">
         <button className="back" onClick={onClose} aria-label={`Back to ${backLabel.toLowerCase()}`}>← {backLabel}</button>
+        {star}
       </div>
       <div className="kicker">
         <img className="kicker-icon" src={shipIconUrl(v.c, moving)} alt="" style={{ transform: moving && v.cog != null ? `rotate(${v.hdg ?? v.cog}deg)` : undefined }} />

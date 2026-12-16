@@ -23,6 +23,8 @@ interface Props {
   onPick: (id: string) => void;
   onPickCompany: (id: string) => void;
   onClose: () => void;
+  /** ☆ in the head (Mine) */
+  star?: ReactNode;
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -36,7 +38,7 @@ const KIND_LABEL: Record<string, string> = {
   emission: 'Greenhouse-gas emissions',
 };
 
-export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview' }: Props) {
+export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview', star }: Props) {
   const color =
     p.kind === 'facility'
       ? FACILITY_COLORS[String(p.category)] ?? FACILITY_COLORS.other
@@ -52,6 +54,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
     <div className="panel-body">
       <div className="detail-head">
         <button className="back" onClick={onClose} aria-label={`Back to ${backLabel.toLowerCase()}`}>← {backLabel}</button>
+        {star}
       </div>
       <div className="kicker">
         {p.kind === 'facility' ? (

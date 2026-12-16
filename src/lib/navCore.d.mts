@@ -1,6 +1,6 @@
 import type { BrowseQuery } from './browseCore.mjs';
 
-export type NavTab = 'explore' | 'companies' | 'nearby' | 'more';
+export type NavTab = 'explore' | 'companies' | 'mine' | 'nearby' | 'more';
 /** The panel as the URL describes it. */
 export interface NavState {
   tab: NavTab;

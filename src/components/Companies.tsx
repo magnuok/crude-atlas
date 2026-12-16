@@ -1,5 +1,5 @@
 import { niceName } from '../lib/names.mjs';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from 'recharts';
 import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
@@ -161,11 +161,14 @@ export function CompanyDetail({
   rank,
   onBack,
   onPickField,
+  star,
 }: {
   company: Company;
   rank: number;
   onBack: () => void;
   onPickField: (id: string) => void;
+  /** ☆ in the head (Mine) */
+  star?: ReactNode;
 }) {
   const c = company;
   const color = companyColor(rank);
@@ -176,6 +179,7 @@ export function CompanyDetail({
     <div className="panel-body">
       <div className="detail-head">
         <button className="back" onClick={onBack}>← All companies</button>
+        {star}
       </div>
       <div className="kicker"><i className="dot" style={{ background: color }} />Company · #{rank + 1} worldwide by equity production</div>
       <h2>{c.name}</h2>
