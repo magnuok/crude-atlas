@@ -32,6 +32,8 @@ import { useMine } from './lib/mine';
 import type { SavedItem } from './lib/mineCore.mjs';
 import { niceName } from './lib/names.mjs';
 import Tour from './components/Tour';
+import Shortcuts from './components/Shortcuts';
+import { shortcutAction } from './lib/shortcutsCore.mjs';
 import MapMenu, { type MenuPoint } from './components/MapMenu';
 import { formatLatLon, placeId } from './lib/mapMenuCore.mjs';
 import { TOUR_STEP_MS, stepTour, tourStops } from './lib/tourCore.mjs';
@@ -269,6 +271,7 @@ export default function App() {
   /** the map menu (right-click / long press), where it was opened */
   const [mapMenu, setMapMenu] = useState<MenuPoint | null>(null);
   const closeMapMenu = useCallback(() => setMapMenu(null), []);
+  const [helpOpen, setHelpOpen] = useState(false);
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
   const sheet = useSheet(mobile, deepLink ? 'half' : 'peek');
@@ -1070,6 +1073,26 @@ export default function App() {
     else setOverlay((o) => (o === 'layers' ? null : 'layers'));
   };
   const toggleSettings = () => setMenuOpen((o) => !o);
+  // one-key shortcuts (lib/shortcutsCore): the handler is read through a ref, so it always sees this render
+  const onShortcut = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  onShortcut.current = (e) => {
+    const target = e.target as HTMLElement | null;
+    const inField = !!target?.closest('input, select, textarea, [contenteditable], [role=dialog]');
+    const action = shortcutAction({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, inField });
+    if (!action || (touring && action !== 'tour')) return;
+    e.preventDefault();
+    if (action === 'search') (document.querySelector('.topbar input') as HTMLInputElement | null)?.focus();
+    else if (action === 'tour') (touring ? endTour() : startTour());
+    else if (action === 'layers') toggleLayers();
+    else if (action === 'help') setHelpOpen(true);
+    else if (mobile) openTab(action);
+    else railTab(action);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onShortcut.current(e);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
   // phones: the old ?tab=settings link (and the gear) open the More tab
   useEffect(() => {
     if (mobile && menuOpen) {
@@ -1460,8 +1483,10 @@ export default function App() {
         </div>
       )}
 
+      {helpOpen && <Shortcuts onClose={() => setHelpOpen(false)} />}
       {menuOpen && (
         <SettingsMenu
+          onShortcuts={() => setHelpOpen(true)}
           basemap={layers.basemap}
           onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))}
           onAboutData={() => setAboutOpen(true)}

@@ -959,3 +959,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .map-menu-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-menu-actions { border-top: 1px solid var(--border); padding-top: 4px; }
 @media (max-width: 800px) { .map-menu button[role=menuitem] { padding: 10px 12px; } }
+.shortcuts { border-collapse: collapse; width: 100%; margin-bottom: 10px; }
+.shortcuts td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.shortcuts td:first-child { width: 64px; white-space: nowrap; }
+kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit; font-size: 12px; font-weight: 600; padding: 2px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--hover); }

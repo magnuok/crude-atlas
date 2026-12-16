@@ -7,10 +7,12 @@ interface Props {
   onAboutData: () => void;
   /** start the Tour (phones: the More tab) */
   onTour?: () => void;
+  /** the keyboard shortcuts (desktop) */
+  onShortcuts?: () => void;
 }
 
 /** Theme, about the data, feedback, legal – the gear menu on desktop, the More tab on phones. */
-export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour }: Props) {
+export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onShortcuts }: Props) {
   const base = import.meta.env.BASE_URL;
   return (
     <>
@@ -28,6 +30,11 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour }: Pr
         <button role="menuitem" onClick={onAboutData}>
           About the data <span aria-hidden>›</span>
         </button>
+        {onShortcuts && (
+          <button role="menuitem" onClick={onShortcuts}>
+            Keyboard shortcuts <span aria-hidden>?</span>
+          </button>
+        )}
         <a role="menuitem" href={feedbackLink()} title={`E-mail to ${CONTACT_EMAIL}`}>Send feedback</a>
         <a role="menuitem" href={`${base}privacy.html`} target="_blank" rel="noopener">Privacy policy</a>
         <a role="menuitem" href={`${base}terms.html`} target="_blank" rel="noopener">Terms of use</a>
