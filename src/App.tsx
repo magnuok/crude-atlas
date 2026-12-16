@@ -137,6 +137,8 @@ const TAB_ICONS: Record<Tab, React.ReactNode> = {
   more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
 };
 const TourIcon = () => svg(<><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" /></>);
+/** room the Tour's caption takes at the bottom of a phone's screen (px) */
+const TOUR_CAPTION_H = 200;
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const GearIcon = () => svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>);
 /** What a saved feature is, in Mine */
@@ -1163,7 +1165,8 @@ export default function App() {
         dataVersion={dataVersion}
         vessels={ais.data}
         // the history timeline floats above the sheet: flights keep their target clear of both
-        bottomInset={mobile ? sheet.height + (historyOn ? 72 : 0) : 0}
+        // touring, the sheet is hidden: only the caption at the bottom of a phone's screen covers the map
+        bottomInset={mobile ? (touring ? TOUR_CAPTION_H : sheet.height + (historyOn ? 72 : 0)) : 0}
         userLocation={geo.location}
         locateStatus={geo.status}
         onLocate={onLocate}
