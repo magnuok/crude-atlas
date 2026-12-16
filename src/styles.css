@@ -945,3 +945,17 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .tour-hint-desk, .tour-btn-label { display: none; }
   .tour-hint-touch { display: inline; }
 }
+
+/* --- Map menu (right-click / long press) ------------------------------------------------------------ */
+.map-menu { position: fixed; z-index: 60; width: 280px; max-width: calc(100vw - 16px); background: var(--panel-solid); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.28); padding: 6px 0; font-size: 13px; }
+.map-menu-coords { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 8px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.map-menu-coords .link-btn { padding: 0; }
+.map-menu-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; padding: 8px 12px 2px; }
+.map-menu-note { padding: 4px 12px 8px; }
+.map-menu-near { list-style: none; margin: 0; padding: 0 0 4px; }
+.map-menu button[role=menuitem] { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; padding: 6px 12px; cursor: pointer; }
+.map-menu button[role=menuitem]:hover { background: var(--hover); }
+.map-menu-name { display: flex; flex-direction: column; min-width: 0; }
+.map-menu-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-menu-actions { border-top: 1px solid var(--border); padding-top: 4px; }
+@media (max-width: 800px) { .map-menu button[role=menuitem] { padding: 10px 12px; } }

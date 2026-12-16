@@ -32,6 +32,8 @@ import { useMine } from './lib/mine';
 import type { SavedItem } from './lib/mineCore.mjs';
 import { niceName } from './lib/names.mjs';
 import Tour from './components/Tour';
+import MapMenu, { type MenuPoint } from './components/MapMenu';
+import { formatLatLon, placeId } from './lib/mapMenuCore.mjs';
 import { TOUR_STEP_MS, stepTour, tourStops } from './lib/tourCore.mjs';
 import { compass as compassPoint, formatKm, useGeolocation, type NearbyItem } from './lib/nearby';
 import { useCompass } from './lib/compass';
@@ -264,6 +266,9 @@ export default function App() {
   const [tour, setTour] = useState<{ i: number; playing: boolean } | null>(null);
   const tourOnLoad = useRef(params.has('tour'));
   const touring = !!tour;
+  /** the map menu (right-click / long press), where it was opened */
+  const [mapMenu, setMapMenu] = useState<MenuPoint | null>(null);
+  const closeMapMenu = useCallback(() => setMapMenu(null), []);
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
   const sheet = useSheet(mobile, deepLink ? 'half' : 'peek');
@@ -1139,6 +1144,8 @@ export default function App() {
         onLocate={onLocate}
         onToggleImagery={toggleImagery}
         heading={geo.location ? compass.heading : null}
+        onContextMenu={touring ? undefined : setMapMenu}
+        onUserMove={closeMapMenu}
         nearbyCircle={tab === 'nearby' && geo.location ? { lon: geo.location.lon, lat: geo.location.lat, km: nearbyRadius } : null}
       />
 
@@ -1432,6 +1439,19 @@ export default function App() {
           onExit={endTour}
         />
       )}
+
+      {mapMenu && !touring && (() => {
+        const id = placeId(mapMenu.lat, mapMenu.lon);
+        return (
+          <MapMenu
+            at={mapMenu}
+            saved={mine.isSaved('place', id)}
+            onSave={() => mine.toggle({ kind: 'place', id, name: formatLatLon(mapMenu.lat, mapMenu.lon), sub: 'Spot on the map', bbox: [mapMenu.lon, mapMenu.lat, mapMenu.lon, mapMenu.lat] })}
+            onPick={(item) => { setMapMenu(null); pickNearby(item); }}
+            onClose={closeMapMenu}
+          />
+        );
+      })()}
 
       {hover && !touring && (
         <div className="hover-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
