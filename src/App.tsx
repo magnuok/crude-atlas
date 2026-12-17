@@ -725,13 +725,13 @@ export default function App() {
     if (p) setPanelOpen(true);
   }, [setPanelOpen]);
 
-  /** Open a feature and fly to it – at once when its bbox is known, else as soon as its region's lookup is in. */
   /** Infrastructure opened while its switch is off: to the lens it belongs to, rather than one more change on top of a lens about something else. */
   const showLayerOf = useCallback((kind: string, well = false) => {
     const t = well ? 'wells' : toggleOf(kind as SearchEntry['kind']);
     const home: Lens = t === 'flaring' || t === 'emissions' ? 'emissions' : 'oilgas';
     if (t !== 'ships') setLayers((l) => (isOn(l.lens, l.extra, t) ? l : { ...l, lens: home }));
   }, []);
+  /** Open a feature and fly to it – at once when its bbox is known, else as soon as its region's lookup is in. */
   const pick = useCallback((id: string, entry?: PickEntry) => {
     const f = index.current.get(id);
     if (!f && entry) clicked.current = { id, name: entry.name, kind: entry.kind as BaseProps['kind'], region: entry.region, country: entry.country };
@@ -1463,6 +1463,7 @@ export default function App() {
 
       {reportKey && (
         <PlaceReport
+          key={report ?? ''}
           kind={reportKey.kind}
           name={reportKey.kind === 'basin' ? basins?.basins.find((b) => b.id === reportKey.id)?.name ?? reportKey.id : countryName(reportKey.id)}
           basis={reportBasis}
