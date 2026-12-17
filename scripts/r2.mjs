@@ -11,7 +11,7 @@
  *   snapshot/…                 the latest accepted public/data (region GeoJSON, extra layers, manifest …) –
  *                              the monthly refresh pulls it so sanity checks compare against what is live
  *                              and a source that fails keeps its previous data
- *   live/ais/vessels.json,     live tanker positions (scripts/fetch-ais.mjs) – rewritten every ~30 min by
+ *   live/ais/vessels.json,     live tanker positions (scripts/fetch-ais.mjs) – rewritten by each run of
  *   live/ais/tracks.json       .github/workflows/ais.yml, outside the versioned data (short cache)
  *   inputs/…                   files provided by hand that cannot be downloaded automatically, pulled
  *                              into .cache/ (e.g. inputs/ei/EI-Stats-Review-ALL-data-2026.xlsx → .cache/ei/)
