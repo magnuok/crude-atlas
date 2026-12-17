@@ -16,6 +16,8 @@ interface Props {
   energy: { place: CountryEnergy | null; world: CountryEnergy | null; source: string } | null;
   /** the place's own statistics (a country or basin with its authority's data): opens Overview */
   official: { label: string; onOpen: () => void } | null;
+  /** a country: open its report */
+  onReport?: () => void;
   onPickField: (row: BrowseRow) => void;
   onAllFields: () => void;
   onAllCompanies: () => void;
@@ -30,7 +32,7 @@ const pct = (s: number) => `${fmt(s * 100, s < 0.01 ? 1 : 0)} %`;
 const kboe = (v: number) => (v >= 1000 ? `${fmt(v / 1000, v >= 10000 ? 0 : 1)} Mboe/d` : `${fmt(v, v < 10 ? 1 : 0)} kboe/d`);
 
 /** Explore's start page: the chosen place in numbers, its largest fields and operators, and ways into the lists. */
-export default function PlaceSummary({ place, fields, worldTotal, energy, official, onPickField, onAllFields, onAllCompanies, onQuery, nearMe, banner }: Props) {
+export default function PlaceSummary({ place, fields, worldTotal, energy, official, onReport, onPickField, onAllFields, onAllCompanies, onQuery, nearMe, banner }: Props) {
   const world = place.where === 'world';
   const rows = Array.isArray(fields) ? fields : [];
   const producing = rows.filter((f) => Number(f.oe12) > 0);
@@ -109,6 +111,12 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
           </ol>
           <button className="link-btn small more-link" onClick={onAllCompanies}>All companies ›</button>
         </>
+      )}
+
+      {onReport && (
+        <button className="official-link report-link" onClick={onReport}>
+          Country report: history, fields, records <span aria-hidden>›</span>
+        </button>
       )}
 
       {official && (

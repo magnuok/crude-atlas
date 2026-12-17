@@ -139,3 +139,12 @@ test('tab=mine round-trips', () => {
   assert.deepEqual(p, { tab: 'mine' });
   assert.equal(stateFromParams(new URLSearchParams(p), base).tab, 'mine');
 });
+
+test('a country report is its own page in the URL', () => {
+  const s = { ...base, report: 'NO' };
+  assert.deepEqual(paramsFromState(s), { report: 'NO' });
+  assert.equal(stateFromParams(new URLSearchParams('report=NO'), base).report, 'NO');
+  assert.equal(stateFromParams(new URLSearchParams('report=norway'), base).report, null);
+  assert.equal(shouldPush(base, s), true);
+  assert.equal(shouldPush(s, { ...s, where: 'c:NO' }), false);
+});

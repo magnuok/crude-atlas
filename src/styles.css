@@ -970,3 +970,65 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .search-jump-chips .chip { background: var(--hover); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
 .search-jump-chips .chip:hover { border-color: var(--accent); }
 @media (max-width: 800px) { .search-jump-chips .chip { font-size: 14px; padding: 7px 12px; } }
+
+/* --- Country report: a full-width page over the map ------------------------- */
+.report-page { position: fixed; z-index: 30; top: 0; bottom: 0; right: 0; left: var(--rail-w, 72px); overflow-y: auto; background: var(--panel-solid); color: var(--text); overscroll-behavior: contain; }
+.report-inner { max-width: 1040px; margin: 0 auto; padding: 28px 32px 40px; }
+.report-head { position: sticky; top: 0; z-index: 1; background: var(--panel-solid); margin: -28px -32px 0; padding: 22px 32px 0; border-bottom: 1px solid var(--border); }
+.report-kicker { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.report-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.report-title-row h1 { margin: 2px 0; font-size: 30px; line-height: 1.15; }
+.report-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.report-x { background: none; border: 1px solid var(--border); border-radius: 50%; width: 34px; height: 34px; color: var(--text); font-size: 15px; cursor: pointer; }
+.report-x:hover { border-color: var(--accent); }
+.report-tabs { display: flex; gap: 4px; margin-top: 12px; overflow-x: auto; }
+.report-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 14px; padding: 8px 12px 10px; cursor: pointer; white-space: nowrap; }
+.report-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.report-tabs button:hover { color: var(--text); }
+.report-lead { font-size: 19px; line-height: 1.45; margin: 22px 0 16px; max-width: 760px; }
+.report-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.report-tiles div { display: flex; flex-direction: column; gap: 2px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.report-tiles b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.report-tiles div:first-child b { color: var(--accent); }
+.report-tiles span { font-size: 12.5px; color: var(--muted); }
+.report-section { margin-top: 26px; }
+.report-section h2 { font-size: 16px; margin: 0 0 8px; }
+.report-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 32px; }
+.report-rank li { row-gap: 0; }
+.report-rank .rank-sub { grid-column: 1 / -1; padding-left: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.report-chart { position: relative; }
+.report-legend { display: flex; gap: 14px; margin-bottom: 4px; color: var(--text); }
+.report-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.report-legend i { width: 10px; height: 10px; border-radius: 2px; }
+.report-records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 22px 0 0; }
+.report-record { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+.report-record dt { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.report-record dd { margin: 4px 0 0; font-size: 15px; }
+.report-record .link-btn { font-size: 15px; font-weight: 600; padding: 0; }
+.report-foot { margin-top: 30px; }
+.report-link { margin-top: 14px; }
+@media (max-width: 800px) {
+  .report-page { left: 0; z-index: 46; padding-top: env(safe-area-inset-top); }
+  .report-inner { padding: 18px 16px 32px; }
+  .report-head { margin: -18px -16px 0; padding: 14px 16px 0; }
+  .report-title-row h1 { font-size: 24px; }
+  .report-lead { font-size: 16.5px; }
+  .report-tiles { gap: 8px; }
+  .report-tiles div { padding: 10px 10px; }
+  .report-tiles b { font-size: 19px; }
+  .report-columns, .report-records { grid-template-columns: 1fr; }
+}
+
+/* --- Status line: what is in view, at the foot of the map ------------------- */
+.status-line { position: absolute; z-index: 2; bottom: 28px; left: calc((100vw + var(--map-left, 72px)) / 2); transform: translateX(-50%); max-width: calc(100vw - var(--map-left, 72px) - 420px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 7px; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.2); color: var(--text); font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; padding: 6px 13px; cursor: pointer; }
+.status-line:hover { border-color: var(--accent); }
+.status-live { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex: none; box-shadow: 0 0 0 3px rgba(34,197,94,.22); }
+@media (prefers-reduced-motion: no-preference) { .status-live { animation: status-pulse 2.4s ease-in-out infinite; } }
+@keyframes status-pulse { 50% { box-shadow: 0 0 0 5px rgba(34,197,94,.08); } }
+.rank.summary-rank.report-rank li { grid-template-columns: minmax(0, 240px) minmax(40px, 1fr) auto; }
+@media (max-width: 800px) { .rank.summary-rank.report-rank li { grid-template-columns: minmax(0, 1.6fr) minmax(24px, .8fr) auto; } }
+@media (max-width: 800px) {
+  .report-title-row { padding-right: 44px; }
+  .report-actions { margin-left: 0; }
+  .report-x { position: absolute; top: 12px; right: 14px; }
+}

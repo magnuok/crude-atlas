@@ -33,6 +33,8 @@ import type { SavedItem } from './lib/mineCore.mjs';
 import { niceName } from './lib/names.mjs';
 import Tour from './components/Tour';
 import Shortcuts from './components/Shortcuts';
+import CountryReport from './components/CountryReport';
+import StatusLine from './components/StatusLine';
 import { shortcutAction } from './lib/shortcutsCore.mjs';
 import MapMenu, { type MenuPoint } from './components/MapMenu';
 import { formatLatLon, placeId } from './lib/mapMenuCore.mjs';
@@ -244,6 +246,8 @@ export default function App() {
     [browse, place],
   );
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
+  /** the country report open over the map (ISO2) – ?report= */
+  const [report, setReport] = useState<string | null>(() => (/^[A-Z]{2}$/.test(params.get('report') ?? '') ? params.get('report') : null));
   /** country in focus on the map – the place, when it is a country: its infrastructure in colour, the rest dimmed */
   const focusCountry = place.where.startsWith('c:') ? place.where.slice(2) : null;
   const [selectedId, setSelectedId] = useState<string | null>(() => params.get('id'));
@@ -387,7 +391,7 @@ export default function App() {
   // the browse index (tiles/lookup/browse.json): loaded the first time a list needs it
   const [browseFile, setBrowseFile] = useState<BrowseFile | 'missing' | null>(null);
   // the summary needs it for any place; Companies for a place that is not the world (equity of the fields in it)
-  const browseWanted = !!browseList || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
+  const browseWanted = !!browseList || !!report || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
   useEffect(() => {
     if (!browseWanted || !tileIndex || browseFile) return;
     loadBrowse(tileIndex).then((f) => setBrowseFile(f ?? 'missing'));
@@ -471,7 +475,7 @@ export default function App() {
   // within a page (sort, place, a map click from one feature to the next) replaces.
   const navState: NavState = {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
-    focus: null, country: countryCode, year: lens === 'history' ? hist.year : null, stats: overviewRegion,
+    focus: null, country: countryCode, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report,
   };
   const navRef = useRef(navState);
   navRef.current = navState;
@@ -504,7 +508,7 @@ export default function App() {
     replaceNext.current = false;
     lastPickFromMap.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, companyId, place.where, countryCode, tab, lens, navState.year, aboutOpen, browse, overviewRegion]);
+  }, [selectedId, companyId, place.where, countryCode, tab, lens, navState.year, aboutOpen, browse, overviewRegion, report]);
   // the browser's back and forward: the page the URL names (the map stays where it is)
   useEffect(() => {
     const onPop = () => {
@@ -523,6 +527,7 @@ export default function App() {
       setAboutOpen(s.about);
       setCountryCode(s.country);
       setOverviewRegion(s.stats ?? null);
+      setReport(s.report ?? null);
       if (s.year != null) setHist((h) => ({ ...h, year: s.year as number, playing: false }));
       if (s.id || s.company || s.browse || s.stats || s.tab !== 'explore') setPanelOpenDesktop(true);
     };
@@ -547,19 +552,20 @@ export default function App() {
   // --- History timeline -------------------------------------------------------
   const historyOn = lens === 'history';
   useEffect(() => {
-    if (!historyOn || historyData) return;
+    // the timeline, or a country report's production history
+    if ((!historyOn && !report) || historyData) return;
     loadHistory()
       .then((data) => {
         setHistoryData(data);
         setHistoryError(null);
         // first time the timeline opens: the story is global, so start from the whole world
-        setFlyTo(worldFly());
+        if (historyOn) setFlyTo(worldFly());
       })
       .catch((error) => {
         console.error('Unable to load history data', error);
         setHistoryError('Historical production data could not be loaded. Run `npm run fetch:history` and try again.');
       });
-  }, [historyOn, historyData]);
+  }, [historyOn, historyData, report]);
   const timelineFrom = Math.min(FIRST_EVENT_YEAR, historyData?.from ?? FIRST_EVENT_YEAR);
   const timelineTo = historyData?.to ?? new Date().getFullYear();
   const patchHist = useCallback((patch: Partial<HistoryState>) => setHist((h) => ({ ...h, ...patch })), []);
@@ -1031,6 +1037,27 @@ export default function App() {
     setPlaceState({ where, viewBox: where === 'view' ? viewRef.current?.bounds : undefined });
     if (where.startsWith('c:') || where.startsWith('b:')) showPlace(where);
   }, [showPlace]);
+  // --- Country report ----------------------------------------------------------------------------
+  const reportFields = useMemo(() => (report && allFieldRows ? allFieldRows.filter((f) => f.country === report) : null), [report, allFieldRows]);
+  const reportDiscoveries = useMemo(() => (report && browseFile && browseFile !== 'missing' ? rowsOf(browseFile, 'discoveries').filter((f) => f.country === report) : []), [report, browseFile]);
+  const reportBasis = useMemo(() => {
+    if (!reportFields) return '';
+    const regions = [...new Set(reportFields.filter((f) => Number(f.oe12) > 0).map((f) => String(f.region ?? '')).filter(Boolean))];
+    return regions.length ? dataBasis(regions, REGION_SOURCES).text : '';
+  }, [reportFields]);
+  /** the report's production history: undefined while loading, null when the file has no series for it */
+  const reportHistory = useMemo(() => {
+    if (!report) return null;
+    if (historyError) return null;
+    if (!historyData || !countryData) return undefined;
+    const iso3 = [...iso2ByIso3].find(([, v]) => v === report)?.[0];
+    return (iso3 && historyData.countries.find((c) => c.code === iso3)) || null;
+  }, [report, historyData, historyError, countryData, iso2ByIso3]);
+  const openReport = useCallback((code: string) => {
+    setMapMenu(null);
+    setReport(code);
+  }, []);
+  const closeReport = useCallback(() => goBack(() => setReport(null)), [goBack]);
   // a map area from a link: the map's bounds once the map has reported them
   useEffect(() => {
     if (place.where === 'view' && !place.viewBox && view) setPlaceState({ where: 'view', viewBox: view.bounds });
@@ -1083,7 +1110,7 @@ export default function App() {
     const target = e.target as HTMLElement | null;
     const inField = !!target?.closest('input, select, textarea, [contenteditable], [role=dialog]');
     const action = shortcutAction({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, inField });
-    if (!action || (touring && action !== 'tour')) return;
+    if (!action || (touring && action !== 'tour') || report) return;
     e.preventDefault();
     if (action === 'search') (document.querySelector('.topbar input') as HTMLInputElement | null)?.focus();
     else if (action === 'tour') (touring ? endTour() : startTour());
@@ -1244,6 +1271,7 @@ export default function App() {
             <b>{countryName(focusCountry)}</b>
             <span className="chip-more"> · infrastructure in the country</span>{' '}
             {star({ kind: 'country', id: focusCountry, name: countryName(focusCountry), sub: 'Oil & gas infrastructure' }, 'country')}
+            <button className="chip-link" onClick={() => openReport(focusCountry)}>Report ›</button>
             {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)}>Energy &amp; trade ›</button>}
             <button onClick={() => setPlace('world')} aria-label="Clear country focus" title="Show everything again">✕</button>
           </div>
@@ -1389,6 +1417,7 @@ export default function App() {
                   worldTotal={worldTotal}
                   energy={placeEnergy}
                   official={official ? { label: official.label, onOpen: () => setOverviewRegion(official.region) } : null}
+                  onReport={place.where.startsWith('c:') ? () => openReport(place.where.slice(2)) : undefined}
                   onPickField={(r) => onPickRow('field', r)}
                   onAllFields={() => setBrowse({ what: 'fields', where: place.where, sort: 'oe12' })}
                   onAllCompanies={() => openTab('companies')}
@@ -1414,8 +1443,40 @@ export default function App() {
         </div>
       </aside>
 
+      {report && (
+        <CountryReport
+          name={countryName(report)}
+          basis={reportBasis}
+          fields={browseFile === 'missing' ? 'missing' : reportFields}
+          discoveries={reportDiscoveries}
+          history={reportHistory}
+          historySource={historyData ? historyData.source : ''}
+          basinName={(id) => basins?.basins.find((b) => b.id === id)?.name ?? id}
+          star={star({ kind: 'country', id: report, name: countryName(report), sub: 'Oil & gas infrastructure' }, 'country')}
+          onPickField={(r) => { setReport(null); onPickRow(reportDiscoveries.includes(r) ? 'discovery' : 'field', r); }}
+          onShowOnMap={() => {
+            const code = report;
+            setReport(null);
+            setTab('explore');
+            setLayers((l) => (l.lens === 'oilgas' ? l : { ...l, lens: 'oilgas' }));
+            setPlace(`c:${code}`);
+            setPanelOpen(true);
+          }}
+          onClose={closeReport}
+        />
+      )}
+
       <LayerControl state={layers} resolved={mapLayers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} zoom={view?.zoom ?? null} countryOptions={countryOptions} ais={ais} />
       <MapLegend layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />
+      {!mobile && !touring && !historyOn && view && (
+        <StatusLine
+          producing={view.producing}
+          kboed={msm3ToKboed(view.oe12, 365)}
+          tankers={mapLayers.tankers.on && ais.data ? ais.data.vessels.length : null}
+          aisAt={mapLayers.tankers.on && ais.data ? ais.data.generatedAt : null}
+          onOpen={() => { setPlace('view'); setBrowse(null); openTab('explore'); }}
+        />
+      )}
 
       {historyOn && (
         <TimelineBar
