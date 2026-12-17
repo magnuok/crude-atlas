@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MINE_MAX, isSaved, toggleSaved, removeSaved, parseMine, groupMine, changeSince } from '../src/lib/mineCore.mjs';
+import { MINE_MAX, isSaved, toggleSaved, removeSaved, parseMine, groupMine, changeSince, fillSnaps, savedEntry } from '../src/lib/mineCore.mjs';
 
 const a = { kind: 'feature', id: 'a', name: 'A' };
 const b = { kind: 'company', id: 'b', name: 'B' };
@@ -60,4 +60,28 @@ test('changeSince', () => {
   assert.equal(changeSince(undefined, 5), null);
   assert.equal(changeSince(5, undefined), null);
   assert.equal(changeSince(NaN, 5), null);
+});
+
+test('fillSnaps gives fields saved before the numbers were in their figure', () => {
+  const list = [
+    { kind: 'feature', id: 'f1', name: 'F1', fk: 'field', added: 1 },
+    { kind: 'feature', id: 'f2', name: 'F2', fk: 'field', added: 1, snap: 3 },
+    { kind: 'feature', id: 'f3', name: 'F3', fk: 'field', added: 1 },
+    { kind: 'company', id: 'f1', name: 'C', added: 1 },
+  ];
+  const values = new Map([['f1', 10], ['f2', 99], ['f3', 7]]);
+  const out = fillSnaps(list, new Set(['f1', 'f2']), (id) => values.get(id));
+  assert.equal(out[0].snap, 10);
+  assert.equal(out[1].snap, 3, 'a snapshot that is there stays');
+  assert.equal(out[2].snap, undefined, 'only the ones waiting for it');
+  assert.equal(out[3].snap, undefined, 'only features');
+  assert.equal(fillSnaps(list, new Set(['f3']), () => undefined), list, 'nothing known: the same list');
+  assert.equal(fillSnaps(list, new Set(), (id) => values.get(id)), list);
+});
+
+test('savedEntry turns a saved feature into what search picks, with or without a box', () => {
+  const item = { kind: 'feature', id: 'no-field-1', name: 'Troll', fk: 'field', region: 'no', country: 'NO', added: 1 };
+  assert.deepEqual(savedEntry(item), { id: 'no-field-1', name: 'Troll', kind: 'field', region: 'no', country: 'NO', sub: '', weight: 0, key: '' });
+  assert.deepEqual(savedEntry({ ...item, bbox: [1, 2, 3, 4] }).bbox, [1, 2, 3, 4]);
+  assert.equal(savedEntry({ kind: 'feature', id: 'x', name: 'X', added: 1 }).kind, 'field');
 });

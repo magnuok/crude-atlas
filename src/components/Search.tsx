@@ -56,9 +56,9 @@ interface Props {
   /** button inside the box, left of the input (menu) */
   leading?: React.ReactNode;
   placeholder?: string;
-  /** places to fly to from an empty box (the largest basins) */
+  /** places to go to from an empty box (the largest basins): the basin becomes the place, framed on the map */
   jumps?: { id: string; name: string; bbox: [number, number, number, number] }[];
-  onJump?: (bbox: [number, number, number, number]) => void;
+  onJump?: (jump: { id: string; name: string; bbox: [number, number, number, number] }) => void;
 }
 
 const centre = (r: Result) => {
@@ -205,7 +205,7 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
               <span className="muted small">Jump to</span>
               <span className="search-jump-chips">
                 {jumps.map((j) => (
-                  <button key={j.id} className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => { onJump(j.bbox); input.current?.blur(); }}>{j.name}</button>
+                  <button key={j.id} className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => { onJump(j); input.current?.blur(); }}>{j.name}</button>
                 ))}
               </span>
             </li>

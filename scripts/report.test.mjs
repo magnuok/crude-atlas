@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countryReport, historyOf, peakYear, reportLead } from '../src/lib/reportCore.mjs';
+import { countryReport, historyOf, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.mjs';
 
 const field = (id, oe12, extra = {}) => ({ id, name: id.toUpperCase(), country: 'NO', basin: 'northsea', op: 'Equinor', hc: 'OIL', oe12, start: 2000, disc: 1990, ...extra });
 
@@ -76,4 +76,17 @@ test('the lead groups thousands and leaves out an operator with a small share', 
   const fields = Array.from({ length: 1730 }, (_, i) => field(`f${i}`, i === 0 ? 100 : 1, { name: i === 0 ? 'Spraberry' : `F${i}`, op: i < 5 ? 'Small Co' : '' }));
   const r = countryReport(fields, [], { year: 2026 });
   assert.equal(reportLead('United States', r, 33000), 'United States produces about 33 Mboe/d of oil and gas from 1,730 producing fields in the data. Spraberry is the largest.');
+});
+
+test('a report key is a country (ISO2) or a basin', () => {
+  assert.deepEqual(parseReportKey('NO'), { kind: 'country', id: 'NO' });
+  assert.deepEqual(parseReportKey('b:north-sea'), { kind: 'basin', id: 'north-sea' });
+  assert.equal(parseReportKey('no'), null);
+  assert.equal(parseReportKey('c:NO'), null);
+  assert.equal(parseReportKey(null), null);
+});
+
+test('a report ranks the countries by share too (a basin across borders)', () => {
+  const fields = [field('a', 30, { country: 'NO' }), field('b', 70, { country: 'GB' }), field('c', 0, { country: 'DK' })];
+  assert.deepEqual(countryReport(fields, [], { year: 2026 }).countries.map((c) => [c.code, c.share, c.fields]), [['GB', 0.7, 1], ['NO', 0.3, 1]]);
 });

@@ -39,11 +39,20 @@ export function countryReport(fields, discoveries, { year }) {
     fields: producing.map((f) => ({ ...f, share: share(Number(f.oe12)) })),
     operators: rankBy(producing, 'op', total).map(({ k, ...e }) => ({ name: k, ...e })),
     basins: rankBy(producing, 'basin', total).map(({ k, ...e }) => ({ id: k, ...e })),
+    countries: rankBy(producing, 'country', total).map(({ k, ...e }) => ({ code: k, ...e })),
     oldest: byStart[0] ?? null,
     newest: byStart.length ? byStart.reduce((a, b) => (b.start > a.start ? b : a)) : null,
     recent: started.filter((f) => f.start > year - 5).sort((a, b) => b.start - a.start || b.oe12 - a.oe12),
     latestDiscovery,
   };
+}
+
+/** What a report is about: `NO` (a country, ISO2) or `b:<basin id>`; null for anything else. */
+export function parseReportKey(key) {
+  if (typeof key !== 'string') return null;
+  if (/^[A-Z]{2}$/.test(key)) return { kind: 'country', id: key };
+  const m = /^b:([a-z0-9-]+)$/.exec(key);
+  return m ? { kind: 'basin', id: m[1] } : null;
 }
 
 /** A history series as yearly rows from its first year with oil or gas. */

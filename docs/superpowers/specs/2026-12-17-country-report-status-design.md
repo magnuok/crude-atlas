@@ -28,3 +28,12 @@ A full-width page about one country's oil & gas, over the map (desktop: right of
   timeline: what is in view and live – "103 producing fields · 4.3 Mboe/d in view · 171 tankers · AIS 2 h ago".
   A click opens Explore for the map area.
 * Tankers and AIS age only while the Tankers layer is on and the AIS file is loaded.
+
+## 3. Basin report and Mine fixes (second pass)
+* The report is also about a basin: `?report=b:<id>`, *Basin report* in Explore for a basin and in the Tour's caption.
+  Its countries by share take the place of the history chart (national only); the third tile is the countries.
+* *Jump to* makes the basin Explore's place (framed on the map), so its report is one click away.
+* A saved country in Mine opens its report.
+* Fixes: a field saved before the field numbers are loaded gets its figure once they are (`fillSnaps`); a saved
+  feature without a box opens through the lens it belongs to (`savedEntry`); Saved ↔ Near me replaces the history
+  entry instead of adding one.

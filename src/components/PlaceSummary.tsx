@@ -16,7 +16,7 @@ interface Props {
   energy: { place: CountryEnergy | null; world: CountryEnergy | null; source: string } | null;
   /** the place's own statistics (a country or basin with its authority's data): opens Overview */
   official: { label: string; onOpen: () => void } | null;
-  /** a country: open its report */
+  /** a country or basin: open its report */
   onReport?: () => void;
   onPickField: (row: BrowseRow) => void;
   onAllFields: () => void;
@@ -115,7 +115,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
 
       {onReport && (
         <button className="official-link report-link" onClick={onReport}>
-          Country report: history, fields, records <span aria-hidden>›</span>
+          {place.where.startsWith('b:') ? 'Basin report: fields, companies, countries' : 'Country report: history, fields, records'} <span aria-hidden>›</span>
         </button>
       )}
 

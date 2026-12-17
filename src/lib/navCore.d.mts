@@ -16,7 +16,7 @@ export interface NavState {
   year: number | null;
   /** the official statistics page of a reporting region (no, uk, …), or null */
   stats?: string | null;
-  /** the country report open over the map (ISO2), or null */
+  /** the report open over the map: a country (ISO2) or a basin (b:<id>), or null */
   report?: string | null;
 }
 

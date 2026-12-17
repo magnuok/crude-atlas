@@ -14,16 +14,19 @@ const TABS: { id: ReportTab; label: string }[] = [
 ];
 
 interface Props {
+  /** a country (with its production history) or a basin (with the countries in it) */
+  kind: 'country' | 'basin';
   name: string;
   /** what the field numbers rest on ("Reported data: Sodir") */
   basis: string;
   /** the country's fields and discoveries (browse index); null while loading, 'missing' with old data */
   fields: BrowseRow[] | null | 'missing';
   discoveries: BrowseRow[];
-  /** the country's production history; undefined while loading, null when the file has none */
+  /** the country's production history; undefined while loading, null when the file has none (always for a basin) */
   history: HistorySeries | null | undefined;
   historySource: string;
   basinName: (id: string) => string;
+  countryName: (code: string) => string;
   onPickField: (row: BrowseRow) => void;
   onShowOnMap: () => void;
   onClose: () => void;
@@ -37,8 +40,9 @@ const pct = (s: number) => (s > 0 && s < 0.001 ? '< 0.1 %' : `${fmt(s * 100, s <
 const twh = (v: number) => `${fmt(v, v < 10 ? 1 : 0)} TWh`;
 const colorOf = (hc: unknown) => HC_COLORS[String(hc).toUpperCase()] ?? HC_FALLBACK;
 
-/** A country's oil and gas on one page over the map: the lead, its fields and operators, its history and records. */
-export default function CountryReport({ name, basis, fields, discoveries, history, historySource, basinName, onPickField, onShowOnMap, onClose, star }: Props) {
+/** A country's or basin's oil and gas on one page over the map: the lead, its fields and operators, its history and records. */
+export default function PlaceReport({ kind, name, basis, fields, discoveries, history, historySource, basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
+  const basin = kind === 'basin';
   const [tab, setTab] = useState<ReportTab>('overview');
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -59,7 +63,7 @@ export default function CountryReport({ name, basis, fields, discoveries, histor
           <span className="rank-name"><i style={{ background: colorOf(f.hc) }} />{f.name}</span>
           <span className="rank-bar"><span style={{ width: `${(f.oe12 / report.fields[0].oe12) * 100}%`, background: colorOf(f.hc) }} /></span>
           <span className="rank-v">{kboeOf(f.oe12)} <span className="muted">· {pct(f.share)}</span></span>
-          {n > 8 && <span className="rank-sub muted small">{[f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
+          {n > 8 && <span className="rank-sub muted small">{[basin ? countryName(f.country) : f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
         </li>
       ))}
     </ol>
@@ -77,10 +81,10 @@ export default function CountryReport({ name, basis, fields, discoveries, histor
   );
 
   return (
-    <div className="report-page" role="dialog" aria-label={`Country report: ${name}`}>
+    <div className="report-page" role="dialog" aria-label={`${basin ? 'Basin' : 'Country'} report: ${name}`}>
       <div className="report-inner">
         <header className="report-head">
-          <div className="report-kicker">Country report</div>
+          <div className="report-kicker">{basin ? 'Basin report' : 'Country report'}</div>
           <div className="report-title-row">
             <h1>{name}</h1>
             {star}
@@ -107,18 +111,31 @@ export default function CountryReport({ name, basis, fields, discoveries, histor
             <div className="report-tiles">
               <div><b>{report.producing ? kboe(kboed) : '–'}</b><span>oil &amp; gas, last 12 months</span></div>
               <div><b>{fmt(report.producing, 0)}</b><span>producing fields</span></div>
-              <div><b>{peak ? peak.year : '–'}</b><span>{peak ? `peak year · ${twh(peak.twh)} of oil & gas` : 'peak year'}</span></div>
+              {basin ? (
+                <div><b>{fmt(report.countries.length, 0)}</b><span>{report.countries.length === 1 ? 'country' : 'countries'}{report.countries[0] ? ` · largest ${countryName(report.countries[0].code)}` : ''}</span></div>
+              ) : (
+                <div><b>{peak ? peak.year : '–'}</b><span>{peak ? `peak year · ${twh(peak.twh)} of oil & gas` : 'peak year'}</span></div>
+              )}
             </div>
-            <section className="report-section">
-              <h2>Production since {years[0]?.year ?? '–'}</h2>
-              {history === undefined ? <p className="muted small">Loading…</p> : years.length ? <HistoryChart rows={years} /> : <p className="muted small">No production history for {name}.</p>}
-              {years.length > 0 && <p className="small muted">Oil and gas production a year, by energy content (TWh), national totals.</p>}
-            </section>
+            {basin ? (
+              report.countries.length > 1 && (
+                <section className="report-section">
+                  <h2>Countries <span className="muted small">(share of the basin's production in the data)</span></h2>
+                  {shareList(report.countries.map((c) => ({ key: c.code, label: countryName(c.code), ...c })))}
+                </section>
+              )
+            ) : (
+              <section className="report-section">
+                <h2>Production since {years[0]?.year ?? '–'}</h2>
+                {history === undefined ? <p className="muted small">Loading…</p> : years.length ? <HistoryChart rows={years} /> : <p className="muted small">No production history for {name}.</p>}
+                {years.length > 0 && <p className="small muted">Oil and gas production a year, by energy content (TWh), national totals.</p>}
+              </section>
+            )}
             {report.fields.length > 0 && (
               <section className="report-section">
-                <h2>Largest fields <span className="muted small">(share of the country's production in the data)</span></h2>
+                <h2>Largest fields <span className="muted small">(share of the {kind}'s production in the data)</span></h2>
                 {fieldList(8)}
-                {report.fields.length > 8 && <button className="link-btn small more-link" onClick={() => setTab('fields')}>All {report.fields.length} producing fields ›</button>}
+                {report.fields.length > 8 && <button className="link-btn small more-link" onClick={() => setTab('fields')}>More fields and operators ›</button>}
               </section>
             )}
           </>
@@ -135,7 +152,12 @@ export default function CountryReport({ name, basis, fields, discoveries, histor
                   {shareList(report.operators.slice(0, 10).map((o) => ({ key: o.name, label: o.name, ...o })))}
                 </section>
               )}
-              {report.basins.length > 0 && (
+              {basin ? report.countries.length > 0 && (
+                <section className="report-section">
+                  <h2>Countries</h2>
+                  {shareList(report.countries.slice(0, 10).map((c) => ({ key: c.code, label: countryName(c.code), ...c })))}
+                </section>
+              ) : report.basins.length > 0 && (
                 <section className="report-section">
                   <h2>Basins</h2>
                   {shareList(report.basins.slice(0, 10).map((b) => ({ key: b.id, label: basinName(b.id), ...b })))}
@@ -145,7 +167,7 @@ export default function CountryReport({ name, basis, fields, discoveries, histor
           </div>
         ) : (
           <dl className="report-records">
-            <Record label="Peak year" value={peak ? String(peak.year) : '–'} note={peak ? `${twh(peak.twh)} of oil and gas` : undefined} />
+            {!basin && <Record label="Peak year" value={peak ? String(peak.year) : '–'} note={peak ? `${twh(peak.twh)} of oil and gas` : undefined} />}
             <Record label="Oldest field still producing" row={report.oldest} note={report.oldest ? `on stream ${report.oldest.start}` : undefined} onPick={onPickField} />
             <Record label="Newest field in production" row={report.newest} note={report.newest ? `on stream ${report.newest.start}` : undefined} onPick={onPickField} />
             <Record label="Most recent discovery" row={report.latestDiscovery} note={report.latestDiscovery ? `found ${report.latestDiscovery.disc}` : undefined} onPick={onPickField} />
@@ -153,7 +175,7 @@ export default function CountryReport({ name, basis, fields, discoveries, histor
             <Record label="Fields in the data" value={`${fmt(report.producing, 0)} producing · ${fmt(report.notProducing, 0)} not producing`} />
           </dl>
         )}
-        <p className="small muted report-foot">Field numbers are the fields in the data, last 12 months of production in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). The history is national totals: {historySource || 'not loaded'}.</p>
+        <p className="small muted report-foot">Field numbers are the fields in the data, last 12 months of production in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). {!basin && <>The history is national totals: {historySource || 'not loaded'}.</>}</p>
       </div>
     </div>
   );
