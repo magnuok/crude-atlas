@@ -107,10 +107,24 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Wells | Shapefile "exploration and appraisal wells" (371, 1935–2019, ED50 lon/lat): name, well number, licence, operator, rig, spud/completion, onshore/offshore. The agency has not updated the file since Aug 2019 and has no development wells |
 | Script | `scripts/fetch-ens.mjs` → `public/data/dk/`; Denmark leaves the GEM "Rest of Europe" region while enabled |
 
+### ✅ Colombia – Agencia Nacional de Hidrocarburos (inside the `sa` GEM region)
+| | |
+|---|---|
+| Production | "Producción fiscalizada" workbooks on the ANH's [production statistics page](https://www.anh.gov.co/es/operaciones-y-regal%C3%ADas/sistemas-integrados-operaciones/estad%C3%ADsticas-de-producci%C3%B3n/), one for crude oil (barrels per calendar day) and one for gas (million cubic feet per day) per year since 2013. The first sheet has one row per department, municipality, operator, field and contract and one column per month (daily averages); the gas workbooks add one sheet per month with the use of the gas. Read by `scripts/xlsx.mjs`, cached in `.cache/anh` (this year's and last year's again after a week). 2026: ~735 kb/d oil, ~1 100 MMcf/d gas |
+| Fields | The rows have no coordinates. GEM's Colombian units are built from the same register and named after the field and, where the ANH splits it, the municipality and/or operator ("Castilla Norte (Acacias)", "Cuerva Oeste (Perenco - Paz de Ariporo)"): `anhFields()` matches rows to units by field name and those qualifiers, most specific unit first, every row to one unit. GEM's outline and owners stay; the reported monthly production (2013 onwards), the ANH's operator and, for fields it no longer reports, "Production suspended" / "Shut down" replace GEM's annual estimate. A unit whose rows all belong to more specific units ("Castilla Oil Project" next to "Castilla (Castilla Nueva)") gets no production of its own – GEM counted those twice (Colombia went from 76 to 52 MSm³ o.e./y). Unified fields drop the word ("UNIFICADO PALOGRANDE" = Palogrande); renamed ones are in `ALIASES` (NARE UNIFICADO → Jazmín, …) |
+| Not covered | ~100 small fields GEM has no unit for (~31 kb/d, largest Mateguafa, Abejas, Namero) – no location, logged and left out |
+| Gas | The fiscalised volume, which includes gas re-injected or used on site (more than the gas sold) |
+| Licence | ANH site terms (2014): personal, non-profit use with the ANH named as the source; commercial use needs written permission (docs/LICENSING.md) |
+| Script | `scripts/anh.mjs`, called by `scripts/fetch-gem.mjs sa`; if the ANH cannot be reached Colombia keeps GEM's estimates (logged as a warning) |
+
 ### 🟡 Netherlands – NLOG (TNO)
-Production per field/well/facility and field outlines are behind NLOG's datacenter app (`/nlog-mapviewer-api/rest/…`).
-That API is not documented for public reuse, so it is not used; to do: ask TNO/NLOG about a supported export or
-use the downloads they offer under "Models, maps and datasets".
+Production per field/well/facility is behind NLOG's datacenter app (`/nlog-mapviewer-api/rest/…`); that API is not
+documented for public reuse, so it is not used, and NLOG notes (Dec 2026) that production per licence is unavailable
+during a database migration. What is open: the GDN geoserver (`www.gdngeoservices.nl/geoserver/nlog/ows`, WFS/WMS,
+also as shapefile/KML/GML/GeoPackage) with 567 fields (`gdw_ng_field_utm`: status, operator, production start,
+discovery well and year), licences, boreholes and trajectories – enough to replace GEM's Dutch fields, but without
+production. NLOG's `release_annual_report.zip` has monthly production per well and field, but only 2003–2016
+(released after the confidentiality period).
 
 ### ✅ USA – Gulf of America federal offshore – BOEM / BSEE
 | | |
@@ -248,10 +262,12 @@ Production at field (or well) level is published by regulators. Priority order f
 | USA – onshore | State agencies (Texas RRC, NM OCD, ND DMR, …), EIA aggregates | monthly / lease/well | varies | public | ⚪ |
 | Canada | Canada Energy Regulator, C-NLOPB (Newfoundland offshore), Alberta AER (ST-reports) | monthly | varies | open (varies) | ⚪ |
 | Brazil | ANP dados abertos (production per well, field outlines, concessionaires) | monthly / well | fields (vertices CSV), wells (shapefile) | open | ✅ |
-| Australia | NOPTA / NOPIMS (offshore), Geoscience Australia, state agencies | monthly/annual | yes | CC BY | ⚪ |
+| Australia | NOPTA / NOPIMS (offshore titles and wells; no production found), Geoscience Australia, state agencies (Queensland open data; WA publishes only the reporting form) | monthly/annual | yes | CC BY | ⚪ (nopta.gov.au and data.qld.gov.au did not answer, Dec 2026) |
 | Mexico | CNH (Comisión Nacional de Hidrocarburos) – SIH | monthly / field | yes | open | ⚪ |
 | Argentina | Secretaría de Energía – Capítulo IV datasets | monthly / well | yes | open | ⚪ |
-| Colombia | ANH | monthly / field | partial | open | ⚪ |
+| Colombia | ANH – producción fiscalizada per field (matched to GEM units, see section 1) | monthly / field | no (GEM outlines) | non-commercial | ✅ |
+| Thailand | Department of Mineral Fuels open data catalogue (catalog.dmf.go.th): oil, condensate and gas per field group and block | monthly since 2004 | no | Open Data Commons | 🟡 (Thai names – needs a name table to match GEM) |
+| India | DGH National Data Repository (registration, fees); PNGRB publishes only PDF tables of the gas pipeline network (operator, length, capacity, status – no geometry) | – | – | – | ⚪ |
 | Middle East (SA, AE, QA, KW, IQ, IR, OM, BH, YE, SY, IL, JO, LB) | no regulator data → GEM GOGET annual estimates + OOGPs platforms | annual / field (estimate) | partial (GEM outlines, GEM pipelines, satellite platforms) | CC BY 4.0 | ✅ |
 | Kazakhstan, Russia, Africa, rest of Asia, Americas | rarely published at field level → GEM-based regions (`fetch-gem.mjs`: `cis`, `af`, `asia`, `ca`, `us`, `mx`, `sa`, `au`, `eu`) | annual | partial (GEM outlines, GEM pipelines, satellite platforms) | CC BY 4.0 | ✅ |
 
