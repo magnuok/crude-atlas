@@ -62,3 +62,26 @@ export function changeSince(then, now) {
   if (!num(then) || !num(now) || then <= 0) return null;
   return now / then - 1;
 }
+
+/**
+ * A field saved before the field numbers were loaded has no `snap`: give the ones saved in this visit (`ids`)
+ * their figure once it is known. The same list when nothing changes.
+ */
+export function fillSnaps(list, ids, valueOf) {
+  if (!ids.size) return list;
+  let changed = false;
+  const out = list.map((x) => {
+    if (x.kind !== 'feature' || !ids.has(x.id) || num(x.snap)) return x;
+    const v = valueOf(x.id);
+    if (!num(v)) return x;
+    changed = true;
+    return { ...x, snap: v };
+  });
+  return changed ? out : list;
+}
+
+/** A saved feature as the entry search picks (its box only when it was saved with one). */
+export function savedEntry(item) {
+  const e = { id: item.id, name: item.name, kind: item.fk ?? 'field', region: item.region ?? '', country: item.country ?? '', sub: '', weight: 0, key: '' };
+  return item.bbox ? { ...e, bbox: item.bbox } : e;
+}

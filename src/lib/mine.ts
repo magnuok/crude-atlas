@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isSaved, parseMine, removeSaved, toggleSaved, type SavedItem, type SavedKind } from './mineCore.mjs';
+import { fillSnaps, isSaved, parseMine, removeSaved, toggleSaved, type SavedItem, type SavedKind } from './mineCore.mjs';
 
 const KEY = 'crude-atlas.mine';
 
@@ -35,5 +35,11 @@ export function useMine() {
   const toggle = useCallback((item: Omit<SavedItem, 'added'>) => update((l) => toggleSaved(l, item)), [update]);
   const remove = useCallback((kind: SavedKind, id: string) => update((l) => removeSaved(l, kind, id)), [update]);
   const saved = useCallback((kind: SavedKind, id: string) => isSaved(items, kind, id), [items]);
-  return { items, isSaved: saved, toggle, remove };
+  /** give fields saved without their figure the one now known (mineCore.fillSnaps) */
+  const fill = useCallback((ids: Set<string>, valueOf: (id: string) => number | undefined) => setItems((l) => {
+    const next = fillSnaps(l, ids, valueOf);
+    if (next !== l) write(next);
+    return next;
+  }), []);
+  return { items, isSaved: saved, toggle, remove, fill };
 }

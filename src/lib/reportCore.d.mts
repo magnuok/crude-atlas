@@ -15,6 +15,7 @@ export interface CountryReport {
   fields: ReportField[];
   operators: (ReportShare & { name: string })[];
   basins: (ReportShare & { id: string })[];
+  countries: (ReportShare & { code: string })[];
   /** producing fields by start year */
   oldest: BrowseRow | null;
   newest: BrowseRow | null;
@@ -31,3 +32,4 @@ export function countryReport(fields: BrowseRow[], discoveries: BrowseRow[], opt
 export function historyOf(series: { from: number; oil: (number | null)[]; gas: (number | null)[] } | null | undefined): HistoryRow[];
 export function peakYear(rows: HistoryRow[]): { year: number; twh: number } | null;
 export function reportLead(name: string, report: CountryReport, kboed: number): string;
+export function parseReportKey(key: string | null | undefined): { kind: 'country' | 'basin'; id: string } | null;

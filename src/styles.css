@@ -1032,3 +1032,4 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .report-actions { margin-left: 0; }
   .report-x { position: absolute; top: 12px; right: 14px; }
 }
+.tour-report { pointer-events: auto; margin-top: 6px; padding: 0; font-weight: 600; }

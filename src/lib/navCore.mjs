@@ -12,7 +12,8 @@ const listOpen = (s) => !!s.browse && s.tab === 'explore' && s.lens === 'oilgas'
 export function pageKey(s) {
   const list = listOpen(s) ? `${s.browse.what}:${s.browse.type ?? ''}` : s.stats && s.tab === 'explore' ? `stats:${s.stats}` : 'start';
   const country = s.lens === 'energy' && s.country ? s.country : '';
-  return [s.tab, s.lens, list, country, s.id ?? '', s.company ?? '', s.about ? 'about' : '', s.report ? `report:${s.report}` : ''].join('|');
+  // Saved and Near me are the two halves of Mine: switching between them is not a new page
+  return [s.tab === 'nearby' ? 'mine' : s.tab, s.lens, list, country, s.id ?? '', s.company ?? '', s.about ? 'about' : '', s.report ? `report:${s.report}` : ''].join('|');
 }
 
 /** A new page → push; the same page changed (sort, filter, place, camera) → replace. A map click from one feature to the next replaces too. */
@@ -65,7 +66,7 @@ export function stateFromParams(params, fallback) {
     country: params.get('country'),
     year: year ? Number(year) : null,
     stats: /^[a-z]+$/.test(params.get('stats') ?? '') ? params.get('stats') : null,
-    report: /^[A-Z]{2}$/.test(params.get('report') ?? '') ? params.get('report') : null,
+    report: /^([A-Z]{2}|b:[a-z0-9-]+)$/.test(params.get('report') ?? '') ? params.get('report') : null,
   };
 }
 

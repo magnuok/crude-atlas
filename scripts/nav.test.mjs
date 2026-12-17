@@ -148,3 +148,17 @@ test('a country report is its own page in the URL', () => {
   assert.equal(shouldPush(base, s), true);
   assert.equal(shouldPush(s, { ...s, where: 'c:NO' }), false);
 });
+
+test('Saved and Near me are one page: switching between them replaces', () => {
+  const mine = { ...base, tab: 'mine' };
+  assert.equal(shouldPush(mine, { ...mine, tab: 'nearby' }), false);
+  assert.equal(shouldPush({ ...mine, tab: 'nearby' }, mine), false);
+  assert.equal(shouldPush(base, { ...base, tab: 'nearby' }), true);
+});
+
+test('a basin report is its own page in the URL', () => {
+  const s = { ...base, report: 'b:permian' };
+  assert.deepEqual(paramsFromState(s), { report: 'b:permian' });
+  assert.equal(stateFromParams(new URLSearchParams('report=b:permian'), base).report, 'b:permian');
+  assert.equal(stateFromParams(new URLSearchParams('report=b:Perm ian'), base).report, null);
+});
