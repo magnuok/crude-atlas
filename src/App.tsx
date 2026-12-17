@@ -25,7 +25,18 @@ import { areaCountries, companiesInPlace, dataBasis, metricsFor, placeLabel, pla
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
 import VesselDetail from './components/VesselDetail';
-import { useVessels } from './lib/ais';
+import { VESSEL_LABELS, estimatePosition, useVessels } from './lib/ais';
+import Mine, { MineSwitch, type MineLive } from './components/Mine';
+import StarButton from './components/StarButton';
+import { useMine } from './lib/mine';
+import type { SavedItem } from './lib/mineCore.mjs';
+import { niceName } from './lib/names.mjs';
+import Tour from './components/Tour';
+import Shortcuts from './components/Shortcuts';
+import { shortcutAction } from './lib/shortcutsCore.mjs';
+import MapMenu, { type MenuPoint } from './components/MapMenu';
+import { formatLatLon, placeId } from './lib/mapMenuCore.mjs';
+import { TOUR_STEP_MS, largestBasins, stepTour, tourStops } from './lib/tourCore.mjs';
 import { compass as compassPoint, formatKm, useGeolocation, type NearbyItem } from './lib/nearby';
 import { useCompass } from './lib/compass';
 import { requestNotifications, useProximityAlerts } from './lib/proximity';
@@ -98,14 +109,16 @@ const RAIL_W = 72;
 const PANEL_W = 400;
 
 /** The panel's tabs; the Explore tab shows the panel of the lens that is on (Oil & gas, Energy & trade …). */
-type Tab = 'explore' | 'companies' | 'nearby' | 'more';
-const TABS: Tab[] = ['explore', 'companies', 'nearby'];
+type Tab = 'explore' | 'companies' | 'mine' | 'nearby' | 'more';
+/** Near me lives under Mine (Saved · Near me): it has no rail button of its own */
+const TABS: Tab[] = ['explore', 'companies', 'mine'];
 /** phones have no rail: settings, about the data and feedback get a tab of their own */
 const MOBILE_TABS: Tab[] = [...TABS, 'more'];
-const TAB_LABELS: Record<Tab, string> = { explore: 'Explore', companies: 'Companies', nearby: 'Near me', more: 'More' };
+const TAB_LABELS: Record<Tab, string> = { explore: 'Explore', companies: 'Companies', mine: 'Mine', nearby: 'Mine', more: 'More' };
 const TAB_HINTS: Record<Tab, string> = {
   explore: 'What is in view – for the lens that is on',
   companies: 'Who produces: companies ranked by production and reserves',
+  mine: 'Saved fields, companies, countries, tankers and places – and what is near you',
   nearby: 'What is near your current location',
   more: 'Theme, about the data, feedback',
 };
@@ -119,10 +132,17 @@ const svg = (d: React.ReactNode) => (
 const TAB_ICONS: Record<Tab, React.ReactNode> = {
   explore: svg(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>),
   nearby: svg(<><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>),
+  mine: svg(<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />),
   companies: svg(<><rect x="4" y="3" width="10" height="18" rx="1" /><path d="M14 9h6v12h-6M7 7h4M7 11h4M7 15h4" /></>),
   more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
 };
+const TourIcon = () => svg(<><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" /></>);
+/** room the Tour's caption takes at the bottom of a phone's screen (px) */
+const TOUR_CAPTION_H = 200;
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const GearIcon = () => svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>);
+/** What a saved feature is, in Mine */
+const KIND_NAMES: Record<string, string> = { field: 'Field', discovery: 'Discovery', facility: 'Facility', pipeline: 'Pipeline', wellbore: 'Wellbore', licence: 'Licence', flare: 'Gas flaring site', emission: 'Emission site' };
 /** How long playback lingers on a year that has a storyline event (ms) */
 const EVENT_HOLD_MS = 2500;
 
@@ -192,7 +212,7 @@ export default function App() {
   const [countryData, setCountryData] = useState<CountriesFile | null>(null);
   const [countryDataError, setCountryDataError] = useState<string | null>(null);
   const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse') || params.get('where') || params.get('stats'));
-  const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' ? (params.get('tab') as Tab) : 'explore');
+  const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' || params.get('tab') === 'mine' ? (params.get('tab') as Tab) : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
   const [menuOpen, setMenuOpen] = useState(params.get('tab') === 'settings');
@@ -243,6 +263,17 @@ export default function App() {
   const viewRef = useRef(view);
   viewRef.current = view;
   const mobile = useIsMobile();
+  /** what the user saved (Mine), on this device */
+  const mine = useMine();
+  const minesHas = (kind: SavedItem['kind']) => mine.items.some((x) => x.kind === kind);
+  /** the Tour: which stop, playing or paused; null when not touring. ?tour starts it once the basins are in. */
+  const [tour, setTour] = useState<{ i: number; playing: boolean } | null>(null);
+  const tourOnLoad = useRef(params.has('tour'));
+  const touring = !!tour;
+  /** the map menu (right-click / long press), where it was opened */
+  const [mapMenu, setMapMenu] = useState<MenuPoint | null>(null);
+  const closeMapMenu = useCallback(() => setMapMenu(null), []);
+  const [helpOpen, setHelpOpen] = useState(false);
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
   const sheet = useSheet(mobile, deepLink ? 'half' : 'peek');
@@ -253,7 +284,7 @@ export default function App() {
     if (open) ensureSheet('half');
   }, [ensureSheet]);
   const panelOpen = mobile || panelOpenDesktop;
-  const leftInset = mobile ? 0 : RAIL_W + (panelOpen ? PANEL_W + 12 : 0);
+  const leftInset = mobile || touring ? 0 : RAIL_W + (panelOpen ? PANEL_W + 12 : 0);
   /** Bumped when a data snapshot was rebuilt from Settings – everything derived from public/data reloads. */
   const [dataVersion, setDataVersion] = useState(0);
   // supplementary layer sources from the manifest; the user can switch each one off (layers.sources)
@@ -356,7 +387,7 @@ export default function App() {
   // the browse index (tiles/lookup/browse.json): loaded the first time a list needs it
   const [browseFile, setBrowseFile] = useState<BrowseFile | 'missing' | null>(null);
   // the summary needs it for any place; Companies for a place that is not the world (equity of the fields in it)
-  const browseWanted = !!browseList || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
+  const browseWanted = !!browseList || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
   useEffect(() => {
     if (!browseWanted || !tileIndex || browseFile) return;
     loadBrowse(tileIndex).then((f) => setBrowseFile(f ?? 'missing'));
@@ -364,7 +395,7 @@ export default function App() {
   useEffect(() => setBrowseFile(null), [tileIndex]);
 
   // company files (equity per field) are only needed for the Companies tab
-  const companiesWanted = tab === 'companies' || !!companyId || browseList?.what === 'companies';
+  const companiesWanted = tab === 'companies' || !!companyId || browseList?.what === 'companies' || (tab === 'mine' && minesHas('company'));
   useEffect(() => {
     if (!companiesWanted) return;
     let active = true;
@@ -584,6 +615,56 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [historyOn, timelineFrom, timelineTo]);
+  // --- Tour ----------------------------------------------------------------------------------------
+  const stops = useMemo(() => (basins ? tourStops(basins.basins, { world: worldBbox() }) : []), [basins]);
+  /** the empty search box: fly to one of the largest basins */
+  const jumps = useMemo(() => (basins ? largestBasins(basins.basins, 8) : []), [basins]);
+  const startTour = useCallback(() => {
+    if (stops.length < 2) return;
+    setLayersOpenDesktop(false);
+    setMenuOpen(false);
+    setHover(null);
+    setTour({ i: 0, playing: true });
+  }, [stops.length]);
+  const endTour = useCallback(() => {
+    setTour(null);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (tourOnLoad.current && stops.length >= 2) {
+      tourOnLoad.current = false;
+      startTour();
+    }
+  }, [stops.length, startTour]);
+  // fly to the stop: the whole world first, then each basin
+  useEffect(() => {
+    if (!tour) return;
+    const stop = stops[tour.i];
+    if (!stop) return;
+    if (stop.world) setFlyTo({ ...worldFly(), instant: reducedMotion() });
+    else setFlyTo({ bbox: stop.bbox, key: Date.now(), instant: reducedMotion() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tour?.i, touring]);
+  useEffect(() => {
+    if (!tour?.playing || stops.length < 2) return;
+    const t = window.setTimeout(() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x)), TOUR_STEP_MS);
+    return () => window.clearTimeout(t);
+  }, [tour?.i, tour?.playing, stops.length]);
+  useEffect(() => {
+    if (!touring) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') endTour();
+      else if (e.key === 'ArrowRight') setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x));
+      else if (e.key === 'ArrowLeft') setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, -1) } : x));
+      else if (e.key === ' ') {
+        e.preventDefault();
+        setTour((x) => (x ? { ...x, playing: !x.playing } : x));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [touring, endTour, stops.length]);
+
   const openTab = (next: Tab) => {
     setTab(next);
     setOverlay(null);
@@ -609,7 +690,8 @@ export default function App() {
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {
     setLayersOpenDesktop(false);
-    if (panelOpenDesktop && tab === next && !selectedId && !overlay) {
+    const showing = tab === next || (next === 'mine' && tab === 'nearby');
+    if (panelOpenDesktop && showing && !selectedId && !overlay) {
       setPanelOpenDesktop(false);
       return;
     }
@@ -738,7 +820,8 @@ export default function App() {
     [pick, setLayerOn],
   );
 
-  const ais = useVessels(mapLayers.tankers.on);
+  // a saved tanker on Mine needs its latest position even with the Tankers layer off
+  const ais = useVessels(mapLayers.tankers.on || (tab === 'mine' && minesHas('vessel')));
   const vesselMmsi = selectedId?.startsWith('ais-') ? Number(selectedId.slice(4)) : null;
   const selected = selectedId
     ? ((index.current.get(selectedId)?.properties as BaseProps | undefined) ??
@@ -746,6 +829,65 @@ export default function App() {
       // a shared link to a ship (?id=ais-<mmsi>)
       (vesselMmsi != null ? ({ id: selectedId, kind: 'vessel', name: `MMSI ${vesselMmsi}`, country: '' } as BaseProps) : undefined))
     : undefined;
+
+  // --- Mine: the ☆ in fact boxes, and opening what was saved ------------------------------------------
+  const fieldOe12 = useMemo(() => new Map((allFieldRows ?? []).map((r) => [r.id, Number(r.oe12) || 0])), [allFieldRows]);
+  const mineLive: MineLive = {
+    fieldOe12: (id) => (allFieldRows ? fieldOe12.get(id) : undefined),
+    companyEquity: (id) => allCompanies?.companies.find((c) => c.id === id)?.equity12,
+    vessel: (m) => (ais.data ? ais.data.vessels.find((v) => v.m === m) : null),
+  };
+  const star = (item: Omit<SavedItem, 'added'>, what: string) => (
+    <StarButton saved={mine.isSaved(item.kind, item.id)} onToggle={() => mine.toggle(item)} what={what} />
+  );
+  const featureStar = (p: BaseProps) => {
+    const f = index.current.get(p.id);
+    const snap = p.kind === 'field' ? fieldOe12.get(p.id) : undefined;
+    return star({
+      kind: 'feature', id: p.id, name: niceName(p.name), fk: p.kind,
+      sub: [KIND_NAMES[p.kind] ?? p.kind, p.country].filter(Boolean).join(' · '),
+      ...(typeof p.region === 'string' ? { region: p.region } : {}),
+      ...(p.country ? { country: String(p.country) } : {}),
+      ...(f ? { bbox: bbox(f.geometry) } : {}),
+      ...(snap != null ? { snap } : {}),
+    }, KIND_NAMES[p.kind]?.toLowerCase() ?? 'feature');
+  };
+  const vesselStar = (mmsi: number) => {
+    const v = ais.data?.vessels.find((x) => x.m === mmsi);
+    return star({ kind: 'vessel', id: String(mmsi), name: v?.n ?? `MMSI ${mmsi}`, ...(v ? { sub: VESSEL_LABELS[v.c].replace(/s$/, '') } : {}) }, 'tanker');
+  };
+  /** Open a saved item the way search would. */
+  const openSaved = (item: SavedItem) => {
+    if (item.kind === 'feature') {
+      if (item.bbox) onSearchPick({ type: 'feature', entry: { id: item.id, name: item.name, kind: (item.fk ?? 'field') as SearchEntry['kind'], region: item.region ?? '', bbox: item.bbox, country: item.country ?? '', sub: '', weight: 0, key: '' } });
+      else pick(item.id);
+    } else if (item.kind === 'company') pickCompany(item.id);
+    else if (item.kind === 'country') {
+      setBrowse(null);
+      setCompanyId(null);
+      setSelectedId(null);
+      setOverlay(null);
+      setTab('explore');
+      setLayers((l) => (l.lens === 'energy' || l.lens === 'history' ? { ...l, lens: 'oilgas' } : l));
+      setPlace(`c:${item.id}`);
+      setPanelOpen(true);
+      limitSheet('half');
+    } else if (item.kind === 'vessel') {
+      setLayerOn('ships', true);
+      clicked.current = null;
+      setSelectedId(`ais-${item.id}`);
+      setPanelOpen(true);
+      limitSheet('half');
+      const v = ais.data?.vessels.find((x) => x.m === Number(item.id));
+      if (v) {
+        const [lon, lat] = estimatePosition(v, Date.now() / 1000);
+        setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 });
+      }
+    } else if (item.bbox) {
+      limitSheet('half');
+      setFlyTo({ bbox: item.bbox, key: Date.now(), zoom: 8 });
+    }
+  };
 
   /** World energy settings; the two map switches (countries, trade flows) are lens switches like the others. */
   const setWorld = useCallback(
@@ -935,6 +1077,26 @@ export default function App() {
     else setOverlay((o) => (o === 'layers' ? null : 'layers'));
   };
   const toggleSettings = () => setMenuOpen((o) => !o);
+  // one-key shortcuts (lib/shortcutsCore): the handler is read through a ref, so it always sees this render
+  const onShortcut = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  onShortcut.current = (e) => {
+    const target = e.target as HTMLElement | null;
+    const inField = !!target?.closest('input, select, textarea, [contenteditable], [role=dialog]');
+    const action = shortcutAction({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, inField });
+    if (!action || (touring && action !== 'tour')) return;
+    e.preventDefault();
+    if (action === 'search') (document.querySelector('.topbar input') as HTMLInputElement | null)?.focus();
+    else if (action === 'tour') (touring ? endTour() : startTour());
+    else if (action === 'layers') toggleLayers();
+    else if (action === 'help') setHelpOpen(true);
+    else if (mobile) openTab(action);
+    else railTab(action);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onShortcut.current(e);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
   // phones: the old ?tab=settings link (and the gear) open the More tab
   useEffect(() => {
     if (mobile && menuOpen) {
@@ -977,7 +1139,7 @@ export default function App() {
   return (
     <div
       ref={sheet.rootRef}
-      className={`app theme-${layers.basemap}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
+      className={`app theme-${layers.basemap}${touring ? ' touring' : ''}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
       style={(mobile ? { '--sheet-h': `${sheet.height}px` } : { '--map-left': `${leftInset}px` }) as unknown as React.CSSProperties}
     >
       <MapView
@@ -1003,12 +1165,15 @@ export default function App() {
         dataVersion={dataVersion}
         vessels={ais.data}
         // the history timeline floats above the sheet: flights keep their target clear of both
-        bottomInset={mobile ? sheet.height + (historyOn ? 72 : 0) : 0}
+        // touring, the sheet is hidden: only the caption at the bottom of a phone's screen covers the map
+        bottomInset={mobile ? (touring ? TOUR_CAPTION_H : sheet.height + (historyOn ? 72 : 0)) : 0}
         userLocation={geo.location}
         locateStatus={geo.status}
         onLocate={onLocate}
         onToggleImagery={toggleImagery}
         heading={geo.location ? compass.heading : null}
+        onContextMenu={touring ? undefined : setMapMenu}
+        onUserMove={closeMapMenu}
         nearbyCircle={tab === 'nearby' && geo.location ? { lon: geo.location.lon, lat: geo.location.lat, km: nearbyRadius } : null}
       />
 
@@ -1024,14 +1189,20 @@ export default function App() {
             <Logo size={30} />
           </button>
           {TABS.map((t) => {
-            const on = panelOpen && tab === t && !overlayShown && !selected;
+            const here = tab === t || (t === 'mine' && tab === 'nearby');
+            const on = panelOpen && here && !overlayShown && !selected;
             return (
-              <button key={t} className={`rail-btn${on ? ' on' : ''}${tab === t && panelOpen ? ' current' : ''}`} onClick={() => railTab(t)} title={TAB_HINTS[t]} aria-pressed={on}>
+              <button key={t} className={`rail-btn${on ? ' on' : ''}${here && panelOpen ? ' current' : ''}`} onClick={() => railTab(t)} title={TAB_HINTS[t]} aria-pressed={on}>
                 {TAB_ICONS[t]}
                 <span>{TAB_LABELS[t]}</span>
               </button>
             );
           })}
+          <span className="rail-sep" aria-hidden />
+          <button className="rail-btn" onClick={startTour} disabled={stops.length < 2} title="Tour: the world's largest oil & gas basins, one after another (T)">
+            <TourIcon />
+            <span>Tour</span>
+          </button>
           <button className={`rail-btn rail-bottom${menuOpen ? ' on' : ''}`} onClick={toggleSettings} title="Settings, feedback and about the data" aria-expanded={menuOpen}>
             <GearIcon />
             <span>Settings</span>
@@ -1049,6 +1220,8 @@ export default function App() {
           countryFilter={layers.countries}
           onPick={onSearchPick}
           placeholder={mobile ? 'Fields, companies, countries…' : undefined}
+          jumps={jumps}
+          onJump={(box) => { limitSheet('half'); setFlyTo({ bbox: box, key: Date.now() }); }}
           onFocus={() => {
             ensureSearch();
             if (mapLayers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true);
@@ -1070,6 +1243,7 @@ export default function App() {
           <div className="focus-chip">
             <b>{countryName(focusCountry)}</b>
             <span className="chip-more"> · infrastructure in the country</span>{' '}
+            {star({ kind: 'country', id: focusCountry, name: countryName(focusCountry), sub: 'Oil & gas infrastructure' }, 'country')}
             {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)}>Energy &amp; trade ›</button>}
             <button onClick={() => setPlace('world')} aria-label="Clear country focus" title="Show everything again">✕</button>
           </div>
@@ -1092,7 +1266,7 @@ export default function App() {
             <div className="toolbar">
               <div className="tabs" role="tablist">
                 {MOBILE_TABS.map((t) => (
-                  <button key={t} role="tab" aria-selected={tab === t && !overlayShown} className={tab === t && !overlayShown ? 'on' : ''} onClick={() => (t === 'nearby' ? onLocate() : openTab(t))} title={TAB_HINTS[t]}>
+                  <button key={t} role="tab" aria-selected={(tab === t || (t === 'mine' && tab === 'nearby')) && !overlayShown} className={(tab === t || (t === 'mine' && tab === 'nearby')) && !overlayShown ? 'on' : ''} onClick={() => openTab(t)} title={TAB_HINTS[t]}>
                     {TAB_ICONS[t]}
                     <span>{TAB_LABELS[t]}</span>
                   </button>
@@ -1117,16 +1291,24 @@ export default function App() {
               onClose={() => goBack(() => setSelectedId(null))}
               onPickSite={(id) => pick(id)}
               onFly={(lon, lat) => { limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
+              star={vesselStar(vesselMmsi)}
             />
           ) : selected ? (
-            <FeatureDetail props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
+            <FeatureDetail star={featureStar(selected)} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
-              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} />
+              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} />
             </div>
           ) : tab === 'explore' && lens === 'history' ? (
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
+          ) : tab === 'mine' ? (
+            <>
+              <MineSwitch view="mine" count={mine.items.length} onSaved={() => undefined} onNear={onLocate} />
+              <Mine items={mine.items} live={mineLive} onOpen={openSaved} onRemove={(item) => mine.remove(item.kind, item.id)} />
+            </>
           ) : tab === 'nearby' ? (
+            <>
+            <MineSwitch view="nearby" count={mine.items.length} onSaved={() => openTab('mine')} onNear={onLocate} />
             <Nearby
               basins={basins}
               status={geo.status}
@@ -1143,6 +1325,7 @@ export default function App() {
               alertKm={alertKm}
               onAlertKm={setAlertKm}
             />
+            </>
           ) : tab === 'explore' && lens === 'energy' ? (
             <Countries
               data={countryData}
@@ -1162,7 +1345,7 @@ export default function App() {
             />
           ) : tab === 'companies' ? (
             company ? (
-              <CompanyDetail company={company} rank={rankById.get(company.id) ?? 99} onBack={() => goBack(() => setCompanyId(null))} onPickField={pick} />
+              <CompanyDetail star={star({ kind: 'company', id: company.id, name: company.name, sub: `${company.fields.length} field${company.fields.length === 1 ? '' : 's'}`, snap: company.equity12 }, 'company')} company={company} rank={rankById.get(company.id) ?? 99} onBack={() => goBack(() => setCompanyId(null))} onPickField={pick} />
             ) : (
               <>
               {placeBar}
@@ -1272,15 +1455,45 @@ export default function App() {
         </div>
       )}
 
-      {hover && (
+      {/* over the map while touring: a click or tap anywhere ends the tour, and the map can't be dragged off course */}
+      {tour && <div className="tour-catcher" onClick={endTour} aria-hidden />}
+      {tour && stops[tour.i] && (
+        <Tour
+          stop={stops[tour.i]}
+          index={tour.i}
+          count={stops.length}
+          playing={tour.playing}
+          onPrev={() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, -1) } : x))}
+          onNext={() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x))}
+          onPlay={() => setTour((x) => (x ? { ...x, playing: !x.playing } : x))}
+          onExit={endTour}
+        />
+      )}
+
+      {mapMenu && !touring && (() => {
+        const id = placeId(mapMenu.lat, mapMenu.lon);
+        return (
+          <MapMenu
+            at={mapMenu}
+            saved={mine.isSaved('place', id)}
+            onSave={() => mine.toggle({ kind: 'place', id, name: formatLatLon(mapMenu.lat, mapMenu.lon), sub: 'Spot on the map', bbox: [mapMenu.lon, mapMenu.lat, mapMenu.lon, mapMenu.lat] })}
+            onPick={(item) => { setMapMenu(null); pickNearby(item); }}
+            onClose={closeMapMenu}
+          />
+        );
+      })()}
+
+      {hover && !touring && (
         <div className="hover-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           <b>{hover.name}</b>
           <div className="muted small">{hover.sub}</div>
         </div>
       )}
 
+      {helpOpen && <Shortcuts onClose={() => setHelpOpen(false)} />}
       {menuOpen && (
         <SettingsMenu
+          onShortcuts={() => setHelpOpen(true)}
           basemap={layers.basemap}
           onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))}
           onAboutData={() => setAboutOpen(true)}

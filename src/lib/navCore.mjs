@@ -48,7 +48,7 @@ export function stateFromParams(params, fallback) {
     : params.get('year') || params.get('tab') === 'history' ? 'history'
     : 'oilgas';
   const t = params.get('tab');
-  const tab = params.get('company') || t === 'companies' ? 'companies' : t === 'nearby' || t === 'more' ? t : 'explore';
+  const tab = params.get('company') || t === 'companies' ? 'companies' : t === 'nearby' || t === 'more' || t === 'mine' ? t : 'explore';
   const w = params.get('where') ?? 'world';
   const year = params.get('year');
   return {

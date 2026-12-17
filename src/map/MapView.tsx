@@ -74,6 +74,10 @@ interface Props {
   onLocate?: () => void;
   /** the satellite/map toggle on the map was pressed */
   onToggleImagery?: () => void;
+  /** right-click (desktop) or a long press (touch) on the map: the point and where on the screen */
+  onContextMenu?: (p: { lon: number; lat: number; x: number; y: number }) => void;
+  /** the map moved by the user (a drag, a zoom) – closes the map menu */
+  onUserMove?: () => void;
   /** compass heading of the device (degrees), shown as a view cone on the user dot */
   heading?: number | null;
   /** Near me search radius drawn around the user */
@@ -116,7 +120,7 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
+export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, onContextMenu, onUserMove, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
@@ -159,8 +163,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   const focusRef = useRef(focus);
   focusRef.current = focus;
   const focusKey = focus ? (focus.kind === 'company' ? `c:${focus.id}:${focus.fieldIds.length}` : `k:${focus.code}`) : '';
-  const cb = useRef({ onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView });
-  cb.current = { onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView };
+  const cb = useRef({ onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove });
+  cb.current = { onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove };
   const imageryBtn = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef(heading);
   headingRef.current = heading;
@@ -262,6 +266,32 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       map.getCanvas().style.cursor = f ? 'pointer' : '';
       cb.current.onHover(f ? { ...hoverText(f, layersRef.current), x: e.point.x, y: e.point.y } : null);
     });
+    // the map menu: right-click, or a long press with one finger (iOS Safari sends no contextmenu for touch)
+    const menuAt = (lngLat: maplibregl.LngLat, point: maplibregl.Point) => {
+      const r = map.getContainer().getBoundingClientRect();
+      cb.current.onContextMenu?.({ lon: lngLat.lng, lat: lngLat.lat, x: r.left + point.x, y: r.top + point.y });
+    };
+    map.on('contextmenu', (e) => {
+      e.preventDefault();
+      menuAt(e.lngLat, e.point);
+    });
+    let press = 0;
+    const cancelPress = () => { window.clearTimeout(press); press = 0; };
+    map.on('touchstart', (e) => {
+      cancelPress();
+      if (e.originalEvent.touches.length !== 1) return;
+      const { lngLat, point } = e;
+      press = window.setTimeout(() => { press = 0; menuAt(lngLat, point); }, 550);
+    });
+    map.on('touchmove', cancelPress);
+    map.on('touchend', cancelPress);
+    map.on('touchcancel', cancelPress);
+    map.on('movestart', (e) => {
+      cancelPress();
+      // flights the app starts carry no originalEvent
+      if ((e as { originalEvent?: Event }).originalEvent) cb.current.onUserMove?.();
+    });
+
     map.on('mouseout', () => {
       clearHover();
       cb.current.onHover(null);

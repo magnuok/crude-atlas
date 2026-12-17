@@ -19,9 +19,20 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   index (`tiles/lookup/search.json` + `search-more.json`, ~0.4 + 0.9 MB gzipped, fetched when the box gets focus).
 * **Chips under the search box**: Oil / Gas / Producing filters and the most used layers (fields – outlines and
   production bubbles together –, platforms, pipelines, gas flaring, wells) one tap away; everything else is under **Layers** (top right).
-* **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *World energy*,
-  *History*, *Near me*, and *Settings*. The panel opens only when there is something to show – a tab, a click on
-  the map, a search result – and closes with ✕ or by pressing the same rail button again; the map comes first.
+* **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *Mine* and, on
+  desktop, *Tour* and *Settings* (phones: *More*). The lenses (Oil & gas, Energy & trade, Emissions, History) are chips
+  under the search box. The panel opens only when there is something to show – a tab, a click on the map, a search
+  result – and closes with ✕ or by pressing the same rail button again; the map comes first.
+* **Mine (★)**: a ☆ in every fact box, a tanker's, a company profile and the country chip keeps it on this device
+  (`localStorage`, no account). *Mine → Saved* lists them by kind with their latest production (and the change since
+  they were saved) or a tanker's AIS position and destination; *Mine → Near me* is the Near me list below. `?tab=mine`.
+* **Tour**: everything but the map is hidden and it flies from the whole world through the 12 largest producing
+  basins, west to east, 9 s each, with a caption (production, fields, countries, largest fields). ‹ ❚❚ ›, full screen,
+  Esc or a click ends it. `?tour` starts it – for a screen on a wall.
+* **Map menu**: right-click the map (long-press on a phone) for the coordinates, the five nearest fields, platforms,
+  pipelines or discoveries within 50 km, *Save this spot* (Mine → Places) and a link to the spot.
+* **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `?` the list (also under
+  Settings). The empty search box offers *Jump to* the eight largest basins.
 * **Explore = what is in view**: production, producing fields and countries, the largest fields and operators
   and the data regions behind the current map view, recomputed whenever the map comes to rest (from the
   production bubbles in the loaded tiles). Open a data region for its full statistics (history, reserves).

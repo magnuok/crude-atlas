@@ -133,3 +133,9 @@ test('urlWriter: a delayed write is made fresh when written (the map moved its #
   clock.advance(300);
   assert.deepEqual(h.calls.map((c) => c[1]), ['?year=1950#map=2/0/0', '?year=1960#map=5/60/10']);
 });
+
+test('tab=mine round-trips', () => {
+  const p = paramsFromState({ ...base, tab: 'mine' });
+  assert.deepEqual(p, { tab: 'mine' });
+  assert.equal(stateFromParams(new URLSearchParams(p), base).tab, 'mine');
+});

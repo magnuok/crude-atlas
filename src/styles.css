@@ -880,3 +880,93 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .metric-seg { margin: 0 0 4px; }
 .metric-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
 .seg-sub { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+
+/* --- Mine: ☆ in fact boxes, the Saved list --------------------------------------------------------- */
+.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.star-btn { display: inline-flex; align-items: center; gap: 5px; background: var(--hover); border: 1px solid transparent; color: var(--muted); font: inherit; font-size: 12.5px; line-height: 1; padding: 5px 10px 5px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.star-btn:hover { color: var(--text); border-color: var(--border); }
+.star-btn.on { color: var(--accent); }
+.star-btn.on span { color: var(--text); }
+.focus-chip .star-btn { width: auto; height: 22px; border-radius: 999px; padding: 0 8px; font-size: 12px; }
+.focus-chip .star-btn span { display: none; }
+.mine-switch { padding: 12px 16px 0; }
+.mine h3 { display: flex; align-items: baseline; gap: 6px; }
+.mine-list { list-style: none; margin: 0 0 14px; padding: 0; }
+.mine-list li { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
+.mine-open { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; padding: 8px 4px; cursor: pointer; }
+.mine-open:hover { background: var(--hover); }
+.mine-name { display: flex; flex-direction: column; min-width: 0; }
+.mine-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mine-figure { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 12.5px; flex-shrink: 0; max-width: 55%; }
+.mine-figure b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mine-change { font-size: 11.5px; }
+.mine-change.up { color: #16a34a; }
+.mine-change.down { color: #dc2626; }
+.mine-remove { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 8px; font-size: 12px; }
+.mine-remove:hover { color: var(--text); background: var(--hover); }
+.mine-empty { text-align: center; padding: 24px 12px; }
+.mine-empty p { margin: 6px 0; }
+.mine-empty-star { font-size: 34px; color: var(--accent); line-height: 1; margin-bottom: 6px; }
+@media (max-width: 800px) {
+  .star-btn { font-size: 14px; padding: 8px 12px 8px 10px; }
+  .mine-open { padding: 11px 4px; }
+  .mine-remove { padding: 0 12px; }
+}
+
+/* --- Tour: only the map, a caption and a few controls --------------------------------------------- */
+.rail-sep { display: block; height: 1px; margin: 6px 14px; background: var(--border); }
+.rail-btn:disabled { opacity: .4; cursor: default; }
+.app.touring .rail, .app.touring .topbar, .app.touring .sidebar, .app.touring .layers, .app.touring .map-legend,
+.app.touring .timeline, .app.touring .proximity-toast, .app.touring .maplibregl-ctrl-top-right,
+.app.touring .maplibregl-ctrl-bottom-right, .app.touring .maplibregl-ctrl-top-left { display: none !important; }
+.tour-catcher { position: fixed; inset: 0; z-index: 40; cursor: pointer; }
+.tour-caption { position: fixed; left: 32px; bottom: 32px; z-index: 41; max-width: min(560px, calc(100vw - 64px)); padding: 18px 22px 14px; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); pointer-events: none; }
+.tour-kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.tour-title { font-size: clamp(28px, 4.4vw, 46px); font-weight: 700; line-height: 1.08; margin: 6px 0 8px; letter-spacing: -.01em; }
+.tour-sub { font-size: 16px; }
+.tour-top { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
+.tour-progress { height: 3px; border-radius: 2px; background: var(--hover); margin: 14px 0 8px; overflow: hidden; }
+.tour-progress span { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: tour-progress linear forwards; }
+@keyframes tour-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.tour-brand { font-size: 11.5px; color: var(--muted); }
+.tour-controls { position: fixed; top: 20px; right: 20px; z-index: 41; display: flex; gap: 6px; }
+.tour-controls button { background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 13px; min-width: 36px; height: 36px; padding: 0 10px; border-radius: 10px; cursor: pointer; }
+.tour-controls button:hover { background: var(--panel-solid); }
+.tour-exit { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .tour-progress span { animation: none; transform: scaleX(1); } }
+@media (max-width: 800px) {
+  .tour-caption { left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: none; padding: 14px 16px 12px; }
+  .tour-sub { font-size: 14px; }
+  .tour-controls { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+  .tour-controls button { height: 40px; min-width: 40px; }
+}
+.tour-hint-touch { display: none; }
+@media (max-width: 800px), (pointer: coarse) {
+  .tour-hint-desk, .tour-btn-label { display: none; }
+  .tour-hint-touch { display: inline; }
+}
+
+/* --- Map menu (right-click / long press) ------------------------------------------------------------ */
+.map-menu { position: fixed; z-index: 60; width: 280px; max-width: calc(100vw - 16px); background: var(--panel-solid); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.28); padding: 6px 0; font-size: 13px; }
+.map-menu-coords { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 8px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.map-menu-coords .link-btn { padding: 0; }
+.map-menu-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; padding: 8px 12px 2px; }
+.map-menu-note { padding: 4px 12px 8px; }
+.map-menu-near { list-style: none; margin: 0; padding: 0 0 4px; }
+.map-menu button[role=menuitem] { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; padding: 6px 12px; cursor: pointer; }
+.map-menu button[role=menuitem]:hover { background: var(--hover); }
+.map-menu-name { display: flex; flex-direction: column; min-width: 0; }
+.map-menu-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-menu-actions { border-top: 1px solid var(--border); padding-top: 4px; }
+@media (max-width: 800px) { .map-menu button[role=menuitem] { padding: 10px 12px; } }
+.shortcuts { border-collapse: collapse; width: 100%; margin-bottom: 10px; }
+.shortcuts td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.shortcuts td:first-child { width: 64px; white-space: nowrap; }
+kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit; font-size: 12px; font-weight: 600; padding: 2px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--hover); }
+.search-results li.search-jumps { display: block; cursor: default; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); }
+.search-results li.search-jumps:hover { background: none; }
+.search-jumps > .muted { display: block; text-transform: uppercase; letter-spacing: .04em; font-size: 10.5px; font-weight: 700; margin-bottom: 6px; }
+.search-jump-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.search-jump-chips .chip { background: var(--hover); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.search-jump-chips .chip:hover { border-color: var(--accent); }
+@media (max-width: 800px) { .search-jump-chips .chip { font-size: 14px; padding: 7px 12px; } }

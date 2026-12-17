@@ -56,6 +56,9 @@ interface Props {
   /** button inside the box, left of the input (menu) */
   leading?: React.ReactNode;
   placeholder?: string;
+  /** places to fly to from an empty box (the largest basins) */
+  jumps?: { id: string; name: string; bbox: [number, number, number, number] }[];
+  onJump?: (bbox: [number, number, number, number]) => void;
 }
 
 const centre = (r: Result) => {
@@ -95,7 +98,7 @@ function loadRecent(): Result[] {
 const SUGGESTIONS = ['Johan Sverdrup', 'Ghawar', 'Permian', 'Equinor', 'Saudi Aramco', 'Norway', 'Brazil'];
 
 /** The search box at the top of the map: features, companies, countries and data regions of the whole world. */
-export default function Search({ entries, loadingMore, wells, countries, hiddenSources = [], countryFilter = [], onPick, onFocus, onBlur, leading, placeholder = 'Search fields, platforms, companies, countries…' }: Props) {
+export default function Search({ entries, loadingMore, wells, countries, hiddenSources = [], countryFilter = [], onPick, onFocus, onBlur, leading, placeholder = 'Search fields, platforms, companies, countries…', jumps = [], onJump }: Props) {
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
@@ -197,6 +200,16 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
       </div>
       {open && (
         <ul className="search-results" role="listbox">
+          {!typing && onJump && jumps.length > 0 && (
+            <li className="search-jumps" role="presentation">
+              <span className="muted small">Jump to</span>
+              <span className="search-jump-chips">
+                {jumps.map((j) => (
+                  <button key={j.id} className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => { onJump(j.bbox); input.current?.blur(); }}>{j.name}</button>
+                ))}
+              </span>
+            </li>
+          )}
           {!typing && recent.length > 0 && (
             <li className="search-head muted small">
               Recent
