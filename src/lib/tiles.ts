@@ -21,6 +21,8 @@ export interface TileIndex {
   /** atlas = all layers except wellbores, wells = wellbores */
   archives: Record<string, { bytes: number; tiles: number; maxTileBytes: number }>;
   lookupBytes: Record<string, number>;
+  /** features per layer in the whole data (fields, facilities, wellbores …) – the Layers panel's counts */
+  counts?: Record<string, number>;
 }
 
 let registered = false;

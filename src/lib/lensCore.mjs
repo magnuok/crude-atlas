@@ -81,3 +81,15 @@ export function resolveLayers(state) {
     fieldColor: faint ? 'faint' : 'hc',
   };
 }
+
+/** The tile index's count for each switch (scripts/build-tiles.mjs `counts`). */
+const COUNT_KEY = { fields: 'fields', discoveries: 'discoveries', facilities: 'facilities', pipelines: 'pipelines', wells: 'wellbores', licences: 'licences', flaring: 'flares', emissions: 'emissions' };
+
+/**
+ * How many of a layer the data holds, for the Layers panel ("11,853"): from the tile index, ships from the live
+ * AIS file. null when not known (the world layers, an index from before the counts, AIS not loaded).
+ */
+export function layerCount(t, counts, ships) {
+  const n = t === 'ships' ? ships : counts?.[COUNT_KEY[t]];
+  return typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en') : null;
+}

@@ -13,9 +13,13 @@ export function ago(ms) {
 
 const kboe = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} Mboe/d` : `${v < 10 ? v.toFixed(1) : Math.round(v)} kboe/d`);
 
-export function statusParts({ producing, kboed, tankers, aisAt, now }) {
-  const parts = producing > 0 ? [`${producing.toLocaleString('en')} producing field${producing === 1 ? '' : 's'}`, `${kboe(kboed)} in view`] : ['No producing fields in view'];
+/** `compact` (phones): "1,525 fields · 167 Mboe/d · 171 tankers" – what is in view goes without saying, no AIS age. */
+export function statusParts({ producing, kboed, tankers, aisAt, now, compact = false }) {
+  const parts = producing > 0
+    ? [`${producing.toLocaleString('en')} ${compact ? '' : 'producing '}field${producing === 1 ? '' : 's'}`, compact ? kboe(kboed) : `${kboe(kboed)} in view`]
+    : [compact ? 'No producing fields here' : 'No producing fields in view'];
   if (tankers != null) parts.push(`${tankers.toLocaleString('en')} tanker${tankers === 1 ? '' : 's'}`);
+  if (compact) return parts;
   const t = aisAt ? Date.parse(aisAt) : NaN;
   if (Number.isFinite(t)) parts.push(`AIS ${ago(Math.max(0, now - t))}`);
   return parts;
