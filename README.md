@@ -33,6 +33,13 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   pipelines or discoveries within 50 km, *Save this spot* (Mine → Places) and a link to the spot.
 * **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `?` the list (also under
   Settings). The empty search box offers *Jump to* the eight largest basins.
+* **Country report**: a full-width page about one country (*Country report* in Explore when the place is a country,
+  or *Report ›* on the country chip; `?report=NO`). *Overview*: a lead sentence, production, producing fields and the
+  peak year, production since the first year (oil and gas, TWh, from `history.json`) and the largest fields with their
+  share; *Fields & companies*: 15 largest fields, operators and basins by share; *Records*: oldest field still
+  producing, newest field, most recent discovery, fields on stream in the last 5 years. Esc or ✕ closes it.
+* **Status line** (desktop): at the foot of the map, the producing fields and their production in view, and with the
+  Tankers layer on, the tankers and the age of the AIS file. A click opens Explore for the map area.
 * **Explore = what is in view**: production, producing fields and countries, the largest fields and operators
   and the data regions behind the current map view, recomputed whenever the map comes to rest (from the
   production bubbles in the loaded tiles). Open a data region for its full statistics (history, reserves).
