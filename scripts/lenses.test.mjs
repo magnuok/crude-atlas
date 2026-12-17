@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LENS_DEFAULTS, changedCount, isOn, resolveLayers, setToggle, normalizeLens } from '../src/lib/lensCore.mjs';
+import { LENS_DEFAULTS, changedCount, isOn, layerCount, resolveLayers, setToggle, normalizeLens } from '../src/lib/lensCore.mjs';
 
 const base = {
   lens: 'oilgas',
@@ -74,4 +74,17 @@ test('unknown or missing lens falls back to Oil & gas', () => {
   assert.equal(normalizeLens('xyz'), 'oilgas');
   assert.equal(normalizeLens('energy'), 'energy');
   assert.equal(resolveLayers({ ...base, lens: undefined, extra: undefined }).visible.fields, true);
+});
+
+test('layerCount: how many of each layer the data holds; ships from the live file', () => {
+  const counts = { fields: 11853, discoveries: 627, facilities: 28870, pipelines: 20418, wellbores: 92302, licences: 916, flares: 10731, emissions: 1220 };
+  assert.equal(layerCount('fields', counts, null), '11,853');
+  assert.equal(layerCount('wells', counts, null), '92,302');
+  assert.equal(layerCount('flaring', counts, null), '10,731');
+  assert.equal(layerCount('emissions', counts, null), '1,220');
+  assert.equal(layerCount('ships', counts, 171), '171');
+  assert.equal(layerCount('ships', counts, null), null, 'the AIS file not loaded');
+  assert.equal(layerCount('countries', counts, null), null, 'no count for the world layers');
+  assert.equal(layerCount('fields', undefined, null), null, 'an index from before the counts');
+  assert.equal(layerCount('licences', { fields: 1 }, null), null);
 });

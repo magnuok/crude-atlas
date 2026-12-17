@@ -26,3 +26,8 @@ test('tankers and the age of the AIS file only when they are known', () => {
 test('nothing producing in view says so', () => {
   assert.deepEqual(statusParts({ producing: 0, kboed: 0, now: NOW }), ['No producing fields in view']);
 });
+
+test('the compact line (phones) keeps it short: no "in view", no AIS age', () => {
+  assert.deepEqual(statusParts({ producing: 1525, kboed: 167012, tankers: 171, aisAt: '2026-12-17T15:00:00Z', now: NOW, compact: true }), ['1,525 fields', '167 Mboe/d', '171 tankers']);
+  assert.deepEqual(statusParts({ producing: 0, kboed: 0, now: NOW, compact: true }), ['No producing fields here']);
+});
