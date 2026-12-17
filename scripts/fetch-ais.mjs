@@ -279,7 +279,9 @@ export function snapshot(state, now = Date.now() / 1000) {
     v.c = c;
     vessels.push(v);
     const t = (state.tracks.get(v.m) ?? []).filter((p) => now - p[2] <= TRACK_HOURS * 3600);
-    if (t.length > 1) tracks[v.m] = t;
+    // a single point too: the next run starts from this file, and with one report per run (BarentsWatch gives the
+    // latest position only) a track dropped at one point never grows to two
+    if (t.length) tracks[v.m] = t;
   }
   vessels.sort((a, b) => a.m - b.m);
   const counts = {};
