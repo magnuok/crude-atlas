@@ -76,8 +76,12 @@ export const REGIONS: Region[] = [
   { id: 'af', name: 'Africa', group: 'Africa', bbox: [-20, -36, 52, 38], available: true, ...GEM },
   {
     id: 'ca', name: 'Canada (excl. Newfoundland offshore)', group: 'Americas', bbox: [-141, 42, -52, 76], available: true, ...GEM,
-    // Alberta's oil sands: reported monthly bitumen production (scripts/aer.mjs)
-    moreCredits: [{ name: 'Alberta Energy Regulator', url: 'https://www.aer.ca/data-and-performance-reports/statistical-reports', licence: 'non-commercial use' }],
+    // Alberta's oil sands: reported monthly bitumen production (scripts/aer.mjs); British Columbia: fields and monthly
+    // production from the BC Energy Regulator (scripts/bcer.mjs)
+    moreCredits: [
+      { name: 'Alberta Energy Regulator', url: 'https://www.aer.ca/data-and-performance-reports/statistical-reports', licence: 'non-commercial use' },
+      { name: 'BC Energy Regulator', url: 'https://www.bc-er.ca/data-reports/data-centre/', licence: 'BCER Open Data Licence' },
+    ],
   },
   {
     id: 'nfl',
@@ -90,7 +94,11 @@ export const REGIONS: Region[] = [
     sourceUrl: 'https://www.cnloer.ca/',
     licence: 'public information',
   },
-  { id: 'us', name: 'United States (excl. federal Gulf)', group: 'Americas', bbox: [-168, 18, -66, 72], available: true, ...GEM },
+  {
+    id: 'us', name: 'United States (excl. federal Gulf)', group: 'Americas', bbox: [-168, 18, -66, 72], available: true, ...GEM,
+    // Texas: reported monthly production per lease (scripts/rrc.mjs)
+    moreCredits: [{ name: 'Railroad Commission of Texas', url: 'https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/', licence: 'public information' }],
+  },
   {
     id: 'gom',
     name: 'USA – Gulf of America (federal offshore)',

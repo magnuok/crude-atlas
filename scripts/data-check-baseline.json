@@ -128,6 +128,26 @@
   [
    "ca-field-7936eee-cold-lake-oil-asset",
    "ca-field-8558bbb-cold-lake-oil-asset"
+  ],
+  [
+   "us-field-hawkville-austin-chalk-kimmeridge-texas-gas-oil-and-gas-asset",
+   "us-field-hawkville-eagleford-shale-kimmeridge-texas-gas-oil-and-gas-asset"
+  ],
+  [
+   "us-field-eagleville-eagle-ford-1-eog-resources-oil-and-gas-asset",
+   "us-field-eagleville-eagle-ford-2-eog-resources-oil-and-gas-asset"
+  ],
+  [
+   "us-field-eagleville-eagle-ford-1-marathon-oil-ef-oil-and-gas-asset",
+   "us-field-eagleville-eagle-ford-2-marathon-oil-ef-oil-and-gas-asset"
+  ],
+  [
+   "us-field-hawkville-austin-chalk-eog-resources-oil-and-gas-asset",
+   "us-field-hawkville-eagleford-shale-eog-resources-oil-and-gas-asset"
+  ],
+  [
+   "us-field-hawkville-austin-chalk-lewis-petro-properties-oil-and-gas-asset",
+   "us-field-hawkville-eagleford-shale-lewis-petro-properties-oil-and-gas-asset"
   ]
  ],
  "companyMax": 1.1,

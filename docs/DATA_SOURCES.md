@@ -117,6 +117,25 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Licence | ANH site terms (2014): personal, non-profit use with the ANH named as the source; commercial use needs written permission (docs/LICENSING.md) |
 | Script | `scripts/anh.mjs`, called by `scripts/fetch-gem.mjs sa`; if the ANH cannot be reached Colombia keeps GEM's estimates (logged as a warning) |
 
+### ✅ Texas – Railroad Commission of Texas (inside the `us` GEM region)
+| | |
+|---|---|
+| Production | The **Production Data Query dump** (`PDQ_DSV.zip`, ~3.7 GB, 36 GB unzipped, CSV with `}` as separator) listed on the RRC's [data sets page](https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/), refreshed on the last Saturday of each month and served from the RRC's GoAnywhere share (`mft.rrc.texas.gov`: the script reads the share page, posts its form and downloads `/link/godrivedownload`). `OG_LEASE_CYCLE_DATA_TABLE` (~80 M rows, one per lease and month since 1993: oil, gas-well gas, condensate and casinghead gas, operator and field) is streamed through `unzip -p` and summed per field, operator and month from 2015 (~2.5 min). Only the sum is cached (`.cache/rrc/pdq-<dump date>.json.gz`, ~17 MB); the zip is deleted. Nov 2026 dump: ~5.7 Mb/d oil and condensate, ~38 bcf/d gas statewide |
+| Cut-off | The RRC calls a month substantially complete after about six months; months whose statewide o.e. is under 90 % of the median of the six before are left out (Nov 2026 dump → to Aug 2026) |
+| Fields | GEM's 415 Texas units are RRC fields split by operator ("Briscoe Ranch (Eagleford) - Javelin Energy Partners Mgmt Oil and Gas Asset") plus three play-wide projects. `rrcFields()` matches field names (punctuation, spaces and N/S/E/W spelled out ignored) and operator names (legal forms and words such as Energy, Operating, Resources dropped); each field-operator pair goes to one unit, an exact operator match before a prefix. **Spraberry Trend** and **Barnett Shale** (Newark East) get every operator's leases in their field – their operator units are shown as parts of them (`scripts/basins.mjs`) and not counted twice; **Eagleford** gets the leases in Eagle Ford fields no operator unit covers. GEM's outlines and owners stay; the reported monthly production, the RRC's operator and, for units without production, "Production suspended" / "Shut down" replace GEM's estimate. The Wolfcamp and Bone Spring projects span Texas and New Mexico and keep GEM's estimate (their Texas operator units are their parts) |
+| Not covered | Leases in fields and of operators GEM has no unit for: ~550 kb/d oil and condensate and ~48 bcm/y gas (Nov 2026) – no location, logged and left out |
+| Licence | Public information (Texas Public Information Act); the data sets are free, the RRC disclaims warranties and they are not an official record. Credit: Railroad Commission of Texas |
+| Script | `scripts/rrc.mjs`, called by `scripts/fetch-gem.mjs us`; needs `unzip` on the PATH. If the RRC cannot be reached Texas keeps GEM's estimates (logged as a warning) |
+
+### ✅ British Columbia – BC Energy Regulator (inside the `ca` GEM region)
+| | |
+|---|---|
+| Production | [`prod_csv.zip`](https://iris.bcogc.ca/download/prod_csv.zip) (124 MB) from the BCER's [Data Centre](https://www.bc-er.ca/data-reports/data-centre/): `zone_prd_*.csv`, one row per well completion event and month since 1954 – gas (e3m3), oil, condensate and water (m3), with the field area code. Read from 2016 (`zone_prd_2016_to_2024.csv`, `zone_prd_2025_to_present.csv`), cut where a month falls under 80 % of the median of the six before. Dec 2026: ~86 bcm/y raw gas, ~49 kb/d oil and condensate, to Oct 2026 |
+| Fields | GEM has **no units in British Columbia**. Each BCER field area with production since 2016 becomes a field (169, 94 producing): name from `area.csv`, outline from the BCER's field boundaries on DataBC (`OGC Oil and Gas Fields` and, for Heritage/Northern Montney, Deep Basin, Horn River and Liard, `OGC Oil and Gas Regional Fields`, MapServer layers 75 and 53 on `maps.gov.bc.ca`; one code can have several polygons). An area without an outline sits at the median of its producing wells (`wells.csv`, NAD83 lat/long as packed degrees-minutes-seconds) |
+| Operators | `wells.csv` gives each well's operator id, `clients.csv` its name. The field's operator is the one with the most production over the last 12 months; the BCER publishes no equity, so the operators' shares of that production stand in for owners (company totals are operated, not equity, production in BC). Gas storage withdrawals (Aitken Creek Gas Storage) are left out |
+| Licence | BC Energy Regulator Open Data Licence (based on the Open Government Licence – British Columbia 2.0): commercial use allowed with the attribution "Contains information licensed under the BC Energy Regulator Open Data Licence". The DataBC outlines are under the Open Government Licence – BC |
+| Script | `scripts/bcer.mjs`, called by `scripts/fetch-gem.mjs ca`; downloads cached in `.cache/bcer` for a week (outlines 30 days). If the BCER cannot be reached BC has no fields (logged as a warning) |
+
 ### 🟡 Netherlands – NLOG (TNO)
 Production per field/well/facility is behind NLOG's datacenter app (`/nlog-mapviewer-api/rest/…`); that API is not
 documented for public reuse, so it is not used, and NLOG notes (Dec 2026) that production per licence is unavailable
@@ -259,8 +278,10 @@ Production at field (or well) level is published by regulators. Priority order f
 | Netherlands | NLOG (TNO / Ministry of Economic Affairs) | monthly / field & well | yes | open | 🟡 |
 | Germany | LBEG (Niedersachsen) annual report | annual / field | partial | open | ⚪ |
 | USA – federal offshore Gulf of America | BOEM / BSEE data centers | monthly / well completion (OGOR-A since 1947) | blocks, platforms, pipelines (File Geodatabase) | public domain | ✅ (Pacific OCS not yet) |
-| USA – onshore | State agencies (Texas RRC, NM OCD, ND DMR, …), EIA aggregates | monthly / lease/well | varies | public | ⚪ |
-| Canada | Canada Energy Regulator, C-NLOPB (Newfoundland offshore), Alberta AER (ST-reports) | monthly | varies | open (varies) | ⚪ |
+| USA – Texas | Railroad Commission of Texas – Production Data Query dump | monthly / lease | no (GEM's outlines) | public information | ✅ |
+| USA – other states | NM OCD, ND DMR, Colorado ECMC, Oklahoma OCC, Pennsylvania DEP, EIA aggregates | monthly / lease/well | varies | public | ⚪ |
+| Canada – British Columbia | BC Energy Regulator (production per completion, wells) + DataBC field boundaries | monthly / well completion | field areas | BCER Open Data Licence | ✅ |
+| Canada – other | Canada Energy Regulator, C-NLOPB (Newfoundland offshore), Alberta AER (ST-reports; oil sands in use), Saskatchewan | monthly | varies | open (varies) | 🟡 |
 | Brazil | ANP dados abertos (production per well, field outlines, concessionaires) | monthly / well | fields (vertices CSV), wells (shapefile) | open | ✅ |
 | Australia | NOPTA / NOPIMS (offshore titles and wells; no production found), Geoscience Australia, state agencies (Queensland open data; WA publishes only the reporting form) | monthly/annual | yes | CC BY | ⚪ (nopta.gov.au and data.qld.gov.au did not answer, Dec 2026) |
 | Mexico | CNH (Comisión Nacional de Hidrocarburos) – SIH | monthly / field | yes | open | ⚪ |
