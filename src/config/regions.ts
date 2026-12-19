@@ -110,7 +110,11 @@ export const REGIONS: Region[] = [
     sourceUrl: 'https://www.data.boem.gov/',
     licence: 'public domain',
   },
-  { id: 'mx', name: 'Mexico', group: 'Americas', bbox: [-118, 14, -86, 33], available: true, ...GEM },
+  {
+    id: 'mx', name: 'Mexico', group: 'Americas', bbox: [-118, 14, -86, 33], available: true, ...GEM,
+    // reported monthly production per well (scripts/sener.mjs)
+    moreCredits: [{ name: 'Secretaría de Energía (SENER)', url: 'https://www.datos.gob.mx/dataset/produccion_hidrocarburos_2026', licence: 'CC BY 4.0' }],
+  },
   {
     id: 'sa', name: 'South & Central America (excl. Brazil)', group: 'Americas', bbox: [-92, -56, -34, 24], available: true, ...GEM,
     // Colombia: reported monthly production per field (scripts/anh.mjs)

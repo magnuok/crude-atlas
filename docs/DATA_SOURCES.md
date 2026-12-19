@@ -136,6 +136,15 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Licence | BC Energy Regulator Open Data Licence (based on the Open Government Licence – British Columbia 2.0): commercial use allowed with the attribution "Contains information licensed under the BC Energy Regulator Open Data Licence". The DataBC outlines are under the Open Government Licence – BC |
 | Script | `scripts/bcer.mjs`, called by `scripts/fetch-gem.mjs ca`; downloads cached in `.cache/bcer` for a week (outlines 30 days). If the BCER cannot be reached BC has no fields (logged as a warning) |
 
+### ✅ Mexico – Secretaría de Energía (inside the `mx` GEM region)
+| | |
+|---|---|
+| Production | Dataset [*Volumen de producción nacional de hidrocarburos*](https://www.datos.gob.mx/dataset/produccion_hidrocarburos_2026) (SENER, Dirección General de Monitoreo de la Producción y Balance): one CSV per month since January 2026, one row per well – contract or assignment (`denominacion`), field, well, month, oil, condensate and water (barrels) and associated and non-associated gas (million ft³) for the month. A month published again replaces the earlier file's rows. SENER took over the CNH's production database when the CNH was dissolved (2025); the years before 2026 are not on datos.gob.mx. Dec 2026: ~1.74 Mb/d oil and condensate, ~51 bcm/y gas, Jan–Oct 2026 |
+| Fields | `scripts/sener.mjs` matches the field names to GEM's Mexican units (accents, case and spaces ignored; `ALIASES` for the few GEM spells otherwise, e.g. Ébano → Ébano Chapacao): 359 of 547 units, ~99 % of the oil. SENER covers every producing well, so a GEM unit it has no field for gets **no** production (its GEM estimate would count production SENER reports under a neighbouring field twice). New fields without a GEM unit (Sejkan, Popte, Puk, Iklum … ~7 kb/d) are logged and left out. Assignments (`Asignación`) are Pemex's; the contracts name no operator, so GEM's operator and owners stay. While fewer than 12 months are published the annual figures are the published months scaled to a year (noted per field) |
+| **Manual upload** | The CSVs are served from `repodatos.atdt.gob.mx`, which often refuses data-centre addresses ("Access Denied"). Download every CSV on the dataset page in a browser and upload it unchanged to the data bucket under **`inputs/mx/`**; the refresh workflow's `r2.mjs pull` puts them in `.cache/mx/`. The script still tries the download first and logs the files it could not fetch. A new month appears as a new CSV on the same page – upload it too |
+| Licence | Creative Commons Attribution 4.0 (datos.gob.mx), SENER named as the source |
+| Script | `scripts/sener.mjs`, called by `scripts/fetch-gem.mjs mx`; without any CSV Mexico keeps GEM's estimates (logged as a warning) |
+
 ### 🟡 Netherlands – NLOG (TNO)
 Production per field/well/facility is behind NLOG's datacenter app (`/nlog-mapviewer-api/rest/…`); that API is not
 documented for public reuse, so it is not used, and NLOG notes (Dec 2026) that production per licence is unavailable
@@ -284,7 +293,7 @@ Production at field (or well) level is published by regulators. Priority order f
 | Canada – other | Canada Energy Regulator, C-NLOPB (Newfoundland offshore), Alberta AER (ST-reports; oil sands in use), Saskatchewan | monthly | varies | open (varies) | 🟡 |
 | Brazil | ANP dados abertos (production per well, field outlines, concessionaires) | monthly / well | fields (vertices CSV), wells (shapefile) | open | ✅ |
 | Australia | NOPTA / NOPIMS (offshore titles and wells; no production found), Geoscience Australia, state agencies (Queensland open data; WA publishes only the reporting form) | monthly/annual | yes | CC BY | ⚪ (nopta.gov.au and data.qld.gov.au did not answer, Dec 2026) |
-| Mexico | CNH (Comisión Nacional de Hidrocarburos) – SIH | monthly / field | yes | open | ⚪ |
+| Mexico | SENER (took over the CNH's database in 2025) – production per well on datos.gob.mx, since Jan 2026 | monthly / well | no (GEM outlines) | CC BY 4.0 | ✅ (files uploaded by hand) |
 | Argentina | Secretaría de Energía – Capítulo IV datasets | monthly / well | yes | open | ⚪ |
 | Colombia | ANH – producción fiscalizada per field (matched to GEM units, see section 1) | monthly / field | no (GEM outlines) | non-commercial | ✅ |
 | Thailand | Department of Mineral Fuels open data catalogue (catalog.dmf.go.th): oil, condensate and gas per field group and block | monthly since 2004 | no | Open Data Commons | 🟡 (Thai names – needs a name table to match GEM) |
