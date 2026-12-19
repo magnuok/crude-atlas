@@ -117,8 +117,11 @@ export const REGIONS: Region[] = [
   },
   {
     id: 'sa', name: 'South & Central America (excl. Brazil)', group: 'Americas', bbox: [-92, -56, -34, 24], available: true, ...GEM,
-    // Colombia: reported monthly production per field (scripts/anh.mjs)
-    moreCredits: [{ name: 'Agencia Nacional de Hidrocarburos', url: 'https://www.anh.gov.co/es/operaciones-y-regal%C3%ADas/sistemas-integrados-operaciones/estad%C3%ADsticas-de-producci%C3%B3n/', licence: 'non-commercial use' }],
+    // Colombia: reported monthly production per field (scripts/anh.mjs); Trinidad and Tobago: per company (scripts/meei.mjs)
+    moreCredits: [
+      { name: 'Agencia Nacional de Hidrocarburos', url: 'https://www.anh.gov.co/es/operaciones-y-regal%C3%ADas/sistemas-integrados-operaciones/estad%C3%ADsticas-de-producci%C3%B3n/', licence: 'non-commercial use' },
+      { name: 'Ministry of Energy and Energy Industries, Trinidad and Tobago', url: 'https://www.energy.gov.tt/category/publications/energy-industry-bulletins/', licence: 'statistics, source acknowledged' },
+    ],
   },
   {
     id: 'br',

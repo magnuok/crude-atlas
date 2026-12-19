@@ -136,6 +136,14 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Licence | BC Energy Regulator Open Data Licence (based on the Open Government Licence – British Columbia 2.0): commercial use allowed with the attribution "Contains information licensed under the BC Energy Regulator Open Data Licence". The DataBC outlines are under the Open Government Licence – BC |
 | Script | `scripts/bcer.mjs`, called by `scripts/fetch-gem.mjs ca`; downloads cached in `.cache/bcer` for a week (outlines 30 days). If the BCER cannot be reached BC has no fields (logged as a warning) |
 
+### ✅ Trinidad and Tobago – Ministry of Energy and Energy Industries (inside the `sa` GEM region)
+| | |
+|---|---|
+| Production | The MEEI's [Consolidated Monthly Bulletins](https://www.energy.gov.tt/category/publications/energy-industry-bulletins/): one Excel workbook per year, republished as months are added (Dec 2026: Jan–Dec 2025 and Jan–Jun 2026). Table **1A** crude oil and condensate in bbl/d per month and company (Shell by area, Heritage – "HPCL" – by offshore and land areas), table **3A** natural gas in MMscf/d per company and month. The two newest years are read; each year's newest workbook wins. Dec 2026: ~54 kb/d oil and condensate, ~2.4 bcf/d (~25 bcm/y) gas |
+| Fields | The bulletins report companies, not fields. `scripts/meei.mjs` (`COMPANIES`) links each company to the GEM units it operates (bp, Shell incl. BG, EOG, Perenco incl. the former Woodside/BHP areas, Touchstone incl. Shell's former Central Block, Proman/DeNovo; Heritage's offshore production → the Soldado fields) and spreads its volume over them in proportion to GEM's estimates – a unit without one counts as the operator's average field. **The country's and each operator's production are the reported ones; the split between an operator's fields is an approximation** (said in every field note). The bulletins cover the whole country, so GEM units no reporting company operates get no production. Heritage's onshore areas and the small onshore operators have no GEM unit (~18 kb/d oil, logged and left out) |
+| Licence | MEEI Terms of Use: the statistics may be reproduced for all purposes, commercial included, with the source acknowledged; graphics may not be copied |
+| Script | `scripts/meei.mjs`, called by `scripts/fetch-gem.mjs sa`; workbooks cached in `.cache/meei`. If the site cannot be read, T&T keeps GEM's estimates (logged as a warning) |
+
 ### ✅ Mexico – Secretaría de Energía (inside the `mx` GEM region)
 | | |
 |---|---|
@@ -296,6 +304,7 @@ Production at field (or well) level is published by regulators. Priority order f
 | Mexico | SENER (took over the CNH's database in 2025) – production per well on datos.gob.mx, since Jan 2026 | monthly / well | no (GEM outlines) | CC BY 4.0 | ✅ (files uploaded by hand) |
 | Argentina | Secretaría de Energía – Capítulo IV datasets | monthly / well | yes | open | ⚪ |
 | Colombia | ANH – producción fiscalizada per field (matched to GEM units, see section 1) | monthly / field | no (GEM outlines) | non-commercial | ✅ |
+| Trinidad and Tobago | MEEI Consolidated Monthly Bulletins (Excel) | monthly / company | no (GEM outlines) | statistics reproducible with acknowledgement | ✅ (spread over each operator's GEM fields) |
 | Thailand | Department of Mineral Fuels open data catalogue (catalog.dmf.go.th): oil, condensate and gas per field group and block | monthly since 2004 | no | Open Data Commons | 🟡 (Thai names – needs a name table to match GEM) |
 | India | DGH National Data Repository (registration, fees); PNGRB publishes only PDF tables of the gas pipeline network (operator, length, capacity, status – no geometry) | – | – | – | ⚪ |
 | Middle East (SA, AE, QA, KW, IQ, IR, OM, BH, YE, SY, IL, JO, LB) | no regulator data → GEM GOGET annual estimates + OOGPs platforms | annual / field (estimate) | partial (GEM outlines, GEM pipelines, satellite platforms) | CC BY 4.0 | ✅ |

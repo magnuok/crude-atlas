@@ -64,11 +64,6 @@
    "max": 0.54,
    "why": "GEM has estimates for only some of the producing fields"
   },
-  "TTO": {
-   "min": 0.28,
-   "max": 0.46,
-   "why": "GEM has estimates for only some of the producing fields"
-  },
   "UKR": {
    "min": 0.41,
    "max": 0.69,
