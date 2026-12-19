@@ -107,10 +107,68 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Wells | Shapefile "exploration and appraisal wells" (371, 1935–2019, ED50 lon/lat): name, well number, licence, operator, rig, spud/completion, onshore/offshore. The agency has not updated the file since Aug 2019 and has no development wells |
 | Script | `scripts/fetch-ens.mjs` → `public/data/dk/`; Denmark leaves the GEM "Rest of Europe" region while enabled |
 
+### ✅ Colombia – Agencia Nacional de Hidrocarburos (inside the `sa` GEM region)
+| | |
+|---|---|
+| Production | "Producción fiscalizada" workbooks on the ANH's [production statistics page](https://www.anh.gov.co/es/operaciones-y-regal%C3%ADas/sistemas-integrados-operaciones/estad%C3%ADsticas-de-producci%C3%B3n/), one for crude oil (barrels per calendar day) and one for gas (million cubic feet per day) per year since 2013. The first sheet has one row per department, municipality, operator, field and contract and one column per month (daily averages); the gas workbooks add one sheet per month with the use of the gas. Read by `scripts/xlsx.mjs`, cached in `.cache/anh` (this year's and last year's again after a week). 2026: ~735 kb/d oil, ~1 100 MMcf/d gas |
+| Fields | The rows have no coordinates. GEM's Colombian units are built from the same register and named after the field and, where the ANH splits it, the municipality and/or operator ("Castilla Norte (Acacias)", "Cuerva Oeste (Perenco - Paz de Ariporo)"): `anhFields()` matches rows to units by field name and those qualifiers, most specific unit first, every row to one unit. GEM's outline and owners stay; the reported monthly production (2013 onwards), the ANH's operator and, for fields it no longer reports, "Production suspended" / "Shut down" replace GEM's annual estimate. A unit whose rows all belong to more specific units ("Castilla Oil Project" next to "Castilla (Castilla Nueva)") gets no production of its own – GEM counted those twice (Colombia went from 76 to 52 MSm³ o.e./y). Unified fields drop the word ("UNIFICADO PALOGRANDE" = Palogrande); renamed ones are in `ALIASES` (NARE UNIFICADO → Jazmín, …) |
+| Not covered | ~100 small fields GEM has no unit for (~31 kb/d, largest Mateguafa, Abejas, Namero) – no location, logged and left out |
+| Gas | The fiscalised volume, which includes gas re-injected or used on site (more than the gas sold) |
+| Licence | ANH site terms (2014): personal, non-profit use with the ANH named as the source; commercial use needs written permission (docs/LICENSING.md) |
+| Script | `scripts/anh.mjs`, called by `scripts/fetch-gem.mjs sa`; if the ANH cannot be reached Colombia keeps GEM's estimates (logged as a warning) |
+
+### ✅ Texas – Railroad Commission of Texas (inside the `us` GEM region)
+| | |
+|---|---|
+| Production | The **Production Data Query dump** (`PDQ_DSV.zip`, ~3.7 GB, 36 GB unzipped, CSV with `}` as separator) listed on the RRC's [data sets page](https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/), refreshed on the last Saturday of each month and served from the RRC's GoAnywhere share (`mft.rrc.texas.gov`: the script reads the share page, posts its form and downloads `/link/godrivedownload`). `OG_LEASE_CYCLE_DATA_TABLE` (~80 M rows, one per lease and month since 1993: oil, gas-well gas, condensate and casinghead gas, operator and field) is streamed through `unzip -p` and summed per field, operator and month from 2015 (~2.5 min). Only the sum is cached (`.cache/rrc/pdq-<dump date>.json.gz`, ~17 MB); the zip is deleted. Nov 2026 dump: ~5.7 Mb/d oil and condensate, ~38 bcf/d gas statewide |
+| Cut-off | The RRC calls a month substantially complete after about six months; months whose statewide o.e. is under 90 % of the median of the six before are left out (Nov 2026 dump → to Aug 2026) |
+| Fields | GEM's 415 Texas units are RRC fields split by operator ("Briscoe Ranch (Eagleford) - Javelin Energy Partners Mgmt Oil and Gas Asset") plus three play-wide projects. `rrcFields()` matches field names (punctuation, spaces and N/S/E/W spelled out ignored) and operator names (legal forms and words such as Energy, Operating, Resources dropped); each field-operator pair goes to one unit, an exact operator match before a prefix. **Spraberry Trend** and **Barnett Shale** (Newark East) get every operator's leases in their field – their operator units are shown as parts of them (`scripts/basins.mjs`) and not counted twice; **Eagleford** gets the leases in Eagle Ford fields no operator unit covers. GEM's outlines and owners stay; the reported monthly production, the RRC's operator and, for units without production, "Production suspended" / "Shut down" replace GEM's estimate. The Wolfcamp and Bone Spring projects span Texas and New Mexico and keep GEM's estimate (their Texas operator units are their parts) |
+| Not covered | Leases in fields and of operators GEM has no unit for: ~550 kb/d oil and condensate and ~48 bcm/y gas (Nov 2026) – no location, logged and left out |
+| Licence | Public information (Texas Public Information Act); the data sets are free, the RRC disclaims warranties and they are not an official record. Credit: Railroad Commission of Texas |
+| Script | `scripts/rrc.mjs`, called by `scripts/fetch-gem.mjs us`; needs `unzip` on the PATH. If the RRC cannot be reached Texas keeps GEM's estimates (logged as a warning) |
+
+### ✅ British Columbia – BC Energy Regulator (inside the `ca` GEM region)
+| | |
+|---|---|
+| Production | [`prod_csv.zip`](https://iris.bcogc.ca/download/prod_csv.zip) (124 MB) from the BCER's [Data Centre](https://www.bc-er.ca/data-reports/data-centre/): `zone_prd_*.csv`, one row per well completion event and month since 1954 – gas (e3m3), oil, condensate and water (m3), with the field area code. Read from 2016 (`zone_prd_2016_to_2024.csv`, `zone_prd_2025_to_present.csv`), cut where a month falls under 80 % of the median of the six before. Dec 2026: ~86 bcm/y raw gas, ~49 kb/d oil and condensate, to Oct 2026 |
+| Fields | GEM has **no units in British Columbia**. Each BCER field area with production since 2016 becomes a field (169, 94 producing): name from `area.csv`, outline from the BCER's field boundaries on DataBC (`OGC Oil and Gas Fields` and, for Heritage/Northern Montney, Deep Basin, Horn River and Liard, `OGC Oil and Gas Regional Fields`, MapServer layers 75 and 53 on `maps.gov.bc.ca`; one code can have several polygons). An area without an outline sits at the median of its producing wells (`wells.csv`, NAD83 lat/long as packed degrees-minutes-seconds) |
+| Operators | `wells.csv` gives each well's operator id, `clients.csv` its name. The field's operator is the one with the most production over the last 12 months; the BCER publishes no equity, so the operators' shares of that production stand in for owners (company totals are operated, not equity, production in BC). Gas storage withdrawals (Aitken Creek Gas Storage) are left out |
+| Licence | BC Energy Regulator Open Data Licence (based on the Open Government Licence – British Columbia 2.0): commercial use allowed with the attribution "Contains information licensed under the BC Energy Regulator Open Data Licence". The DataBC outlines are under the Open Government Licence – BC |
+| Script | `scripts/bcer.mjs`, called by `scripts/fetch-gem.mjs ca`; downloads cached in `.cache/bcer` for a week (outlines 30 days). If the BCER cannot be reached BC has no fields (logged as a warning) |
+
+### ✅ Trinidad and Tobago – Ministry of Energy and Energy Industries (inside the `sa` GEM region)
+| | |
+|---|---|
+| Production | The MEEI's [Consolidated Monthly Bulletins](https://www.energy.gov.tt/category/publications/energy-industry-bulletins/): one Excel workbook per year, republished as months are added (Dec 2026: Jan–Dec 2025 and Jan–Jun 2026). Table **1A** crude oil and condensate in bbl/d per month and company (Shell by area, Heritage – "HPCL" – by offshore and land areas), table **3A** natural gas in MMscf/d per company and month. The two newest years are read; each year's newest workbook wins. Dec 2026: ~54 kb/d oil and condensate, ~2.4 bcf/d (~25 bcm/y) gas |
+| Fields | The bulletins report companies, not fields. `scripts/meei.mjs` (`COMPANIES`) links each company to the GEM units it operates (bp, Shell incl. BG, EOG, Perenco incl. the former Woodside/BHP areas, Touchstone incl. Shell's former Central Block, Proman/DeNovo; Heritage's offshore production → the Soldado fields) and spreads its volume over them in proportion to GEM's estimates – a unit without one counts as the operator's average field. **The country's and each operator's production are the reported ones; the split between an operator's fields is an approximation** (said in every field note). The bulletins cover the whole country, so GEM units no reporting company operates get no production. Heritage's onshore areas and the small onshore operators have no GEM unit (~18 kb/d oil, logged and left out) |
+| Licence | MEEI Terms of Use: the statistics may be reproduced for all purposes, commercial included, with the source acknowledged; graphics may not be copied |
+| Script | `scripts/meei.mjs`, called by `scripts/fetch-gem.mjs sa`; workbooks cached in `.cache/meei`. If the site cannot be read, T&T keeps GEM's estimates (logged as a warning) |
+
+### ✅ Angola – EITI (inside the `af` GEM region)
+| | |
+|---|---|
+| Production | The [EITI database](https://eiti-database.eiti.org/) (table `view_project_production`, Datasette JSON, no key): crude oil and gas per licence block as Angola's EITI reports disclose them – Bloco 0, 14, 14 K, 15, 15/06, 17, 18, 31, 32, 2/05, 3/05, 4/05 and the onshore FS/FST/Cabinda Sul. Annual and late: the newest year is 2022 (Dec 2026). Gas is in Sm³ o.e. (1 Sm³ o.e. = 1000 Sm³), gross of re-injection; the Angola LNG row is left out (its gas comes from the blocks) |
+| How it is used | For the split, not the level: Angola's crude oil today (EIA `crudeKbd`, `public/data/countries.json`) is spread over the blocks in the EITI year's proportions, and the EIA's dry gas likewise (Dec 2026: oil ×0.91, gas ×0.27 against 2022). Without countries.json the EITI year's volumes are used as they are. Each block's share goes to the producing GEM fields inside it, in proportion to GEM's estimates (a field without one counts as the block's average field); GEM's "Block N" project units (and Greater Plutonio for Block 18) get nothing when fields of theirs produce, so the blocks are no longer counted twice. A field's block: its name, `ALIASES`, else the same owners as a block project. **Block totals follow the EITI; the split inside a block is an approximation** (said in every field note). Units outside the EITI's blocks (Block 17/06, started after 2022) keep GEM's estimates |
+| Licence | EITI Open Data Policy: data released under an open licence, preferably CC BY 4.0; the EITI is named as source |
+| Script | `scripts/eiti.mjs`, called by `scripts/fetch-gem.mjs af`; rows cached in `.cache/eiti`. If the database cannot be read and nothing is cached, Angola keeps GEM's estimates (logged as a warning). Other EITI countries were checked (Dec 2026): Nigeria (2021, per company/OML, no gas), Iraq (2021, only the licensing-round fields) and older or coarser data elsewhere – not used, GEM's estimates there are newer |
+
+### ✅ Mexico – Secretaría de Energía (inside the `mx` GEM region)
+| | |
+|---|---|
+| Production | Dataset [*Volumen de producción nacional de hidrocarburos*](https://www.datos.gob.mx/dataset/produccion_hidrocarburos_2026) (SENER, Dirección General de Monitoreo de la Producción y Balance): one CSV per month since January 2026, one row per well – contract or assignment (`denominacion`), field, well, month, oil, condensate and water (barrels) and associated and non-associated gas (million ft³) for the month. A month published again replaces the earlier file's rows. SENER took over the CNH's production database when the CNH was dissolved (2025); the years before 2026 are not on datos.gob.mx. Dec 2026: ~1.74 Mb/d oil and condensate, ~51 bcm/y gas, Jan–Oct 2026 |
+| Fields | `scripts/sener.mjs` matches the field names to GEM's Mexican units (accents, case and spaces ignored; `ALIASES` for the few GEM spells otherwise, e.g. Ébano → Ébano Chapacao): 359 of 547 units, ~99 % of the oil. SENER covers every producing well, so a GEM unit it has no field for gets **no** production (its GEM estimate would count production SENER reports under a neighbouring field twice). New fields without a GEM unit (Sejkan, Popte, Puk, Iklum … ~7 kb/d) are logged and left out. Assignments (`Asignación`) are Pemex's; the contracts name no operator, so GEM's operator and owners stay. While fewer than 12 months are published the annual figures are the published months scaled to a year (noted per field) |
+| **Manual upload** | The CSVs are served from `repodatos.atdt.gob.mx`, which often refuses data-centre addresses ("Access Denied"). Download every CSV on the dataset page in a browser and upload it unchanged to the data bucket under **`inputs/mx/`**; the refresh workflow's `r2.mjs pull` puts them in `.cache/mx/`. The script still tries the download first and logs the files it could not fetch. A new month appears as a new CSV on the same page – upload it too |
+| Licence | Creative Commons Attribution 4.0 (datos.gob.mx), SENER named as the source |
+| Script | `scripts/sener.mjs`, called by `scripts/fetch-gem.mjs mx`; without any CSV Mexico keeps GEM's estimates (logged as a warning) |
+
 ### 🟡 Netherlands – NLOG (TNO)
-Production per field/well/facility and field outlines are behind NLOG's datacenter app (`/nlog-mapviewer-api/rest/…`).
-That API is not documented for public reuse, so it is not used; to do: ask TNO/NLOG about a supported export or
-use the downloads they offer under "Models, maps and datasets".
+Production per field/well/facility is behind NLOG's datacenter app (`/nlog-mapviewer-api/rest/…`); that API is not
+documented for public reuse, so it is not used, and NLOG notes (Dec 2026) that production per licence is unavailable
+during a database migration. What is open: the GDN geoserver (`www.gdngeoservices.nl/geoserver/nlog/ows`, WFS/WMS,
+also as shapefile/KML/GML/GeoPackage) with 567 fields (`gdw_ng_field_utm`: status, operator, production start,
+discovery well and year), licences, boreholes and trajectories – enough to replace GEM's Dutch fields, but without
+production. NLOG's `release_annual_report.zip` has monthly production per well and field, but only 2003–2016
+(released after the confidentiality period).
 
 ### ✅ USA – Gulf of America federal offshore – BOEM / BSEE
 | | |
@@ -143,10 +201,19 @@ use the downloads they offer under "Models, maps and datasets".
 | | |
 |---|---|
 | Production | Two statistical reports, Excel 97 workbooks read by `scripts/xls.mjs` (no dependency): **ST39** *Alberta Mineable Oil Sands Plant Statistics* – a monthly balance per plant; the crude bitumen produced by the eight plants that mine oil sands (Horizon, Muskeg River, Jackpine, Fort Hills, Kearl, Suncor Base, Syncrude Mildred Lake and Aurora, ~1.8 Mb/d). **ST53** *Alberta In Situ Oil Sands Production Summary* – bitumen m³/day per scheme and month, by AER approval number (~2.0 Mb/d). The current workbook and last year's give the last 12 months; links are read from the report pages and cached in `.cache/aer` for a week |
-| Fields | The mines are not in GEM (two placeholder units without production are replaced): they are added as points at the plant site with owners from the companies' reports (`MINES` in `scripts/aer.mjs`; an unknown plant in ST39 is logged). GEM names its in-situ units after the approval ("8623FFFFF/Athabasca Oil Asset"): the unit with the largest GEM estimate per approval gets the reported production, the scheme's name and today's operator; ~50 small schemes (~150 kb/d, largest Narrows Lake) have no GEM unit and no location and are left out |
-| Not covered | Conventional oil and gas in Alberta and the rest of Canada stays GEM's annual estimate (Petrinex publishes well-level volumes, but under Government of Alberta terms that also need consent for commercial use) |
+| Fields | The mines are not in GEM (two placeholder units without production are replaced): they are added as points at the plant site with owners from the companies' reports (`MINES` in `scripts/aer.mjs`; an unknown plant in ST39 is logged). GEM names its in-situ units after the approval ("8623FFFFF/Athabasca Oil Asset"): the unit with the largest GEM estimate per approval gets the reported production, the scheme's name and today's operator; ~50 small schemes (~150 kb/d, largest Narrows Lake) have no GEM unit: they are placed from Petrinex (next section) |
+| Not covered | Conventional oil and gas: Petrinex (next section) |
 | Licence | AER copyright – non-commercial use with the AER named as the source; commercial use needs permission (docs/LICENSING.md) |
 | Script | `scripts/aer.mjs`, called by `scripts/fetch-gem.mjs ca`; if the AER cannot be reached Canada keeps GEM's estimates (logged as a warning) |
+
+### ✅ Canada – Alberta and Saskatchewan – Petrinex (inside the `ca` GEM region)
+| | |
+|---|---|
+| Production | Petrinex public data, *Conventional Volumetric Data*: one zipped CSV per province and month (`https://www.petrinex.gov.ab.ca/publicdata/API/Files/{AB,SK}/Vol/{YYYY-MM}/CSV`, ~8 MB Alberta, ~3 MB Saskatchewan; no key). Every facility's monthly activities; the production (`PROD`) of oil, condensate, water (m³) and gas (10³ m³) at the **batteries** (type BT) is read – receipts, deliveries and plants would count it again. The battery's legal location (LSD-section-township-range-meridian) gives its position (`dlsPoint`: Dominion Land Survey arithmetic, good to a kilometre or two). The 12 months up to two months back are read (later months are still being filed); parsed months are cached in `.cache/petrinex` (~50 MB), the three newest refreshed weekly. Dec 2026: Alberta ~0.62 Mb/d oil and condensate and ~139 bcm/y raw gas outside the oil sands, Saskatchewan ~0.43 Mb/d and ~3 bcm/y |
+| Fields | GEM's Alberta and Saskatchewan units are the AER's and the province's field outlines: each battery goes to the outline it lies in (the smallest when outlines nest), else to the nearest outline or GEM point within 10 km. Every GEM unit there then has Petrinex's production instead of GEM's estimate – none when no battery reports to it. Batteries farther than 10 km from any GEM field are left out (~1 400 batteries, ~55 kb/d, ~2 bcm/y, logged). Owners stay GEM's; the batteries' operators are listed in the field note |
+| Oil sands | Alberta's oil sands batteries (in-situ, thermal and primary bitumen) are left to the AER's ST53 (previous section), except for its schemes without a GEM unit: an operator the AER reports on no GEM unit gets its batteries as schemes of their own (grouped within 15 km, named after the largest battery, Petrinex's volumes); the other schemes of an operator that has GEM units get the AER's volumes, placed at the middle of the operator's batteries in the scheme's oil sands area (Narrows Lake, ~60 kb/d, is processed at Christina Lake). Dec 2026: 59 schemes, ~170 kb/d |
+| Licence | Petrinex Terms of Use: Government of Alberta Crown copyright – "may be used, reproduced, stored or transmitted for non-commercial purposes", Crown copyright acknowledged; commercial use needs the Government of Alberta's consent (docs/LICENSING.md) |
+| Script | `scripts/petrinex.mjs`, called by `scripts/fetch-gem.mjs ca`. If Petrinex cannot be read (and a month is not cached), Alberta and Saskatchewan keep GEM's estimates (logged as a warning) |
 
 ### ✅ Brazil – ANP (Agência Nacional do Petróleo, Gás Natural e Biocombustíveis)
 | | |
@@ -245,13 +312,20 @@ Production at field (or well) level is published by regulators. Priority order f
 | Netherlands | NLOG (TNO / Ministry of Economic Affairs) | monthly / field & well | yes | open | 🟡 |
 | Germany | LBEG (Niedersachsen) annual report | annual / field | partial | open | ⚪ |
 | USA – federal offshore Gulf of America | BOEM / BSEE data centers | monthly / well completion (OGOR-A since 1947) | blocks, platforms, pipelines (File Geodatabase) | public domain | ✅ (Pacific OCS not yet) |
-| USA – onshore | State agencies (Texas RRC, NM OCD, ND DMR, …), EIA aggregates | monthly / lease/well | varies | public | ⚪ |
-| Canada | Canada Energy Regulator, C-NLOPB (Newfoundland offshore), Alberta AER (ST-reports) | monthly | varies | open (varies) | ⚪ |
+| USA – Texas | Railroad Commission of Texas – Production Data Query dump | monthly / lease | no (GEM's outlines) | public information | ✅ |
+| USA – other states | NM OCD, ND DMR, Colorado ECMC, Oklahoma OCC, Pennsylvania DEP, EIA aggregates | monthly / lease/well | varies | public | ⚪ |
+| Canada – British Columbia | BC Energy Regulator (production per completion, wells) + DataBC field boundaries | monthly / well completion | field areas | BCER Open Data Licence | ✅ |
+| Canada – Alberta and Saskatchewan | Petrinex public data (monthly volumes per battery) in GEM's field outlines; AER ST39/ST53 for the oil sands | monthly / battery | GEM (AER field outlines) | non-commercial (Crown copyright) | ✅ |
+| Canada – other | Canada Energy Regulator, Manitoba | monthly | varies | open (varies) | ⚪ |
 | Brazil | ANP dados abertos (production per well, field outlines, concessionaires) | monthly / well | fields (vertices CSV), wells (shapefile) | open | ✅ |
-| Australia | NOPTA / NOPIMS (offshore), Geoscience Australia, state agencies | monthly/annual | yes | CC BY | ⚪ |
-| Mexico | CNH (Comisión Nacional de Hidrocarburos) – SIH | monthly / field | yes | open | ⚪ |
+| Australia | NOPTA / NOPIMS (offshore titles and wells; no production found), Geoscience Australia, state agencies (Queensland open data; WA publishes only the reporting form) | monthly/annual | yes | CC BY | ⚪ (nopta.gov.au and data.qld.gov.au did not answer, Dec 2026) |
+| Mexico | SENER (took over the CNH's database in 2025) – production per well on datos.gob.mx, since Jan 2026 | monthly / well | no (GEM outlines) | CC BY 4.0 | ✅ (files uploaded by hand) |
 | Argentina | Secretaría de Energía – Capítulo IV datasets | monthly / well | yes | open | ⚪ |
-| Colombia | ANH | monthly / field | partial | open | ⚪ |
+| Colombia | ANH – producción fiscalizada per field (matched to GEM units, see section 1) | monthly / field | no (GEM outlines) | non-commercial | ✅ |
+| Trinidad and Tobago | MEEI Consolidated Monthly Bulletins (Excel) | monthly / company | no (GEM outlines) | statistics reproducible with acknowledgement | ✅ (spread over each operator's GEM fields) |
+| Angola | EITI database – production per block (2022), scaled to the EIA's total today | annual / block | no (GEM outlines) | open data (EITI Open Data Policy) | ✅ (spread over each block's GEM fields) |
+| Thailand | Department of Mineral Fuels open data catalogue (catalog.dmf.go.th): oil, condensate and gas per field group and block | monthly since 2004 | no | Open Data Commons | 🟡 (Thai names – needs a name table to match GEM) |
+| India | DGH National Data Repository (registration, fees); PNGRB publishes only PDF tables of the gas pipeline network (operator, length, capacity, status – no geometry) | – | – | – | ⚪ |
 | Middle East (SA, AE, QA, KW, IQ, IR, OM, BH, YE, SY, IL, JO, LB) | no regulator data → GEM GOGET annual estimates + OOGPs platforms | annual / field (estimate) | partial (GEM outlines, GEM pipelines, satellite platforms) | CC BY 4.0 | ✅ |
 | Kazakhstan, Russia, Africa, rest of Asia, Americas | rarely published at field level → GEM-based regions (`fetch-gem.mjs`: `cis`, `af`, `asia`, `ca`, `us`, `mx`, `sa`, `au`, `eu`) | annual | partial (GEM outlines, GEM pipelines, satellite platforms) | CC BY 4.0 | ✅ |
 
