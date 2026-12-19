@@ -144,6 +144,14 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Licence | MEEI Terms of Use: the statistics may be reproduced for all purposes, commercial included, with the source acknowledged; graphics may not be copied |
 | Script | `scripts/meei.mjs`, called by `scripts/fetch-gem.mjs sa`; workbooks cached in `.cache/meei`. If the site cannot be read, T&T keeps GEM's estimates (logged as a warning) |
 
+### ✅ Angola – EITI (inside the `af` GEM region)
+| | |
+|---|---|
+| Production | The [EITI database](https://eiti-database.eiti.org/) (table `view_project_production`, Datasette JSON, no key): crude oil and gas per licence block as Angola's EITI reports disclose them – Bloco 0, 14, 14 K, 15, 15/06, 17, 18, 31, 32, 2/05, 3/05, 4/05 and the onshore FS/FST/Cabinda Sul. Annual and late: the newest year is 2022 (Dec 2026). Gas is in Sm³ o.e. (1 Sm³ o.e. = 1000 Sm³), gross of re-injection; the Angola LNG row is left out (its gas comes from the blocks) |
+| How it is used | For the split, not the level: Angola's crude oil today (EIA `crudeKbd`, `public/data/countries.json`) is spread over the blocks in the EITI year's proportions, and the EIA's dry gas likewise (Dec 2026: oil ×0.91, gas ×0.27 against 2022). Without countries.json the EITI year's volumes are used as they are. Each block's share goes to the producing GEM fields inside it, in proportion to GEM's estimates (a field without one counts as the block's average field); GEM's "Block N" project units (and Greater Plutonio for Block 18) get nothing when fields of theirs produce, so the blocks are no longer counted twice. A field's block: its name, `ALIASES`, else the same owners as a block project. **Block totals follow the EITI; the split inside a block is an approximation** (said in every field note). Units outside the EITI's blocks (Block 17/06, started after 2022) keep GEM's estimates |
+| Licence | EITI Open Data Policy: data released under an open licence, preferably CC BY 4.0; the EITI is named as source |
+| Script | `scripts/eiti.mjs`, called by `scripts/fetch-gem.mjs af`; rows cached in `.cache/eiti`. If the database cannot be read and nothing is cached, Angola keeps GEM's estimates (logged as a warning). Other EITI countries were checked (Dec 2026): Nigeria (2021, per company/OML, no gas), Iraq (2021, only the licensing-round fields) and older or coarser data elsewhere – not used, GEM's estimates there are newer |
+
 ### ✅ Mexico – Secretaría de Energía (inside the `mx` GEM region)
 | | |
 |---|---|
@@ -305,6 +313,7 @@ Production at field (or well) level is published by regulators. Priority order f
 | Argentina | Secretaría de Energía – Capítulo IV datasets | monthly / well | yes | open | ⚪ |
 | Colombia | ANH – producción fiscalizada per field (matched to GEM units, see section 1) | monthly / field | no (GEM outlines) | non-commercial | ✅ |
 | Trinidad and Tobago | MEEI Consolidated Monthly Bulletins (Excel) | monthly / company | no (GEM outlines) | statistics reproducible with acknowledgement | ✅ (spread over each operator's GEM fields) |
+| Angola | EITI database – production per block (2022), scaled to the EIA's total today | annual / block | no (GEM outlines) | open data (EITI Open Data Policy) | ✅ (spread over each block's GEM fields) |
 | Thailand | Department of Mineral Fuels open data catalogue (catalog.dmf.go.th): oil, condensate and gas per field group and block | monthly since 2004 | no | Open Data Commons | 🟡 (Thai names – needs a name table to match GEM) |
 | India | DGH National Data Repository (registration, fees); PNGRB publishes only PDF tables of the gas pipeline network (operator, length, capacity, status – no geometry) | – | – | – | ⚪ |
 | Middle East (SA, AE, QA, KW, IQ, IR, OM, BH, YE, SY, IL, JO, LB) | no regulator data → GEM GOGET annual estimates + OOGPs platforms | annual / field (estimate) | partial (GEM outlines, GEM pipelines, satellite platforms) | CC BY 4.0 | ✅ |

@@ -73,7 +73,11 @@ export const REGIONS: Region[] = [
   { id: 'nl', name: 'Netherlands', group: 'Europe', bbox: [2.5, 51, 7.5, 56], available: false, source: 'NLOG / TNO' },
   { id: 'me', name: 'Middle East', group: 'Middle East', bbox: [34, 12, 64, 40], available: true, ...GEM },
   { id: 'cis', name: 'Russia & Caspian', group: 'Russia & Caspian', bbox: [27, 36, 180, 78], available: true, ...GEM },
-  { id: 'af', name: 'Africa', group: 'Africa', bbox: [-20, -36, 52, 38], available: true, ...GEM },
+  {
+    id: 'af', name: 'Africa', group: 'Africa', bbox: [-20, -36, 52, 38], available: true, ...GEM,
+    // Angola: the country's production spread over its blocks as the EITI reports them (scripts/eiti.mjs)
+    moreCredits: [{ name: 'EITI – Extractive Industries Transparency Initiative', url: 'https://eiti-database.eiti.org/', licence: 'open data, source named' }],
+  },
   {
     id: 'ca', name: 'Canada (excl. Newfoundland offshore)', group: 'Americas', bbox: [-141, 42, -52, 76], available: true, ...GEM,
     // Alberta's oil sands: reported monthly bitumen production (scripts/aer.mjs); British Columbia: fields and monthly

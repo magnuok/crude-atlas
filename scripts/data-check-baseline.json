@@ -9,11 +9,6 @@
  "staleYear": 2019,
  "duplicateErrorKboed": 100,
  "countries": {
-  "AGO": {
-   "min": 1.46,
-   "max": 2.42,
-   "why": "GEM estimates partly from 2016–2019, gas gross of reinjection"
-  },
   "ARE": {
    "min": 0.41,
    "max": 0.69,
