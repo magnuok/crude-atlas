@@ -81,10 +81,11 @@ export const REGIONS: Region[] = [
   {
     id: 'ca', name: 'Canada (excl. Newfoundland offshore)', group: 'Americas', bbox: [-141, 42, -52, 76], available: true, ...GEM,
     // Alberta's oil sands: reported monthly bitumen production (scripts/aer.mjs); British Columbia: fields and monthly
-    // production from the BC Energy Regulator (scripts/bcer.mjs)
+    // production from the BC Energy Regulator (scripts/bcer.mjs); Alberta and Saskatchewan: Petrinex (scripts/petrinex.mjs)
     moreCredits: [
       { name: 'Alberta Energy Regulator', url: 'https://www.aer.ca/data-and-performance-reports/statistical-reports', licence: 'non-commercial use' },
       { name: 'BC Energy Regulator', url: 'https://www.bc-er.ca/data-reports/data-centre/', licence: 'BCER Open Data Licence' },
+      { name: 'Petrinex (© Government of Alberta)', url: 'https://www.petrinex.ca/public-data/', licence: 'non-commercial use' },
     ],
   },
   {
