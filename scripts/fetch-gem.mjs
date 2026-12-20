@@ -456,7 +456,7 @@ async function canadaOilSands(units) {
   try {
     plan = aerFields(await oilSands({ log }), units.map((f) => f.properties));
   } catch (e) {
-    log(`WARNING AER oil sands reports not read (${e.message}) – Canada keeps GEM's estimates and has no oil sands mines`);
+    log(`WARNING AER oil sands reports not read (${why(e)}) – Canada keeps GEM's estimates and has no oil sands mines`);
     return null;
   }
   const kbd = (msm3) => Math.round((msm3 * 1e6 * BBL_PER_SM3) / 365 / 1000);
@@ -474,7 +474,7 @@ async function colombiaProduction(units) {
   try {
     plan = anhFields(await anhProduction({ log }), colombian);
   } catch (e) {
-    log(`WARNING ANH production not read (${e.message}) – Colombia keeps GEM's estimates`);
+    log(`WARNING ANH production not read (${why(e)}) – Colombia keeps GEM's estimates`);
     return null;
   }
   const rep = [...plan.reported.values()];
@@ -509,7 +509,7 @@ async function texasProduction(units) {
   try {
     plan = rrcFields(await rrcProduction({ log }), texan);
   } catch (e) {
-    log(`WARNING RRC production not read (${e.message}) – Texas keeps GEM's estimates`);
+    log(`WARNING RRC production not read (${why(e)}) – Texas keeps GEM's estimates`);
     return null;
   }
   const rep = [...plan.reported.values()];
@@ -538,7 +538,7 @@ async function mexicoProduction(units) {
     const prod = await senerProduction({ log });
     plan = { ...senerFields(prod.rows, mexican), files: prod.files };
   } catch (e) {
-    log(`WARNING SENER production not read (${e.message}) – Mexico keeps GEM's estimates`);
+    log(`WARNING SENER production not read (${why(e)}) – Mexico keeps GEM's estimates`);
     return null;
   }
   const rep = [...plan.reported.values()];
@@ -566,7 +566,7 @@ async function trinidadProduction(units) {
     const prod = await meeiProduction({ log });
     plan = { ...meeiFields(prod, views), files: prod.files };
   } catch (e) {
-    log(`WARNING MEEI production not read (${e.message}) – Trinidad and Tobago keeps GEM's estimates`);
+    log(`WARNING MEEI production not read (${why(e)}) – Trinidad and Tobago keeps GEM's estimates`);
     return null;
   }
   plan.reported = new Map([...plan.reported].map(([v, r]) => [v.p, r]));
@@ -606,6 +606,8 @@ const EIA_CALIBRATED = {
   'South Sudan': { iso3: 'SSD', staleBefore: 2024, why: 'from before the 2013 war or the rupture of the export pipeline through Sudan in 2024' },
   Yemen: { iso3: 'YEM', staleBefore: 2015, why: 'from before the war that has stopped most of Yemen\'s production since 2015' },
 };
+/** An error's message with its cause – fetch() only says "fetch failed", the cause says why (DNS, TLS, refused …). */
+const why = (e) => (e?.cause ? `${e.message}: ${[e.cause.code, e.cause.message].filter(Boolean).join(' ')}` : e?.message ?? String(e));
 const calOf = (cal, p) => (cal && p.CountriesOrAreas ? cal.get(p.CountriesOrAreas) ?? null : null);
 /** country → { factor, staleBefore, why, year, crudeKbd } for the EIA_CALIBRATED countries in the region (single-country units only). */
 function eiaCalibration(units, countryNames) {
@@ -651,7 +653,7 @@ async function angolaProduction(units) {
     plan = eitiFields({ country: 'Angola', ...prod }, views, totals);
     plan.totals = totals;
   } catch (e) {
-    log(`WARNING EITI production not read (${e.message}) – Angola keeps GEM's estimates`);
+    log(`WARNING EITI production not read (${why(e)}) – Angola keeps GEM's estimates`);
     return null;
   }
   plan.reported = new Map([...plan.reported].map(([v, r]) => [v.p, r]));
@@ -679,7 +681,7 @@ async function britishColumbia() {
     const d = await bcProduction({ log });
     fields = bcFields(d.areas, d);
   } catch (e) {
-    log(`WARNING BCER production not read (${e.message}) – no fields in British Columbia`);
+    log(`WARNING BCER production not read (${why(e)}) – no fields in British Columbia`);
     return null;
   }
   const producing = fields.filter((f) => f.oe12 > 0);
@@ -702,7 +704,7 @@ async function prairieProduction(units, aer) {
     const schemes = { matched: [...[...(aer?.insitu.values() ?? [])].map((x) => x.scheme), ...gemOnly], unmatched: aer?.unmatched ?? [] };
     plan = petrinexFields(prod, views, schemes);
   } catch (e) {
-    log(`WARNING Petrinex production not read (${e.message}) – Alberta and Saskatchewan keep GEM's estimates`);
+    log(`WARNING Petrinex production not read (${why(e)}) – Alberta and Saskatchewan keep GEM's estimates`);
     return null;
   }
   plan.reported = new Map([...plan.reported].map(([v, r]) => [v.p, r]));
@@ -798,7 +800,7 @@ async function stateProduction(units) {
     try {
       plan = wellFields(await S.get(), own, { fieldKey: S.fieldKey });
     } catch (e) {
-      log(`WARNING ${state}: production per well not read (${e.message}) – GEM's estimates kept`);
+      log(`WARNING ${state}: production per well not read (${why(e)}) – GEM's estimates kept`);
       continue;
     }
     plans[state] = plan;

@@ -17,9 +17,14 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib.mjs';
 
 export const BASE = 'https://eiti-database.eiti.org/eiti_database/view_project_production.json';
 const CACHE = path.resolve('.cache/eiti');
+/** Rows committed with the code (scripts/data/eiti/<country>.json), for when the database refuses the build server
+ * (it answers 403 to GitHub's runners) and no cache is there; refresh with `node scripts/eiti.mjs --snapshot`. */
+const SNAPSHOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'eiti');
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' };
 const BBL_PER_SM3 = 6.2898;
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
@@ -82,7 +87,8 @@ export function eitiBlocks(rows) {
   return { year, blocks };
 }
 
-/** All of a country's EITI project production rows (cached in .cache/eiti; the cache is used when the database cannot be read). */
+/** All of a country's EITI project production rows (cached in .cache/eiti; when the database cannot be read the cache
+ * is used, else the snapshot committed in scripts/data/eiti). */
 export async function eitiProduction(country, { log } = {}) {
   await mkdir(CACHE, { recursive: true });
   const file = path.join(CACHE, `${country.toLowerCase().replace(/[^a-z]+/g, '-')}.json`);
@@ -100,9 +106,11 @@ export async function eitiProduction(country, { log } = {}) {
     if (!rows.length) throw new Error(`no rows for ${country}`);
     await writeFile(file, JSON.stringify(rows));
   } catch (e) {
-    if (!existsSync(file)) throw e;
-    log?.(`EITI database not read (${e.message}) – using the cached rows`);
-    rows = JSON.parse(await readFile(file, 'utf8'));
+    const snapshot = path.join(SNAPSHOT, path.basename(file));
+    const from = existsSync(file) ? file : existsSync(snapshot) ? snapshot : null;
+    if (!from) throw e;
+    log?.(`EITI database not read (${e.message}) – using the ${from === file ? 'cached' : 'committed'} rows (${path.relative(process.cwd(), from)})`);
+    rows = JSON.parse(await readFile(from, 'utf8'));
   }
   return { country, rows, ...eitiBlocks(rows) };
 }
@@ -170,4 +178,14 @@ export function eitiFields({ country = 'Angola', year, blocks }, units, totals =
   }
   for (const [k, b] of blocks) if (!members.has(k)) unmatched.push({ block: k, name: b.name, oil: r6(b.oil * fOil), gas: r6(b.gas * fGas) });
   return { reported, blocks: outBlocks, unmatched, year, to, scaled: !!totals, factor: { oil: r6(fOil), gas: r6(fGas) } };
+}
+
+// `node scripts/eiti.mjs --snapshot [Country]`: read the database and write its rows to scripts/data/eiti
+if (isMain(import.meta.url) && process.argv.includes('--snapshot')) {
+  const country = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'Angola';
+  const { rows, year, blocks } = await eitiProduction(country, { log: console.log });
+  await mkdir(SNAPSHOT, { recursive: true });
+  const out = path.join(SNAPSHOT, `${country.toLowerCase().replace(/[^a-z]+/g, '-')}.json`);
+  await writeFile(out, `[${rows.map((r) => JSON.stringify(r)).join(',\n')}]\n`);
+  console.log(`${out}: ${rows.length} rows, latest year ${year}, ${blocks.size} blocks`);
 }
