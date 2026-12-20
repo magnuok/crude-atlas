@@ -21,6 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipEntries } from './xlsx.mjs';
 import { mi } from './statewells.mjs';
+import { fetchRetry } from './lib.mjs';
 
 export const PAGE = 'https://octane.nmt.edu/gotech/Petroleum_Data/county.aspx';
 const BASE = 'https://octane.nmt.edu/gotech/Petroleum_Data/county/';
@@ -165,7 +166,7 @@ async function fetchZip(county, year, log) {
   await mkdir(CACHE, { recursive: true });
   const file = path.join(CACHE, `${county.replace(/ /g, '_')}${year}.zip`);
   if (existsSync(file) && Date.now() - (await stat(file)).mtimeMs < STALE_MS) return readFile(file);
-  const r = await fetch(`${BASE}${encodeURIComponent(county)}${year}.zip`, { headers: UA });
+  const r = await fetchRetry(`${BASE}${encodeURIComponent(county)}${year}.zip`, { headers: UA });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`GO-TECH ${county} ${year}: HTTP ${r.status}`);
   const buf = Buffer.from(await r.arrayBuffer());

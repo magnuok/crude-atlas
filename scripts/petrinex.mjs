@@ -17,7 +17,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { zipEntries } from './xlsx.mjs';
-import { areaKm2, distKm, pointInGeometry } from './lib.mjs';
+import { areaKm2, distKm, pointInGeometry, fetchRetry } from './lib.mjs';
 
 export const API = 'https://www.petrinex.gov.ab.ca/publicdata/API/Files';
 export const TERMS_URL = 'https://www.petrinex.ca/terms';
@@ -133,7 +133,7 @@ export async function petrinexProduction({ log, provinces = ['AB', 'SK'], months
         const url = `${API}/${prov}/Vol/${ym(mo)}/CSV`;
         try {
           log?.(`downloading ${url}`);
-          const r = await fetch(url, { headers: UA });
+          const r = await fetchRetry(url, { headers: UA });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           // a zip holding a zip holding the CSV
           let buf = Buffer.from(await r.arrayBuffer());

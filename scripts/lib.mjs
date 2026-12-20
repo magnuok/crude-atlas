@@ -26,6 +26,23 @@ export function runIfMain(metaUrl, main) {
   });
 }
 
+/**
+ * fetch() that tries again (after 2 s, 4 s …) when the connection fails or the server answers 5xx – the build
+ * servers see the odd timeout or reset; 4xx and the last attempt's answer are returned as they are.
+ */
+export async function fetchRetry(url, options, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url, options);
+      if (r.status < 500 || i >= tries) return r;
+      await r.body?.cancel();
+    } catch (e) {
+      if (i >= tries) throw e;
+    }
+    await new Promise((res) => setTimeout(res, 2000 * i));
+  }
+}
+
 export async function getJson(url, tries = 4) {
   for (let i = 1; ; i++) {
     try {

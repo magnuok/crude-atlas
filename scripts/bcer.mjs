@@ -22,7 +22,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { arcgisQuery, round } from './lib.mjs';
+import { arcgisQuery, round, fetchRetry } from './lib.mjs';
 import { zipEntries } from './xlsx.mjs';
 
 export const URLS = {
@@ -207,7 +207,7 @@ async function cached(url, log) {
   const file = path.join(CACHE, path.basename(new URL(url).pathname));
   if (!existsSync(file) || Date.now() - (await stat(file)).mtimeMs > 7 * 86400e3) {
     log?.(`downloading ${url}`);
-    const r = await fetch(url, { headers: UA });
+    const r = await fetchRetry(url, { headers: UA });
     if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
     await mkdir(CACHE, { recursive: true });
     await writeFile(file, Buffer.from(await r.arrayBuffer()));
