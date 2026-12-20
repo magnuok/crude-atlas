@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import MapView from './map/MapView';
 import { clusteredView } from './map/layers';
 import { isOn, normalizeLens, resolveLayers, setToggle } from './lib/lensCore.mjs';
@@ -28,6 +28,8 @@ import VesselDetail from './components/VesselDetail';
 import { VESSEL_LABELS, estimatePosition, useVessels } from './lib/ais';
 import Mine, { MineSwitch, type MineLive } from './components/Mine';
 import StarButton from './components/StarButton';
+import ShareButton from './components/ShareButton';
+import type { ShareTarget } from './lib/shareCore.mjs';
 import { useMine } from './lib/mine';
 import type { SavedItem } from './lib/mineCore.mjs';
 import { niceName } from './lib/names.mjs';
@@ -862,6 +864,13 @@ export default function App() {
     const saved = mine.isSaved(item.kind, item.id);
     return <StarButton saved={saved} onToggle={() => { mine.toggle(item); if (!saved) onSave?.(); }} what={what} />;
   };
+  /** ☆ Save and 🔗 Share side by side, at the head of a fact box, profile or report */
+  const saveShare = (starBtn: ReactNode, target: ShareTarget, name: string, what: string, sub?: string) => (
+    <span className="head-actions">
+      {starBtn}
+      <ShareButton target={target} name={name} sub={sub} what={what} />
+    </span>
+  );
   useEffect(() => {
     if (!snapWanted || !allFieldRows) return;
     // a copy: the update runs after the set is cleared
@@ -873,18 +882,22 @@ export default function App() {
     const f = index.current.get(p.id);
     const snap = p.kind === 'field' ? fieldOe12.get(p.id) : undefined;
     const waitForSnap = p.kind === 'field' && snap == null;
-    return star({
+    const what = KIND_NAMES[p.kind]?.toLowerCase() ?? 'feature';
+    const sub = [KIND_NAMES[p.kind] ?? p.kind, p.country ? countryName(String(p.country)) : ''].filter(Boolean).join(', ');
+    return saveShare(star({
       kind: 'feature', id: p.id, name: niceName(p.name), fk: p.kind,
       sub: [KIND_NAMES[p.kind] ?? p.kind, p.country].filter(Boolean).join(' · '),
       ...(typeof p.region === 'string' ? { region: p.region } : {}),
       ...(p.country ? { country: String(p.country) } : {}),
       ...(f ? { bbox: bbox(f.geometry) } : {}),
       ...(snap != null ? { snap } : {}),
-    }, KIND_NAMES[p.kind]?.toLowerCase() ?? 'feature', waitForSnap ? () => { snapsWaiting.current.add(p.id); setSnapWanted(true); } : undefined);
+    }, what, waitForSnap ? () => { snapsWaiting.current.add(p.id); setSnapWanted(true); } : undefined), { id: p.id }, niceName(p.name), what, sub);
   };
   const vesselStar = (mmsi: number) => {
     const v = ais.data?.vessels.find((x) => x.m === mmsi);
-    return star({ kind: 'vessel', id: String(mmsi), name: v?.n ?? `MMSI ${mmsi}`, ...(v ? { sub: VESSEL_LABELS[v.c].replace(/s$/, '') } : {}) }, 'tanker');
+    const name = v?.n ?? `MMSI ${mmsi}`;
+    const sub = v ? VESSEL_LABELS[v.c].replace(/s$/, '') : undefined;
+    return saveShare(star({ kind: 'vessel', id: String(mmsi), name, ...(sub ? { sub } : {}) }, 'tanker'), { id: `ais-${mmsi}` }, name, 'tanker', sub);
   };
   /** Open a saved item the way search would. */
   const openSaved = (item: SavedItem) => {
@@ -1289,6 +1302,7 @@ export default function App() {
             <b>{countryName(focusCountry)}</b>
             <span className="chip-more"> · infrastructure in the country</span>{' '}
             {star({ kind: 'country', id: focusCountry, name: countryName(focusCountry), sub: 'Oil & gas infrastructure' }, 'country')}
+            <ShareButton target={{ where: `c:${focusCountry}` }} name={countryName(focusCountry)} sub="Oil & gas infrastructure" what="country" />
             <button className="chip-link" onClick={() => openReport(focusCountry)}>Report ›</button>
             {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)}>Energy &amp; trade ›</button>}
             <button onClick={() => setPlace('world')} aria-label="Clear country focus" title="Show everything again">✕</button>
@@ -1391,7 +1405,7 @@ export default function App() {
             />
           ) : tab === 'companies' ? (
             company ? (
-              <CompanyDetail star={star({ kind: 'company', id: company.id, name: company.name, sub: `${company.fields.length} field${company.fields.length === 1 ? '' : 's'}`, snap: company.equity12 }, 'company')} company={company} rank={rankById.get(company.id) ?? 99} onBack={() => goBack(() => setCompanyId(null))} onPickField={pick} />
+              <CompanyDetail star={saveShare(star({ kind: 'company', id: company.id, name: company.name, sub: `${company.fields.length} field${company.fields.length === 1 ? '' : 's'}`, snap: company.equity12 }, 'company'), { company: company.id }, company.name, 'company', 'Company')} company={company} rank={rankById.get(company.id) ?? 99} onBack={() => goBack(() => setCompanyId(null))} onPickField={pick} />
             ) : (
               <>
               {placeBar}
@@ -1473,7 +1487,13 @@ export default function App() {
           historySource={historyData ? historyData.source : ''}
           basinName={(id) => basins?.basins.find((b) => b.id === id)?.name ?? id}
           countryName={countryName}
-          star={reportKey.kind === 'country' ? star({ kind: 'country', id: reportKey.id, name: countryName(reportKey.id), sub: 'Oil & gas infrastructure' }, 'country') : undefined}
+          star={(() => {
+            const basin = reportKey.kind === 'basin';
+            const name = basin ? basins?.basins.find((b) => b.id === reportKey.id)?.name ?? reportKey.id : countryName(reportKey.id);
+            const sub = basin ? 'Basin report' : 'Country report';
+            const share = <ShareButton target={{ report: report ?? '' }} name={name} sub={sub} what={basin ? 'basin report' : 'country report'} />;
+            return basin ? <span className="head-actions">{share}</span> : saveShare(star({ kind: 'country', id: reportKey.id, name, sub: 'Oil & gas infrastructure' }, 'country'), { report: report ?? '' }, name, 'country report', sub);
+          })()}
           onPickField={(r) => { setReport(null); onPickRow(reportDiscoveries.includes(r) ? 'discovery' : 'field', r); }}
           onShowOnMap={() => {
             const where = `${reportKey.kind === 'basin' ? 'b' : 'c'}:${reportKey.id}`;
