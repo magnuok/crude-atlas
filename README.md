@@ -26,6 +26,11 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Mine (★)**: a ☆ in every fact box, a tanker's, a company profile and the country chip keeps it on this device
   (`localStorage`, no account). *Mine → Saved* lists them by kind with their latest production (and the change since
   they were saved) or a tanker's AIS position and destination; *Mine → Near me* is the Near me list below. `?tab=mine`.
+* **Share**: next to ☆ in every fact box, a tanker's, a company profile, a country or basin report and the country
+  chip. It makes a short link that opens just that thing for anyone – `?id=<feature id>` (a tanker: `?id=ais-<mmsi>`),
+  `?company=<id>`, `?report=NO` / `?report=b:permian`, `?where=c:NO`; the app flies there by itself, so no camera is
+  needed. On a phone or tablet it opens the system's share sheet, elsewhere it copies the link (`src/lib/shareCore.mjs`,
+  `node --test scripts/share.test.mjs`).
 * **Tour**: everything but the map is hidden and it flies from the whole world through the 12 largest producing
   basins, west to east, 9 s each, with a caption (production, fields, countries, largest fields). ‹ ❚❚ ›, full screen,
   Esc or a click ends it. `?tour` starts it – for a screen on a wall.

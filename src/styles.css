@@ -1042,3 +1042,10 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   /* the status line: left, just above the sheet (the legend and scale sit on the right) */
   .status-line { left: 10px; transform: none; bottom: calc(var(--sheet-h, 0px) + 10px); max-width: calc(100vw - 150px); font-size: 12px; padding: 5px 11px; transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
 }
+
+/* --- Share: 🔗 next to ☆ Save ------------------------------------------------------------------------ */
+.head-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.share-btn svg { flex-shrink: 0; }
+.share-btn.on { color: #16a34a; }
+.focus-chip .share-btn span { display: none; }
+.focus-chip .share-btn { display: inline-flex; width: auto; height: 22px; padding: 0 7px; }
