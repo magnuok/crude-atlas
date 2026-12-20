@@ -8,3 +8,4 @@ export function isOn(lens: Lens, extra: Partial<Record<Toggle, boolean>> | undef
 export function setToggle(lens: Lens, extra: Partial<Record<Toggle, boolean>> | undefined, t: Toggle, on: boolean): Partial<Record<Toggle, boolean>>;
 export function changedCount(lens: Lens, extra: Partial<Record<Toggle, boolean>> | undefined): number;
 export function resolveLayers(state: LayerState): LayerState;
+export function layerCount(t: Toggle, counts: Record<string, number> | undefined, ships: number | null): string | null;

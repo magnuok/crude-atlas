@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { LayerState, Toggle } from '../types';
 import type { CountryOption } from '../lib/countryNames';
 import { fmt, msm3ToKboed } from '../lib/format';
-import { LENSES, LENS_DEFAULTS, TOGGLES, changedCount, isOn, setToggle } from '../lib/lensCore.mjs';
+import { LENSES, LENS_DEFAULTS, TOGGLES, changedCount, isOn, layerCount, setToggle } from '../lib/lensCore.mjs';
 import { ZOOM_RUNGS } from '../map/layers';
 import { VESSEL_CATEGORIES, VESSEL_HINTS, VESSEL_LABELS, ago, type AisStatus, type VesselsFile } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';
@@ -52,15 +52,17 @@ interface Props {
   countryOptions?: CountryOption[];
   /** live tanker data (AIS) */
   ais?: Ais;
+  /** features per layer in the data (tile index) */
+  counts?: Record<string, number>;
 }
 
 /**
  * Floating "Layers" button top-right. On desktop it drops down a panel; on phones it opens a sheet of its own
  * over the tabs and the info panel, the map still visible above it.
  */
-export default function LayerControl({ state, resolved, onChange, open, onToggle, inline, zoom, countryOptions, ais }: Props) {
+export default function LayerControl({ state, resolved, onChange, open, onToggle, inline, zoom, countryOptions, ais, counts }: Props) {
   const changed = changedCount(state.lens, state.extra) + activeFilterCount(state);
-  const panel = <LayersPanel state={state} resolved={resolved} onChange={onChange} zoom={zoom} countryOptions={countryOptions} ais={ais} />;
+  const panel = <LayersPanel state={state} resolved={resolved} onChange={onChange} zoom={zoom} countryOptions={countryOptions} ais={ais} counts={counts} />;
   return (
     <>
       <div className={`layers ${open && !inline ? 'open' : ''}${open ? ' active' : ''}`}>
@@ -89,7 +91,7 @@ export default function LayerControl({ state, resolved, onChange, open, onToggle
 }
 
 /** The lens's own layers first, then the rest ("add from other lenses"), filters folded away. */
-export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = [], ais }: { state: LayerState; resolved: LayerState; onChange: (s: LayerState) => void; zoom: number | null; countryOptions?: CountryOption[]; ais?: Ais }) {
+export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = [], ais, counts }: { state: LayerState; resolved: LayerState; onChange: (s: LayerState) => void; zoom: number | null; countryOptions?: CountryOption[]; ais?: Ais; counts?: Record<string, number> }) {
   const set = (patch: Partial<LayerState>) => onChange({ ...state, ...patch });
   const lens = state.lens;
   const on = (t: Toggle) => isOn(lens, state.extra, t);
@@ -104,12 +106,14 @@ export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = 
   const row = (t: Toggle, sub = false) => {
     const z = fromZoom(t);
     const later = on(t) && zoom != null && z != null && zoom < z;
+    const n = layerCount(t, counts, ais?.data ? ais.data.vessels.length : null);
     return (
-      <label key={t} className={`switch-row${sub ? ' sub' : ''}`}>
+      <label key={t} className={`switch-row${sub ? ' sub' : ''}${n ? ' counted' : ''}`}>
         <input type="checkbox" checked={on(t)} onChange={() => flip(t)} />
         <span className="switch" />
         <span>{ROWS[t].label}</span>
         {later ? <span className="muted small zoom-hint"> zoom in to see</span> : ROWS[t].hint && <span className="muted small"> {ROWS[t].hint}</span>}
+        {n && <span className="layer-count" title={t === 'ships' ? 'tankers in the latest AIS update' : 'in the data, worldwide'}>{n}</span>}
       </label>
     );
   };

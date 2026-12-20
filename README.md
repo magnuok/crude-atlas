@@ -40,8 +40,12 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   peak year, production since the first year (oil and gas, TWh, from `history.json`) and the largest fields with their
   share; *Fields & companies*: 15 largest fields, operators and basins by share; *Records*: oldest field still
   producing, newest field, most recent discovery, fields on stream in the last 5 years. Esc or ✕ closes it.
-* **Status line** (desktop): at the foot of the map, the producing fields and their production in view, and with the
-  Tankers layer on, the tankers and the age of the AIS file. A click opens Explore for the map area.
+* **Status line**: at the foot of the map, the producing fields and their production in view, and with the
+  Tankers layer on, the tankers and the age of the AIS file. A click opens Explore for the map area. On phones it
+  is shorter (no AIS age), sits bottom left above the sheet and hides when the sheet is pulled up full.
+* **Counts in Layers**: each layer row shows how many items the data holds worldwide (fields, facilities,
+  pipelines, wells, licences, flares, emitters, from `tiles/index.json`); Ships shows the tankers in the latest
+  AIS file once it has loaded.
 * **Explore = what is in view**: production, producing fields and countries, the largest fields and operators
   and the data regions behind the current map view, recomputed whenever the map comes to rest (from the
   production bubbles in the loaded tiles). Open a data region for its full statistics (history, reserves).

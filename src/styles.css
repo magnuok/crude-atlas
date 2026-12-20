@@ -217,6 +217,8 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
 /* ---------------- Layers panel ---------------- */
 .layers { position: absolute; top: 12px; right: 12px; z-index: 2; width: 250px; }
+/* open, it is wider: room for a hint and a count beside each layer */
+.layers.open { width: 290px; }
 .layers-close { margin-left: auto; color: var(--muted); font-size: 12px; }
 .layers-toggle {
   display: flex; gap: 8px; align-items: center; margin-left: auto;
@@ -401,7 +403,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
   /* --- layers: round button top-right, panel drops down full width --- */
   .layers { width: auto; top: calc(env(safe-area-inset-top) + 10px); right: 10px; z-index: 4; }
-  .layers.open { left: 10px; }
+  .layers.open { left: 10px; width: auto; }
   .layers-toggle { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
   .layers-toggle svg { width: 20px; height: 20px; }
   .layers-label, .layers-close { display: none; }
@@ -703,8 +705,8 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   padding: 0 136px 0 16px; pointer-events: none; transition: left 0.25s ease;
 }
 .topbar > * { pointer-events: auto; }
-/* the open Layers panel (250 px, top right) keeps the search box clear of it */
-.layers-open .topbar { padding-right: 280px; }
+/* the open Layers panel (290 px, top right) keeps the search box clear of it */
+.layers-open .topbar { padding-right: 320px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 12px 6px 16px; flex: none; }
 .panel-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
 .panel-close { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--hover); color: var(--text); cursor: pointer; font-size: 13px; }
@@ -1033,3 +1035,10 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .report-x { position: absolute; top: 12px; right: 14px; }
 }
 .tour-report { pointer-events: auto; margin-top: 6px; padding: 0; font-weight: 600; }
+/* Layers panel: how many of each layer the data holds */
+.layers-panel .switch-row.counted > .muted.small { margin-left: 0; min-width: 0; text-align: left; }
+.layer-count { flex: none; margin-left: auto; padding-left: 8px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 800px) {
+  /* the status line: left, just above the sheet (the legend and scale sit on the right) */
+  .status-line { left: 10px; transform: none; bottom: calc(var(--sheet-h, 0px) + 10px); max-width: calc(100vw - 150px); font-size: 12px; padding: 5px 11px; transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
+}

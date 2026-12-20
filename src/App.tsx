@@ -1487,10 +1487,11 @@ export default function App() {
         />
       )}
 
-      <LayerControl state={layers} resolved={mapLayers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} zoom={view?.zoom ?? null} countryOptions={countryOptions} ais={ais} />
+      <LayerControl state={layers} resolved={mapLayers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} zoom={view?.zoom ?? null} countryOptions={countryOptions} ais={ais} counts={tileIndex?.counts} />
       <MapLegend layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />
-      {!mobile && !touring && !historyOn && view && (
+      {!touring && !historyOn && view && !(mobile && sheet.snap === 'full') && (
         <StatusLine
+          compact={mobile}
           producing={view.producing}
           kboed={msm3ToKboed(view.oe12, 365)}
           tankers={mapLayers.tankers.on && ais.data ? ais.data.vessels.length : null}
