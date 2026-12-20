@@ -151,7 +151,9 @@ export function describeFeature(row, p = null) {
     if (oe > 0) parts.push(`${rate(kboed(oe))} ${p?.prodYear ? `in ${p.prodYear}` : 'over the last 12 months'}.`);
     const since = [p?.discoveryYear ? `discovered ${p.discoveryYear}` : '', p?.startYear ? `on stream since ${p.startYear}` : ''].filter(Boolean).join(', ');
     if (since) parts.push(sentence(since) + '.');
-    return { title: `${name} – ${hc ? `${hc} ` : ''}${label}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}` };
+    const line = [oe > 0 ? `${rate(kboed(oe))}${p?.prodYear ? ` (${p.prodYear})` : ''}` : sentence(status), p?.operator ? `operator ${operatorName(p.operator)}` : '', p?.startYear ? `on stream ${p.startYear}` : p?.discoveryYear ? `discovered ${p.discoveryYear}` : ''].filter(Boolean).join(' · ');
+    const kicker = [sentence(`${hc ? `${hc} ` : ''}${label}`), country].filter(Boolean).join(' · ');
+    return { title: `${name} – ${hc ? `${hc} ` : ''}${label}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}`, card: { kicker, name, line } };
   }
   const what = kind === 'facility' ? FACILITY[p?.category] ?? label : label;
   const parts = [`${sentence(what)}${country ? ` ${inCountry(code)}` : ''}${sub ? ` – ${fixCase(sub)}` : ''}.`];
@@ -161,7 +163,8 @@ export function describeFeature(row, p = null) {
   if (p?.belongsTo) parts.push(`Part of ${niceName(p.belongsTo)}.`);
   // "Flaring – Sleipner Ost" says what it is already
   const said = name.toLowerCase().includes(what.split(' ')[0].replace('gas', 'flaring'));
-  return { title: `${name}${said ? '' : ` – ${what}`}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}` };
+  const line = [sub ? fixCase(sub) : '', p?.operator ? operatorName(p.operator) : '', start ? `start-up ${String(start).slice(0, 4)}` : ''].filter(Boolean).join(' · ');
+  return { title: `${name}${said ? '' : ` – ${what}`}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}`, card: { kicker: [sentence(what), country].filter(Boolean).join(' · '), name, line } };
 }
 
 export function describeCompany(row) {
@@ -171,14 +174,15 @@ export function describeCompany(row) {
   if (fields) parts.push(`${name} holds shares in ${fields} oil & gas field${fields === '1' ? '' : 's'}`);
   if (row[7] > 0) parts.push(`${parts.length ? 'with' : `${name} has`} equity production of ${rate(kboed(row[7]))} over the last 12 months`);
   const lead = parts.length ? `${parts.join(', ')}.` : `${name} on the map.`;
-  return { title: `${name} – oil & gas company`, description: `${lead} Its fields, platforms and pipelines, and production by field. ${TAIL}` };
+  const line = [fields ? `${fields} field${fields === '1' ? '' : 's'}` : '', row[7] > 0 ? `${rate(kboed(row[7]))} equity production` : ''].filter(Boolean).join(' · ');
+  return { title: `${name} – oil & gas company`, description: `${lead} Its fields, platforms and pipelines, and production by field. ${TAIL}`, card: { kicker: 'Oil & gas company', name, line } };
 }
 
 export function describeCountry(code, report = false) {
   const name = countryName(code);
   return report
-    ? { title: `${name} – oil & gas country report`, description: `Oil and gas production ${inCountry(code)} since the first year, the largest fields, operators and basins, and records. ${TAIL}` }
-    : { title: `${name} – oil & gas fields and infrastructure`, description: `Fields, platforms, pipelines, production and companies ${inCountry(code)}. ${TAIL}` };
+    ? { title: `${name} – oil & gas country report`, description: `Oil and gas production ${inCountry(code)} since the first year, the largest fields, operators and basins, and records. ${TAIL}`, card: { kicker: 'Country report', name, line: 'Production history · largest fields and operators · records' } }
+    : { title: `${name} – oil & gas fields and infrastructure`, description: `Fields, platforms, pipelines, production and companies ${inCountry(code)}. ${TAIL}`, card: { kicker: 'Country', name, line: 'Oil & gas fields, platforms, pipelines and production' } };
 }
 
 export function describeBasin(b) {
@@ -187,11 +191,12 @@ export function describeBasin(b) {
   if (b.countries?.length) parts.push(b.countries.length === 1 ? inCountry(b.countries[0]) : `in ${b.countries.map(countryName).join(', ')}`);
   const lead = parts.length ? `${sentence(parts.join(' '))}.` : '';
   const top = b.top?.length ? ` Largest: ${b.top.slice(0, 3).join(', ')}.` : '';
-  return { title: `${b.name} – basin report`, description: `${lead}${top} ${TAIL}`.trim() };
+  const line = [b.kboed > 0 ? rate(b.kboed) : '', b.fields ? `${b.fields} producing field${b.fields === 1 ? '' : 's'}` : '', (b.countries ?? []).map(countryName).join(', ')].filter(Boolean).join(' · ');
+  return { title: `${b.name} – basin report`, description: `${lead}${top} ${TAIL}`.trim(), card: { kicker: 'Basin report', name: b.name, line } };
 }
 
 export function describeVessel(v, mmsi) {
-  if (!v) return { title: `Tanker MMSI ${mmsi}`, description: `Live AIS position of the tanker with MMSI ${mmsi}. ${TAIL}` };
+  if (!v) return { title: `Tanker MMSI ${mmsi}`, description: `Live AIS position of the tanker with MMSI ${mmsi}. ${TAIL}`, card: { kicker: 'Tanker', name: `MMSI ${mmsi}`, line: 'Live AIS position' } };
   const label = VESSEL[v.c] ?? 'tanker';
   const name = v.n ?? `MMSI ${mmsi}`;
   const bits = [v.imo ? `IMO ${v.imo}` : '', v.len ? `${v.len} m` : ''].filter(Boolean).join(', ');
@@ -199,6 +204,7 @@ export function describeVessel(v, mmsi) {
   return {
     title: `${name} – ${label}`,
     description: `Live AIS position, speed and port calls of the ${label} ${name}${bits ? ` (${bits})` : ''}.${dest} ${TAIL}`,
+    card: { kicker: sentence(label), name, line: [bits.replace(', ', ' · '), v.dest ? `bound for ${v.dest}` : 'live AIS position'].filter(Boolean).join(' · ') },
   };
 }
 
@@ -206,12 +212,20 @@ export function describeVessel(v, mmsi) {
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** The tags that replace the page's generic ones (title is set separately). */
-export function metaTags({ title, description, url }) {
+/** The tags that replace the page's generic ones (title is set separately; `image`, when given, replaces og.png). */
+export function metaTags({ title, description, url, image }) {
   const t = esc(`${title} · Crude Atlas`);
   const d = esc(description);
   const u = esc(url);
   return [
+    ...(image
+      ? [
+          `<meta property="og:image" content="${esc(image)}" />`,
+          `<meta property="og:image:type" content="image/png" />`,
+          `<meta property="og:image:alt" content="${esc(`Map: ${title}`)}" />`,
+          `<meta name="twitter:image" content="${esc(image)}" />`,
+        ]
+      : []),
     `<meta name="description" content="${d}" />`,
     `<meta property="og:title" content="${t}" />`,
     `<meta property="og:description" content="${d}" />`,
@@ -221,4 +235,15 @@ export function metaTags({ title, description, url }) {
     `<meta name="twitter:description" content="${d}" />`,
     `<link rel="canonical" href="${u}" />`,
   ].join('\n    ');
+}
+
+/** The share parameters of a target (the inverse of previewTarget), for the picture's address. */
+export function targetQuery(target) {
+  const q = new URLSearchParams();
+  if (target.kind === 'feature' || target.kind === 'vessel') q.set('id', target.id);
+  else if (target.kind === 'company') q.set('company', target.id);
+  else if (target.kind === 'report') q.set('report', target.country);
+  else if (target.kind === 'basin') q.set('report', `b:${target.id}`);
+  else if (target.kind === 'country') q.set('where', `c:${target.country}`);
+  return q.toString().replace(/%3A/gi, ':');
 }
