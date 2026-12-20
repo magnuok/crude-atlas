@@ -172,8 +172,18 @@ function zipLines(zip, entry) {
  */
 export async function rrcProduction({ log } = {}) {
   const jar = new Map();
-  const page = await fetch(SHARE, { headers: { 'User-Agent': UA } });
-  if (!page.ok) throw new Error(`${SHARE}: HTTP ${page.status}`);
+  let page;
+  try {
+    page = await fetch(SHARE, { headers: { 'User-Agent': UA } });
+    if (!page.ok) throw new Error(`${SHARE}: HTTP ${page.status}`);
+  } catch (e) {
+    // the RRC's file server refuses some networks (GitHub's runners): use the newest sum in the cache, which
+    // `node scripts/r2.mjs pull` fills from inputs/rrc/ in the data bucket
+    const last = existsSync(CACHE) ? (await readdir(CACHE)).filter((f) => /^pdq-.*\.json\.gz$/.test(f)).sort().at(-1) : null;
+    if (!last) throw new Error(`${e.message}${e.cause ? ` (${[e.cause.code, e.cause.message].filter(Boolean).join(' ')})` : ''} – no summed dump in .cache/rrc either: upload one (.cache/rrc/pdq-<date>.json.gz from a build that could reach the RRC) to inputs/rrc/ in the data bucket`, { cause: e.cause });
+    log?.(`RRC share not read (${e.message}${e.cause?.code ? ` ${e.cause.code}` : ''}) – using the summed dump ${last}`);
+    return { ...JSON.parse(gunzipSync(await readFile(path.join(CACHE, last)))), dump: last.slice(4, 14) };
+  }
   keepCookies(page, jar);
   const listing = shareListing(await page.text());
   if (!listing) throw new Error(`${SHARE}: no zip listed – share page changed?`);
