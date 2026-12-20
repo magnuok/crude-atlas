@@ -31,6 +31,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   `?company=<id>`, `?report=NO` / `?report=b:permian`, `?where=c:NO`; the app flies there by itself, so no camera is
   needed. On a phone or tablet it opens the system's share sheet, elsewhere it copies the link (`src/lib/shareCore.mjs`,
   `node --test scripts/share.test.mjs`).
+  Pasted into Slack, Teams, Messages, LinkedIn and the like, the link shows the name and key figures of what it opens
+  (*Johan Sverdrup – oil field, Norway · 665 kboe/d …*): a Cloudflare Pages Function (`functions/index.js`, words in
+  `src/lib/previewCore.mjs`, `node --test scripts/preview.test.mjs`) – docs/DEPLOY.md step 6e.
 * **Tour**: everything but the map is hidden and it flies from the whole world through the 12 largest producing
   basins, west to east, 9 s each, with a caption (production, fields, countries, largest fields). ‹ ❚❚ ›, full screen,
   Esc or a click ends it. `?tour` starts it – for a screen on a wall.

@@ -150,6 +150,16 @@ to the served pages (it can take a little while after the next deploy). Fallback
 copy the token from *Web Analytics → Manage site → JS snippet* into the variable `CF_BEACON_TOKEN` and turn the
 automatic injection off – never both, or every visit is counted twice.
 
+**e. Link previews for shared links**
+`functions/index.js` is a Cloudflare Pages Function on `/`; `wrangler pages deploy dist` (the workflow) bundles the
+`functions/` folder with the site, so there is nothing to set up. When a link-preview fetcher (Slack, Teams,
+Messages, LinkedIn, WhatsApp, Facebook, X …) opens a shared link (`?id=`, `?company=`, `?report=`, `?where=`), it
+gets the page with the title and description of that field, platform, company, country, basin or tanker; browsers
+get the page untouched. It reads the published data (`DATA_URL` as a Pages environment variable, default
+`https://data.crudeatlas.app`) and caches each preview for an hour. Try it after a deploy:
+`curl -s -A Slackbot "https://crudeatlas.app/?id=no-field-26376286" | grep og:` – or locally with
+`npx wrangler pages dev dist` after `npm run build`. GitHub Pages has no functions: there links get the generic card.
+
 Rolling back = delete the `CF_PAGES_PROJECT` variable and redeploy (GitHub Pages again; set `DATA_URL` back if
 the old domain is still wanted).
 

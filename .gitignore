@@ -11,3 +11,4 @@ public/data/.tiles-*
 public/data/check.json
 # live AIS positions – written by scripts/fetch-ais.mjs, published to R2 by .github/workflows/ais.yml
 public/data/ais
+.wrangler
