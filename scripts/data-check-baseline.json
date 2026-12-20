@@ -29,11 +29,6 @@
    "max": 0.33,
    "why": "GEM has estimates for only some of the producing fields"
   },
-  "LBY": {
-   "min": 1.14,
-   "max": 1.9,
-   "why": "several GEM estimates from before the outages of 2011–2020"
-  },
   "MMR": {
    "min": 0.44,
    "max": 0.74,
@@ -48,11 +43,6 @@
    "min": 0.31,
    "max": 0.51,
    "why": "GEM has estimates for only some of the producing fields"
-  },
-  "SSD": {
-   "min": 2.96,
-   "max": 4.92,
-   "why": "GEM estimates from before the 2013 war"
   },
   "TKM": {
    "min": 0.32,
@@ -73,11 +63,6 @@
    "min": 0.45,
    "max": 0.75,
    "why": "GEM has estimates for only some of the producing fields"
-  },
-  "YEM": {
-   "min": 5.91,
-   "max": 9.85,
-   "why": "GEM estimates from before the 2015 war"
   }
  },
  "missing": {

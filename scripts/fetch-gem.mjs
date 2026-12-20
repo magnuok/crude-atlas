@@ -602,6 +602,9 @@ function eiaTotals(iso3) {
  */
 const EIA_CALIBRATED = {
   Venezuela: { iso3: 'VEN', staleBefore: 2019, why: 'from before the collapse of Venezuela\'s production after 2015' },
+  Libya: { iso3: 'LBY', staleBefore: 2021, why: 'from before the end of Libya\'s outages of 2011–2020' },
+  'South Sudan': { iso3: 'SSD', staleBefore: 2024, why: 'from before the 2013 war or the rupture of the export pipeline through Sudan in 2024' },
+  Yemen: { iso3: 'YEM', staleBefore: 2015, why: 'from before the war that has stopped most of Yemen\'s production since 2015' },
 };
 const calOf = (cal, p) => (cal && p.CountriesOrAreas ? cal.get(p.CountriesOrAreas) ?? null : null);
 /** country → { factor, staleBefore, why, year, crudeKbd } for the EIA_CALIBRATED countries in the region (single-country units only). */
