@@ -101,8 +101,12 @@ export const REGIONS: Region[] = [
   },
   {
     id: 'us', name: 'United States (excl. federal Gulf)', group: 'Americas', bbox: [-168, 18, -66, 72], available: true, ...GEM,
-    // Texas: reported monthly production per lease (scripts/rrc.mjs)
-    moreCredits: [{ name: 'Railroad Commission of Texas', url: 'https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/', licence: 'public information' }],
+    // Texas: reported monthly production per lease (scripts/rrc.mjs); North Dakota and New Mexico per well (scripts/ndic.mjs, gotech.mjs)
+    moreCredits: [
+      { name: 'Railroad Commission of Texas', url: 'https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/', licence: 'public information' },
+      { name: 'North Dakota Department of Mineral Resources', url: 'https://www.dmr.nd.gov/oilgas/mprindex.asp', licence: 'public information' },
+      { name: 'New Mexico Oil Conservation Division (via GO-TECH, New Mexico Tech)', url: 'https://octane.nmt.edu/gotech/Petroleum_Data/county.aspx', licence: 'public records' },
+    ],
   },
   {
     id: 'gom',

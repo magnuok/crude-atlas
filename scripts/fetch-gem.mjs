@@ -28,6 +28,9 @@
  *     replaces GEM's estimates, each company's volume spread over the units it operates.
  *   - Mexico only (region "mx"): SENER's monthly production per well (scripts/sener.mjs, CSVs uploaded by hand to
  *     inputs/mx/) replaces GEM's estimates of the units its fields can be matched to.
+ *   - North Dakota and New Mexico (region "us"): monthly production per well from the North Dakota DMR (scripts/ndic.mjs)
+ *     and the New Mexico OCD via GO-TECH (scripts/gotech.mjs) replaces GEM's estimates of the field × operator units
+ *     (scripts/statewells.mjs); the wells no unit takes are added per field or pool.
  *
  * Caveats baked into the output (also written to summary.note / field note):
  *   - production is ONE annual estimate per field (reference year varies), spread evenly over
@@ -60,6 +63,9 @@ import { senerFields, senerProduction } from './sener.mjs';
 import { meeiFields, meeiProduction } from './meei.mjs';
 import { eitiFields, eitiProduction } from './eiti.mjs';
 import { petrinexFields, petrinexProduction, TERMS_URL as PETRINEX_TERMS } from './petrinex.mjs';
+import { wellFields } from './statewells.mjs';
+import { ndicProduction, DISCLAIMER_URL as NDIC_DISCLAIMER } from './ndic.mjs';
+import { gotechProduction, nmFieldKey } from './gotech.mjs';
 import { loadGogetReserves } from './gogetReserves.mjs';
 
 export { GEM_REGIONS };
@@ -277,6 +283,8 @@ async function buildRegion(regionId) {
   const meei = countryNames.includes('Trinidad and Tobago') ? await trinidadProduction(units) : null;
   // Angola: the country's production spread over its blocks in the EITI's proportions replaces GEM's estimates
   const eiti = countryNames.includes('Angola') ? await angolaProduction(units) : null;
+  // North Dakota and New Mexico: the production per well reported to the state replaces GEM's estimates
+  const st = REGION.id === 'us' ? await stateProduction(units) : null;
   const gogetReserves = loadGogetReserves();
   const reservesSource = `Global Energy Monitor (GOGET${gogetReserves.release ? `, ${gogetReserves.release}` : ''})`;
   const reservesOf = (unitId) => (unitId && gogetReserves.units[unitId]) || null;
@@ -288,6 +296,7 @@ async function buildRegion(regionId) {
   const fieldInfo = [];
   const prodById = new Map();
   const fieldDocs = [];
+  const reportedIds = new Set(); // fields with a regulator's production (not GEM's estimate)
   let refYears = new Set();
 
   for (const f of units) {
@@ -303,6 +312,7 @@ async function buildRegion(regionId) {
     const meeiRep = meei?.reported.get(p);
     const eitiRep = eiti?.reported.get(p);
     const ptxRep = ptx?.reported.get(p);
+    const stRep = st?.reported.get(p);
     if (reservesOf(p.ProjectID)) withReserves++;
     // ids follow GEM's names (overlaps.mjs and links use them); an AER scheme is shown under its own name
     const gemName = fieldName(p.PipelineName);
@@ -326,8 +336,8 @@ async function buildRegion(regionId) {
       refYear = oilY > 0 ? Number(reported.to.slice(0, 4)) : null;
       monthly = reported.monthly;
       if (refYear) refYears.add(refYear);
-    } else if (anhRep || rrcRep || senerRep || meeiRep || eitiRep || ptxRep) {
-      const rep = anhRep ?? rrcRep ?? senerRep ?? meeiRep ?? eitiRep ?? ptxRep;
+    } else if (anhRep || rrcRep || senerRep || meeiRep || eitiRep || ptxRep || stRep) {
+      const rep = anhRep ?? rrcRep ?? senerRep ?? meeiRep ?? eitiRep ?? ptxRep ?? stRep;
       oilY = rep.oil12;
       gasY = rep.gas12;
       refYear = rep.last12 > 0 ? Number(rep.to.slice(0, 4)) : null;
@@ -342,8 +352,10 @@ async function buildRegion(regionId) {
     const owners = parseOwners(p.Parent || p.Owner);
     // the AER names the scheme's operator today; GEM's can be years old
     const operator = (reported && operatorName(reported.scheme.operator))
-      || matchOperator((anhRep?.operator ? anhOperatorName(anhRep.operator) : rrcRep?.mode === 'unit' && rrcRep.operator ? rrcOperatorName(rrcRep.operator) : senerRep?.operator || p.Operator || '').trim(), owners);
-    const stopped = !refYear && (anhRep || rrcRep || senerRep || meeiRep || eitiRep || ptxRep) ? stoppedStatus(anhRep ?? rrcRep ?? senerRep ?? meeiRep ?? eitiRep ?? ptxRep) : null;
+      || matchOperator((anhRep?.operator ? anhOperatorName(anhRep.operator) : rrcRep?.mode === 'unit' && rrcRep.operator ? rrcOperatorName(rrcRep.operator) : stRep?.operator ? rrcOperatorName(stRep.operator) : senerRep?.operator || p.Operator || '').trim(), owners);
+    const anyRep = anhRep ?? rrcRep ?? senerRep ?? meeiRep ?? eitiRep ?? ptxRep ?? stRep;
+    if (reported || anyRep) reportedIds.add(`${REGION.id}-field-${id}`);
+    const stopped = !refYear && anyRep ? stoppedStatus(anyRep) : null;
     const status = refYear ? 'Producing' : stopped ? stopped : /operat/i.test(p.Status) ? 'Producing' : /mothball|idle/i.test(p.Status) ? 'Production suspended' : /decommission|abandon|retired/i.test(p.Status) ? 'Shut down' : 'Unknown';
     const hc = hcOf(p.FuelType, oilY, gasY);
     const country = regionCountry(p.CountriesOrAreas);
@@ -394,6 +406,8 @@ async function buildRegion(regionId) {
         ? eitiNote(eitiRep)
         : ptxRep
         ? petrinexNote(ptxRep)
+        : stRep
+        ? stateNote(stRep)
         : refYear
         ? `Production is Global Energy Monitor's latest annual estimate (oil ${oilOk ? oilYear : '–'}, gas ${gasOk ? gasYear : '–'}) shown as a flat monthly profile – not reported monthly data.`
         : 'No production estimate available from Global Energy Monitor for this unit.',
@@ -411,7 +425,13 @@ async function buildRegion(regionId) {
   for (const m of aer?.mines ?? []) addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYears });
   for (const f of bc?.fields ?? []) addBcField(REGION, f, fieldGeometry, { fieldFeatures, fieldInfo, fieldDocs, refYears });
   for (const sc of ptx?.schemes ?? []) addOilSandsScheme(REGION, sc, { fieldFeatures, fieldInfo, fieldDocs, refYears });
-  markSubunits(fieldFeatures, fieldInfo, fieldDocs);
+  const standalone = new Set();
+  for (const g of st?.groups ?? []) {
+    const id = addStateGroup(REGION, g, { fieldFeatures, fieldInfo, fieldDocs, refYears });
+    if (id) { standalone.add(id); reportedIds.add(id); }
+  }
+  markSubunits(fieldFeatures, fieldInfo, fieldDocs, standalone);
+  if (st) rollUpParts(fieldFeatures, fieldInfo, fieldDocs, reportedIds);
   if (withReserves) log(`reserves from ${reservesSource} for ${withReserves} fields`);
   for (const doc of fieldDocs) await write(`fields/${doc.npdid}.json`, doc);
   log(`fields: ${fieldFeatures.length} (${fieldFeatures.filter((f) => f.properties.oe12 > 0).length} with production, reference years ${[...refYears].sort().join('/')})`);
@@ -423,7 +443,7 @@ async function buildRegion(regionId) {
   await write('pipelines.geojson', fc(pplFeatures));
   const fclFeatures = await gemPlatforms(REGION, fieldFeatures);
   await write('facilities.geojson', fc(fclFeatures));
-  await finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures, aer, anh, rrc, bc, sener, meei, eiti, ptx });
+  await finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures, aer, anh, rrc, bc, sener, meei, eiti, ptx, st });
 }
 
 /** Canada: what the AER's oil sands reports change in GEM's units (aerFields) – null when the AER cannot be read. */
@@ -713,6 +733,149 @@ function addOilSandsScheme(REGION, sc, { fieldFeatures, fieldInfo, fieldDocs, re
   });
 }
 
+/** The state sources (wellFields in statewells.mjs): who publishes, the name of their field level, the field key. */
+const STATES = {
+  'North Dakota': { abbr: 'nd', source: 'North Dakota Department of Mineral Resources (Monthly Production Report)', short: 'the North Dakota Department of Mineral Resources', unit: 'field', basin: () => 'Williston', fieldKey: (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim(), get: () => ndicProduction({ log }) },
+  'New Mexico': { abbr: 'nm', source: 'New Mexico Oil Conservation Division (production per well, via GO-TECH, New Mexico Tech)', short: 'the New Mexico Oil Conservation Division', unit: 'pool', basin: ([lon, lat]) => (lat < 34 ? 'Permian' : lon < -106 ? 'San Juan' : lon > -105.5 && lat > 36 ? 'Raton' : null), fieldKey: nmFieldKey, get: () => gotechProduction({ log }) },
+};
+/**
+ * North Dakota and New Mexico: the wells reported to the state in GEM's units, and the rest per field or pool
+ * (wellFields) – { reported: Map unit → report, groups: [...with state], plans: { state: plan } }, or null when neither
+ * state can be read.
+ */
+async function stateProduction(units) {
+  const reported = new Map();
+  const groups = [];
+  const plans = {};
+  const kbd = (msm3) => Math.round((msm3 * 1e6 * BBL_PER_SM3) / 365 / 1000);
+  for (const [state, S] of Object.entries(STATES)) {
+    const own = units.filter((f) => f.properties['StartState/Province'] === state).map((f) => f.properties);
+    let plan;
+    try {
+      plan = wellFields(await S.get(), own, { fieldKey: S.fieldKey });
+    } catch (e) {
+      log(`WARNING ${state}: production per well not read (${e.message}) – GEM's estimates kept`);
+      continue;
+    }
+    plans[state] = plan;
+    for (const [u, r] of plan.reported) reported.set(u, { ...r, state });
+    for (const g of plan.groups) groups.push({ ...g, state });
+    const rep = [...plan.reported.values()];
+    log(`${state}: ${kbd(plan.total.oil12)} kb/d oil and condensate, ${round(plan.total.gas12, 1)} bcm/y gas reported (to ${plan.to}) – ${rep.filter((r) => !r.idle).length} of ${own.length} GEM units matched (${kbd(rep.reduce((t, r) => t + r.oil12, 0))} kb/d), ${rep.filter((r) => r.idle).length} whose operator reports nothing there set to zero, ${plan.unmatched.length} keep GEM's estimate${plan.unmatched.length ? ` (${plan.unmatched.slice(0, 4).map((u) => u.PipelineName).join(', ')})` : ''}`);
+    log(`${state}: ${plan.groups.length} ${S.unit}s added for the wells no GEM unit takes – ${kbd(plan.groups.reduce((t, g) => t + g.oil12, 0))} kb/d; ${plan.left.groups} smaller ones left out – ${kbd(plan.left.oil12)} kb/d, ${round(plan.left.gas12, 2)} bcm/y`);
+  }
+  return Object.keys(plans).length ? { reported, groups, plans } : null;
+}
+function stateNote(r) {
+  const S = STATES[r.state];
+  if (r.idle) return `${S.short[0].toUpperCase()}${S.short.slice(1)} reports no production by this operator in this ${S.unit === 'pool' ? 'formation' : 'field'} (monthly production per well, to ${r.to}): the wells there are reported by other operators today and counted at their units, or at the ${S.unit}s shown for operators Global Energy Monitor has no unit for. Global Energy Monitor's estimate is not used, so it is not counted twice.`;
+  const first = r.monthly.find((x) => x.oe > 0);
+  const ops = r.operators.slice(0, 3).map((o) => `${rrcOperatorName(o.company)} ${Math.round(o.share * 100)} %`).join(', ');
+  return `Production is reported monthly per well to ${S.short} (${r.wells} producing wells of ${ops}${first ? `, from ${first.y}` : ''} to ${r.to}) – not an estimate. Oil includes condensate; gas is gas as produced. Owners from Global Energy Monitor.`;
+}
+/** Wells no GEM unit takes, one field (ND) or pool (NM) – a point at their middle; its id, or null without a position. */
+function addStateGroup(REGION, g, { fieldFeatures, fieldInfo, fieldDocs, refYears }) {
+  const S = STATES[g.state];
+  if (!g.point) {
+    log(`${g.state}: ${g.group} has no well position – left out`);
+    return null;
+  }
+  const place = titleCase(g.group.replace(/\s*;\s*/, '; ').replace(/\s+/g, ' ').trim());
+  const name = g.hasUnits ? `${place} (other operators)` : place;
+  let id = slug(`${S.abbr} ${name}`);
+  if (fieldInfo.some((f) => f.npdid === id)) id += '-2';
+  const refYear = g.last12 > 0 ? Number(g.to.slice(0, 4)) : null;
+  if (refYear) refYears.add(refYear);
+  const operator = g.operator ? rrcOperatorName(g.operator) : null;
+  const props = {
+    id: `${REGION.id}-field-${id}`,
+    npdid: id,
+    kind: 'field',
+    country: 'US',
+    countryName: 'United States',
+    name,
+    fullName: `${place} ${S.unit} (${g.state}, United States)${g.hasUnits ? ' – operators Global Energy Monitor lists no unit for' : ''}`,
+    status: refYear ? 'Producing' : stoppedStatus(g) ?? 'Unknown',
+    rawStatus: null,
+    hc: hcOf('', g.oil12, g.gas12),
+    area: g.state,
+    areaKm2: null,
+    basin: S.basin(g.point),
+    operator,
+    productionType: null,
+    discoveryYear: null,
+    startYear: null,
+    locationAccuracy: 'approximate',
+    oe12: round(g.last12, 4),
+    oil12: round(g.oil12, 4),
+    gas12: round(g.gas12, 4),
+    prodYear: refYear,
+    remainingOe: null,
+    recoverableOe: null,
+    url: null,
+  };
+  const licensees = g.operators.map((o) => ({ company: rrcOperatorName(o.company), share: o.share }));
+  fieldFeatures.push(feature({ type: 'Point', coordinates: g.point }, props));
+  fieldInfo.push({ ...props, licensees, monthly: g.monthly });
+  const ops = g.operators.slice(0, 4).map((o) => `${rrcOperatorName(o.company)} ${Math.round(o.share * 100)} %`).join(', ');
+  fieldDocs.push({
+    npdid: id,
+    name,
+    note: `Production is reported monthly per well to ${S.short} (${g.wells} producing wells in the ${place} ${S.unit}${g.hasUnits ? ' operated by companies Global Energy Monitor has no unit for here' : ', which Global Energy Monitor has no unit for'}; to ${g.to}) – not an estimate. Operators: ${ops}. The position is the middle of the wells, weighted by their production, so it is approximate; the operators stand in for the owners.`,
+    description: [],
+    images: [],
+    reserves: null,
+    licensees: licensees.map((l) => ({ ...l, sdfi: null })),
+    operators: operator ? [{ company: operator, from: null, to: null }] : [],
+    statusHistory: [],
+    investmentExpected: null,
+    production: compactProduction(g.monthly),
+  });
+  return props.id;
+}
+/**
+ * A field GEM lists whole beside its operator units (the Wolfcamp and Bone Spring plays across Texas and New Mexico)
+ * keeps GEM's estimate while its parts – counted through it only – carry the regulators' production. When every part
+ * has reported production, the whole becomes their sum.
+ */
+function rollUpParts(fieldFeatures, fieldInfo, fieldDocs, reportedIds) {
+  const info = new Map(fieldInfo.map((x) => [x.id, x]));
+  const partsOf = new Map();
+  for (const x of fieldInfo) if (x.partOf) partsOf.set(x.partOf, [...(partsOf.get(x.partOf) ?? []), x]);
+  for (const [pid, parts] of partsOf) {
+    if (reportedIds.has(pid)) continue;
+    const parent = info.get(pid);
+    if (!parts.every((x) => reportedIds.has(x.id))) {
+      if (parts.some((x) => reportedIds.has(x.id))) log(`roll-up: ${parent.name} keeps GEM's estimate – ${parts.filter((x) => !reportedIds.has(x.id)).length} of its ${parts.length} parts have none reported`);
+      continue;
+    }
+    const by = new Map();
+    for (const x of parts) for (const r of x.monthly) {
+      const k = r.y * 12 + r.m - 1;
+      const v = by.get(k) ?? { y: r.y, m: r.m, oil: 0, gas: 0, ngl: 0, cond: 0, oe: 0, water: null };
+      for (const key of ['oil', 'gas', 'ngl', 'cond', 'oe']) v[key] = round(v[key] + (r[key] ?? 0), 6);
+      by.set(k, v);
+    }
+    const monthly = [...by.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+    const sum = (k) => round(parts.reduce((t, x) => t + (x[k] ?? 0), 0), 4);
+    const was = parent.oe12;
+    const upd = { oil12: sum('oil12'), gas12: sum('gas12'), oe12: sum('oe12'), prodYear: Math.max(...parts.map((x) => x.prodYear ?? 0)) || null, status: 'Producing' };
+    Object.assign(parent, upd, { monthly });
+    const feat = fieldFeatures.find((f) => f.properties.id === pid);
+    Object.assign(feat.properties, upd);
+    const doc = fieldDocs.find((d) => d.npdid === parent.npdid);
+    const states = [...new Set(parts.map((x) => x.area).filter(Boolean))].join(' and ');
+    doc.note = `Production is the sum of the ${parts.length} operator units shown as its parts, each reported monthly to its state's regulator (${states}) – not Global Energy Monitor's estimate for the play as a whole. Operators not listed by Global Energy Monitor here are shown on their own and not included.`;
+    doc.production = compactProduction(monthly);
+    for (const x of parts) {
+      const d = fieldDocs.find((dd) => dd.npdid === x.npdid);
+      d.note = d.note.replace(`which GEM also lists with its own estimate – totals on the map count ${parent.name} only.`, `which GEM also lists whole – on the map ${parent.name} is the sum of its parts, and totals count it only.`);
+    }
+    reportedIds.add(pid);
+    log(`roll-up: ${parent.name} = its ${parts.length} parts' reported production, ${round(upd.oe12, 1)} MSm³ o.e./y (GEM's estimate ${round(was, 1)})`);
+  }
+}
+
 function addBcField(REGION, f, fieldGeometry, { fieldFeatures, fieldInfo, fieldDocs, refYears }) {
   if (!f.geometry) return;
   let id = slug(f.name);
@@ -829,9 +992,10 @@ function addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYears }) {
  * field carries the operator itself, so the part counts nowhere. Company equity follows the same rule with
  * owners: a part's owners count only when the field has none.
  */
-function markSubunits(fieldFeatures, fieldInfo, fieldDocs) {
+function markSubunits(fieldFeatures, fieldInfo, fieldDocs, standalone = new Set()) {
+  // points added from a regulator's wells (`standalone`) are neither parts nor wholes: GEM does not list them
   const points = fieldFeatures
-    .filter((f) => f.properties.oe12 > 0)
+    .filter((f) => f.properties.oe12 > 0 && !standalone.has(f.properties.id))
     .map((f) => {
       const [lon, lat] = labelPoint(f.geometry);
       return { id: f.properties.id, name: f.properties.name, oe12: f.properties.oe12, lon, lat };
@@ -966,7 +1130,8 @@ export async function gemPlatforms(REGION, fieldFeatures) {
   return fclFeatures;
 }
 
-async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures, aer, anh, rrc, bc, sener, meei, eiti, ptx }) {
+async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears, pplFeatures, fclFeatures, aer, anh, rrc, bc, sener, meei, eiti, ptx, st }) {
+  const stNames = st ? Object.keys(st.plans).join(' and ') : '';
 
   // not available from these sources
   await write('wellbores.geojson', fc([]));
@@ -979,7 +1144,7 @@ async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears,
     'companies.json',
     buildCompanies(fieldInfo, {
       cutoff: String(latestYear),
-      note: `Equity production = GEM annual production estimate × ownership share (parent companies as listed by Global Energy Monitor). Reference years differ between fields.${aer ? ' Alberta oil sands: production reported to the Alberta Energy Regulator; GEM lists no owners for the in-situ schemes.' : ''}${ptx ? ' Alberta and Saskatchewan: production reported per battery to Petrinex, owners from GEM; oil sands schemes without a GEM unit list their operator.' : ''}${anh ? ' Colombia: production reported to the ANH, owners from GEM.' : ''}${sener ? ' Mexico: production reported to SENER, owners from GEM.' : ''}${meei ? ' Trinidad and Tobago: production reported per company to the MEEI, spread over each operator\'s fields; owners from GEM.' : ''}${eiti ? ' Angola: the country\'s production spread over its blocks as the EITI reports them; owners from GEM.' : ''}${rrc ? ' Texas: production reported to the Railroad Commission of Texas, owners from GEM.' : ''}${bc ? ' British Columbia: production reported to the BC Energy Regulator; the BCER publishes operators, not owners, so each operator stands in with its share of the production it operates.' : ''}`,
+      note: `Equity production = GEM annual production estimate × ownership share (parent companies as listed by Global Energy Monitor). Reference years differ between fields.${aer ? ' Alberta oil sands: production reported to the Alberta Energy Regulator; GEM lists no owners for the in-situ schemes.' : ''}${ptx ? ' Alberta and Saskatchewan: production reported per battery to Petrinex, owners from GEM; oil sands schemes without a GEM unit list their operator.' : ''}${anh ? ' Colombia: production reported to the ANH, owners from GEM.' : ''}${sener ? ' Mexico: production reported to SENER, owners from GEM.' : ''}${meei ? ' Trinidad and Tobago: production reported per company to the MEEI, spread over each operator\'s fields; owners from GEM.' : ''}${eiti ? ' Angola: the country\'s production spread over its blocks as the EITI reports them; owners from GEM.' : ''}${rrc ? ' Texas: production reported to the Railroad Commission of Texas, owners from GEM.' : ''}${st ? ` ${stNames}: production reported per well to the state, owners from GEM; fields and pools without a GEM unit list their operators.` : ''}${bc ? ' British Columbia: production reported to the BC Energy Regulator; the BCER publishes operators, not owners, so each operator stands in with its share of the production it operates.' : ''}`,
     }),
   );
 
@@ -1004,11 +1169,11 @@ async function finishRegion(REGION, write, { fieldFeatures, fieldInfo, refYears,
   await write('summary.json', {
     country: REGION.id.toUpperCase(),
     name: REGION.name,
-    source: `Global Energy Monitor (GOGET, GOIT, GGIT) · OOGPs platform dataset (Zenodo)${aer ? ' · Alberta Energy Regulator (ST39, ST53)' : ''}${ptx ? ' · Petrinex public data (Alberta and Saskatchewan conventional volumetric data)' : ''}${anh ? ' · Agencia Nacional de Hidrocarburos (producción fiscalizada)' : ''}${sener ? ' · Secretaría de Energía (SENER, producción de hidrocarburos por pozo, datos.gob.mx)' : ''}${meei ? ' · Ministry of Energy and Energy Industries, Trinidad and Tobago (Consolidated Monthly Bulletins)' : ''}${eiti ? ' · EITI (Extractive Industries Transparency Initiative) database, production per project' : ''}${rrc ? ' · Railroad Commission of Texas (Production Data Query dump)' : ''}${bc ? ' · BC Energy Regulator (production data, field boundaries on DataBC)' : ''}`,
-    licence: `CC BY 4.0${aer ? ' · AER: non-commercial use, AER named as source' : ''}${ptx ? ` · Petrinex: © Government of Alberta, non-commercial use with the Crown copyright acknowledged (${PETRINEX_TERMS})` : ''}${anh ? ' · ANH: non-commercial use, ANH named as source' : ''}${sener ? ' · SENER: CC BY 4.0' : ''}${meei ? ' · MEEI: statistics reproduced with acknowledgement of the source' : ''}${eiti ? ' · EITI: open data (EITI Open Data Policy, CC BY 4.0 preferred), EITI named as source' : ''}${rrc ? ' · RRC: public information' : ''}${bc ? ` · Contains information licensed under the BC Energy Regulator Open Data Licence (${BCER_LICENCE_URL})` : ''}`,
+    source: `Global Energy Monitor (GOGET, GOIT, GGIT) · OOGPs platform dataset (Zenodo)${aer ? ' · Alberta Energy Regulator (ST39, ST53)' : ''}${ptx ? ' · Petrinex public data (Alberta and Saskatchewan conventional volumetric data)' : ''}${anh ? ' · Agencia Nacional de Hidrocarburos (producción fiscalizada)' : ''}${sener ? ' · Secretaría de Energía (SENER, producción de hidrocarburos por pozo, datos.gob.mx)' : ''}${meei ? ' · Ministry of Energy and Energy Industries, Trinidad and Tobago (Consolidated Monthly Bulletins)' : ''}${eiti ? ' · EITI (Extractive Industries Transparency Initiative) database, production per project' : ''}${rrc ? ' · Railroad Commission of Texas (Production Data Query dump)' : ''}${st ? Object.keys(st.plans).map((s) => ` · ${STATES[s].source}`).join('') : ''}${bc ? ' · BC Energy Regulator (production data, field boundaries on DataBC)' : ''}`,
+    licence: `CC BY 4.0${aer ? ' · AER: non-commercial use, AER named as source' : ''}${ptx ? ` · Petrinex: © Government of Alberta, non-commercial use with the Crown copyright acknowledged (${PETRINEX_TERMS})` : ''}${anh ? ' · ANH: non-commercial use, ANH named as source' : ''}${sener ? ' · SENER: CC BY 4.0' : ''}${meei ? ' · MEEI: statistics reproduced with acknowledgement of the source' : ''}${eiti ? ' · EITI: open data (EITI Open Data Policy, CC BY 4.0 preferred), EITI named as source' : ''}${rrc ? ' · RRC: public information' : ''}${st?.plans['North Dakota'] ? ` · North Dakota DMR: public information, no warranty (${NDIC_DISCLAIMER})` : ''}${st?.plans['New Mexico'] ? ' · New Mexico OCD: public records, GO-TECH (PRRC, New Mexico Tech) named as source' : ''}${bc ? ` · Contains information licensed under the BC Energy Regulator Open Data Licence (${BCER_LICENCE_URL})` : ''}`,
     fetchedAt: new Date().toISOString(),
     productionCutoff: String(latestYear),
-    note: `${aer ? `Alberta's oil sands use the bitumen production reported to the Alberta Energy Regulator, monthly: ${aer.mines.length} mines (ST39, to ${aer.mines[0]?.to}) and ${aer.insitu.size} in-situ schemes (ST53, to ${[...aer.insitu.values()][0]?.to}). ` : ''}${bc ? `British Columbia's fields are the BC Energy Regulator's field areas with their reported monthly production (to ${bc.to}). ` : ''}${ptx ? `Alberta's and Saskatchewan's fields use the production their batteries report monthly to Petrinex (to ${ptx.to}), each battery in the GEM field outline it lies in; ${ptx.schemes.length} oil sands schemes GEM has no unit for are added at their batteries. ` : ''}${anh ? `Colombia uses the production per field reported to the Agencia Nacional de Hidrocarburos, monthly to ${anh.to} (${anh.reported.size} units). ` : ''}${rrc ? `Texas uses the production per lease reported to the Railroad Commission of Texas, monthly to ${rrc.to} (${rrc.reported.size} units; leases outside them are not shown). ` : ''}${sener ? `Mexico uses the production per well reported to the Secretaría de Energía, monthly to ${sener.to} (${sener.reported.size} units${sener.months < 12 ? `; ${sener.months} months published so far, scaled to a year` : ''}). ` : ''}${meei ? `Trinidad and Tobago uses the production per company reported to the Ministry of Energy and Energy Industries, monthly to ${meei.to}, spread over each operator's fields (the split between an operator's fields is an approximation). ` : ''}${eiti ? `Angola's ${eiti.scaled ? `crude oil and gas production in ${eiti.totals.year} (EIA)` : `production in ${eiti.year}`} is spread over its blocks in the proportions the EITI reports for ${eiti.year}, and over each block's fields in proportion to GEM's estimates (${eiti.blocks.size} blocks; the split inside a block is an approximation). ` : ''}${aer || bc || anh || rrc || sener || meei || eiti || ptx ? 'Elsewhere f' : 'F'}ield production is Global Energy Monitor's latest annual estimate per field (reference years ${Math.min(...refYears)}–${latestYear}), not reported monthly data, and covers only the ${counted.filter((f) => f.properties.oe12 > 0).length} fields GEM has estimates for (company assets and development phases GEM also lists inside a field are not counted twice). Platforms are satellite detections without names or operators.`,
+    note: `${aer ? `Alberta's oil sands use the bitumen production reported to the Alberta Energy Regulator, monthly: ${aer.mines.length} mines (ST39, to ${aer.mines[0]?.to}) and ${aer.insitu.size} in-situ schemes (ST53, to ${[...aer.insitu.values()][0]?.to}). ` : ''}${bc ? `British Columbia's fields are the BC Energy Regulator's field areas with their reported monthly production (to ${bc.to}). ` : ''}${ptx ? `Alberta's and Saskatchewan's fields use the production their batteries report monthly to Petrinex (to ${ptx.to}), each battery in the GEM field outline it lies in; ${ptx.schemes.length} oil sands schemes GEM has no unit for are added at their batteries. ` : ''}${anh ? `Colombia uses the production per field reported to the Agencia Nacional de Hidrocarburos, monthly to ${anh.to} (${anh.reported.size} units). ` : ''}${rrc ? `Texas uses the production per lease reported to the Railroad Commission of Texas, monthly to ${rrc.to} (${rrc.reported.size} units; leases outside them are not shown). ` : ''}${st ? Object.entries(st.plans).map(([s, plan]) => `${s} uses the production per well reported to ${STATES[s].short}, monthly to ${plan.to}: in GEM's field × operator units where the operator matches, the rest added per ${STATES[s].unit} at the middle of its wells (${plan.groups.length} ${STATES[s].unit}s). `).join('') : ''}${sener ? `Mexico uses the production per well reported to the Secretaría de Energía, monthly to ${sener.to} (${sener.reported.size} units${sener.months < 12 ? `; ${sener.months} months published so far, scaled to a year` : ''}). ` : ''}${meei ? `Trinidad and Tobago uses the production per company reported to the Ministry of Energy and Energy Industries, monthly to ${meei.to}, spread over each operator's fields (the split between an operator's fields is an approximation). ` : ''}${eiti ? `Angola's ${eiti.scaled ? `crude oil and gas production in ${eiti.totals.year} (EIA)` : `production in ${eiti.year}`} is spread over its blocks in the proportions the EITI reports for ${eiti.year}, and over each block's fields in proportion to GEM's estimates (${eiti.blocks.size} blocks; the split inside a block is an approximation). ` : ''}${aer || bc || anh || rrc || sener || meei || eiti || ptx || st ? 'Elsewhere f' : 'F'}ield production is Global Energy Monitor's latest annual estimate per field (reference years ${Math.min(...refYears)}–${latestYear}), not reported monthly data, and covers only the ${counted.filter((f) => f.properties.oe12 > 0).length} fields GEM has estimates for (company assets and development phases GEM also lists inside a field are not counted twice). Platforms are satellite detections without names or operators.`,
     counts: {
       fields: fieldFeatures.length,
       producingFields: fieldFeatures.filter((f) => f.properties.status === 'Producing').length,
