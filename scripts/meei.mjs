@@ -19,6 +19,8 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib.mjs';
 import { readXlsx } from './xlsx.mjs';
 
 const BASE = 'https://www.energy.gov.tt';
@@ -121,8 +123,28 @@ async function fetchText(url) {
   return r.text();
 }
 
-/** The workbooks of the last `years` years, cached (re-fetched when a newer upload of the year appears). → { oil, gas, files } */
+/** The tables read last, kept in .cache/meei and committed in scripts/data/meei (`node scripts/meei.mjs --snapshot`):
+ * the ministry's site serves GitHub's runners a page without the bulletins' links. */
+const SNAPSHOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'meei', 'production.json');
+const LAST = path.join(CACHE, 'production.json');
+
+/** meeiTables, or – when the site cannot be read – the tables read last (cache, else the committed snapshot). */
 export async function meeiProduction({ log, years = 2 } = {}) {
+  try {
+    const out = await meeiTables({ log, years });
+    await writeFile(LAST, JSON.stringify(out));
+    return out;
+  } catch (e) {
+    const from = existsSync(LAST) ? LAST : existsSync(SNAPSHOT) ? SNAPSHOT : null;
+    if (!from) throw e;
+    const out = JSON.parse(await readFile(from, 'utf8'));
+    log?.(`MEEI bulletins not read (${e.message}) – using the ${from === LAST ? 'cached' : 'committed'} tables (${out.files.join(', ')})`);
+    return out;
+  }
+}
+
+/** The workbooks of the last `years` years, cached (re-fetched when a newer upload of the year appears). → { oil, gas, files } */
+export async function meeiTables({ log, years = 2 } = {}) {
   const posts = new Set();
   for (const page of PAGES) {
     try {
@@ -251,4 +273,12 @@ export function meeiFields({ oil, gas }, units) {
     reported.set(u, { monthly, oil12, gas12, last12: r6(oil12 + gas12), months, to, companies });
   }
   return { reported, unmatched: [...unmatched.values()], to, months };
+}
+
+// `node scripts/meei.mjs --snapshot`: read the bulletins and write their tables to scripts/data/meei
+if (isMain(import.meta.url) && process.argv.includes('--snapshot')) {
+  const out = await meeiTables({ log: console.log });
+  await mkdir(path.dirname(SNAPSHOT), { recursive: true });
+  await writeFile(SNAPSHOT, JSON.stringify(out));
+  console.log(`${SNAPSHOT}: ${out.oil.length} oil and ${out.gas.length} gas rows from ${out.files.join(', ')}`);
 }

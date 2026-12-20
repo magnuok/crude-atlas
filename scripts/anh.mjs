@@ -19,6 +19,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { readXlsx } from './xlsx.mjs';
+import { fetchRetry } from './lib.mjs';
 
 const BASE = 'https://www.anh.gov.co';
 export const PAGE = `${BASE}/es/operaciones-y-regal%C3%ADas/sistemas-integrados-operaciones/estad%C3%ADsticas-de-producci%C3%B3n/`;
@@ -86,7 +87,7 @@ export function workbookLinks(html) {
 }
 
 async function fetchText(url) {
-  const r = await fetch(url, { headers: UA });
+  const r = await fetchRetry(url, { headers: UA });
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r.text();
 }
@@ -97,7 +98,7 @@ async function workbook(link, log) {
   const recent = link.year >= new Date().getUTCFullYear() - 1;
   if (!existsSync(file) || (recent && Date.now() - (await stat(file)).mtimeMs > 7 * 86400e3)) {
     log?.(`downloading ${link.kind} ${link.year}`);
-    const r = await fetch(link.url, { headers: UA });
+    const r = await fetchRetry(link.url, { headers: UA });
     if (!r.ok) throw new Error(`${link.url}: HTTP ${r.status}`);
     await mkdir(CACHE, { recursive: true });
     await writeFile(file, Buffer.from(await r.arrayBuffer()));

@@ -17,6 +17,7 @@ import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { readXlsx } from './xlsx.mjs';
 import { mi } from './statewells.mjs';
+import { fetchRetry } from './lib.mjs';
 
 export const PAGE = 'https://www.dmr.nd.gov/oilgas/mprindex.asp';
 const BASE = 'https://www.dmr.nd.gov/oilgas/mpr/';
@@ -56,7 +57,7 @@ export function parseOilSheet(rows) {
 async function month(wb, recent, log) {
   const file = path.join(CACHE, `${wb.file.replace(/\.xlsx$/, '')}.json.gz`);
   if (existsSync(file) && (!recent || Date.now() - (await stat(file)).mtimeMs < STALE_MS)) return JSON.parse(gunzipSync(await readFile(file)));
-  const r = await fetch(`${BASE}${wb.file}`, { headers: UA });
+  const r = await fetchRetry(`${BASE}${wb.file}`, { headers: UA });
   if (!r.ok) throw new Error(`NDIC ${wb.file}: HTTP ${r.status}`);
   const sheets = readXlsx(Buffer.from(await r.arrayBuffer()), { sheets: (n) => n === 'Oil' });
   const rows = sheets instanceof Map ? sheets.get('Oil') : sheets.Oil;
@@ -70,7 +71,7 @@ async function month(wb, recent, log) {
 
 /** North Dakota's wells over the newest `months` workbooks: [{ api, field, group, operator, point, prod }] (statewells.mjs). */
 export async function ndicProduction({ log, months = 14 } = {}) {
-  const r = await fetch(PAGE, { headers: UA });
+  const r = await fetchRetry(PAGE, { headers: UA });
   if (!r.ok) throw new Error(`${PAGE}: HTTP ${r.status}`);
   const list = listWorkbooks(await r.text()).slice(-months);
   if (!list.length) throw new Error(`${PAGE}: no Excel workbooks listed – page changed?`);

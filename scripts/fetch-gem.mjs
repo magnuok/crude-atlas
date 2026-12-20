@@ -45,11 +45,11 @@
  * one region; the script warns about countries that are not assigned (new in the GEM feed).
  * Importable: scripts/build.mjs calls build([regionId]) with DATA_OUT pointing at its staging dir.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  areaKm2, buildCompanies, compactProduction, dataDir, distKm, fc, feature, fieldPoints, isMain, labelPoint, makeLog, pointInGeometry, round, slug, titleCase, writer,
+  areaKm2, buildCompanies, compactProduction, dataDir, distKm, fc, fetchRetry, feature, fieldPoints, isMain, labelPoint, makeLog, pointInGeometry, round, slug, titleCase, writer,
 } from './lib.mjs';
 import { zipEntries } from './xlsx.mjs';
 import { GEM_REGIONS } from './gem-regions.mjs';
@@ -84,16 +84,26 @@ const log = makeLog('gem');
 const THIS_YEAR = new Date().getUTCFullYear();
 const BBL_PER_SM3 = 6.2898;
 
-/** Download once into .cache/gem (the GEM feeds are 25–70 MB each). */
+/** Feeds in .cache/gem older than this are downloaded again: GEM rebuilds them daily and renames and splits units,
+ * which the national sources' matching follows (the data refresh restores .cache from earlier runs). */
+const MAX_AGE_DAYS = 7;
+/** Download into .cache/gem (the GEM feeds are 25–70 MB each), again when older than MAX_AGE_DAYS – if that fails the
+ * old copy is used. */
 async function download(name, url) {
   mkdirSync(CACHE, { recursive: true });
   const p = path.join(CACHE, name);
-  if (!existsSync(p)) {
-    log('downloading', name);
-    // Zenodo rejects Node's default user agent; a curl-like UA is accepted
-    const r = await fetch(url, { headers: { 'User-Agent': 'curl/8.4.0' } });
-    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-    writeFileSync(p, Buffer.from(await r.arrayBuffer()));
+  const ageDays = existsSync(p) ? (Date.now() - statSync(p).mtimeMs) / 864e5 : Infinity;
+  if (ageDays > MAX_AGE_DAYS) {
+    log('downloading', name, Number.isFinite(ageDays) ? `(cached copy ${Math.round(ageDays)} days old)` : '');
+    try {
+      // Zenodo rejects Node's default user agent; a curl-like UA is accepted
+      const r = await fetchRetry(url, { headers: { 'User-Agent': 'curl/8.4.0' } });
+      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+      writeFileSync(p, Buffer.from(await r.arrayBuffer()));
+    } catch (e) {
+      if (!Number.isFinite(ageDays)) throw e;
+      log(`WARNING ${name} not downloaded (${why(e)}) – using the cached copy, ${Math.round(ageDays)} days old`);
+    }
   }
   return p;
 }
