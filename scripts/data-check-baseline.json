@@ -9,11 +9,6 @@
  "staleYear": 2019,
  "duplicateErrorKboed": 100,
  "countries": {
-  "AGO": {
-   "min": 1.46,
-   "max": 2.42,
-   "why": "GEM estimates partly from 2016–2019, gas gross of reinjection"
-  },
   "ARE": {
    "min": 0.41,
    "max": 0.69,
@@ -34,11 +29,6 @@
    "max": 0.33,
    "why": "GEM has estimates for only some of the producing fields"
   },
-  "LBY": {
-   "min": 1.14,
-   "max": 1.9,
-   "why": "several GEM estimates from before the outages of 2011–2020"
-  },
   "MMR": {
    "min": 0.44,
    "max": 0.74,
@@ -54,19 +44,9 @@
    "max": 0.51,
    "why": "GEM has estimates for only some of the producing fields"
   },
-  "SSD": {
-   "min": 2.96,
-   "max": 4.92,
-   "why": "GEM estimates from before the 2013 war"
-  },
   "TKM": {
    "min": 0.32,
    "max": 0.54,
-   "why": "GEM has estimates for only some of the producing fields"
-  },
-  "TTO": {
-   "min": 0.28,
-   "max": 0.46,
    "why": "GEM has estimates for only some of the producing fields"
   },
   "UKR": {
@@ -83,11 +63,6 @@
    "min": 0.45,
    "max": 0.75,
    "why": "GEM has estimates for only some of the producing fields"
-  },
-  "YEM": {
-   "min": 5.91,
-   "max": 9.85,
-   "why": "GEM estimates from before the 2015 war"
   }
  },
  "missing": {
@@ -97,6 +72,10 @@
   "GUY": "EIA has no 2024 figure for Guyana"
  },
  "distinct": [
+  [
+   "ca-field-kaybob",
+   "ca-field-kaybob-south"
+  ],
   [
    "af-field-hassi-berkine",
    "af-field-hassi-berkine-sud"
@@ -128,6 +107,30 @@
   [
    "ca-field-7936eee-cold-lake-oil-asset",
    "ca-field-8558bbb-cold-lake-oil-asset"
+  ],
+  [
+   "us-field-hawkville-austin-chalk-kimmeridge-texas-gas-oil-and-gas-asset",
+   "us-field-hawkville-eagleford-shale-kimmeridge-texas-gas-oil-and-gas-asset"
+  ],
+  [
+   "mx-field-xanab",
+   "mx-field-xanab-se"
+  ],
+  [
+   "us-field-eagleville-eagle-ford-1-eog-resources-oil-and-gas-asset",
+   "us-field-eagleville-eagle-ford-2-eog-resources-oil-and-gas-asset"
+  ],
+  [
+   "us-field-eagleville-eagle-ford-1-marathon-oil-ef-oil-and-gas-asset",
+   "us-field-eagleville-eagle-ford-2-marathon-oil-ef-oil-and-gas-asset"
+  ],
+  [
+   "us-field-hawkville-austin-chalk-eog-resources-oil-and-gas-asset",
+   "us-field-hawkville-eagleford-shale-eog-resources-oil-and-gas-asset"
+  ],
+  [
+   "us-field-hawkville-austin-chalk-lewis-petro-properties-oil-and-gas-asset",
+   "us-field-hawkville-eagleford-shale-lewis-petro-properties-oil-and-gas-asset"
   ]
  ],
  "companyMax": 1.1,

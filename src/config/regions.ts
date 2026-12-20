@@ -73,11 +73,20 @@ export const REGIONS: Region[] = [
   { id: 'nl', name: 'Netherlands', group: 'Europe', bbox: [2.5, 51, 7.5, 56], available: false, source: 'NLOG / TNO' },
   { id: 'me', name: 'Middle East', group: 'Middle East', bbox: [34, 12, 64, 40], available: true, ...GEM },
   { id: 'cis', name: 'Russia & Caspian', group: 'Russia & Caspian', bbox: [27, 36, 180, 78], available: true, ...GEM },
-  { id: 'af', name: 'Africa', group: 'Africa', bbox: [-20, -36, 52, 38], available: true, ...GEM },
+  {
+    id: 'af', name: 'Africa', group: 'Africa', bbox: [-20, -36, 52, 38], available: true, ...GEM,
+    // Angola: the country's production spread over its blocks as the EITI reports them (scripts/eiti.mjs)
+    moreCredits: [{ name: 'EITI – Extractive Industries Transparency Initiative', url: 'https://eiti-database.eiti.org/', licence: 'open data, source named' }],
+  },
   {
     id: 'ca', name: 'Canada (excl. Newfoundland offshore)', group: 'Americas', bbox: [-141, 42, -52, 76], available: true, ...GEM,
-    // Alberta's oil sands: reported monthly bitumen production (scripts/aer.mjs)
-    moreCredits: [{ name: 'Alberta Energy Regulator', url: 'https://www.aer.ca/data-and-performance-reports/statistical-reports', licence: 'non-commercial use' }],
+    // Alberta's oil sands: reported monthly bitumen production (scripts/aer.mjs); British Columbia: fields and monthly
+    // production from the BC Energy Regulator (scripts/bcer.mjs); Alberta and Saskatchewan: Petrinex (scripts/petrinex.mjs)
+    moreCredits: [
+      { name: 'Alberta Energy Regulator', url: 'https://www.aer.ca/data-and-performance-reports/statistical-reports', licence: 'non-commercial use' },
+      { name: 'BC Energy Regulator', url: 'https://www.bc-er.ca/data-reports/data-centre/', licence: 'BCER Open Data Licence' },
+      { name: 'Petrinex (© Government of Alberta)', url: 'https://www.petrinex.ca/public-data/', licence: 'non-commercial use' },
+    ],
   },
   {
     id: 'nfl',
@@ -90,7 +99,15 @@ export const REGIONS: Region[] = [
     sourceUrl: 'https://www.cnloer.ca/',
     licence: 'public information',
   },
-  { id: 'us', name: 'United States (excl. federal Gulf)', group: 'Americas', bbox: [-168, 18, -66, 72], available: true, ...GEM },
+  {
+    id: 'us', name: 'United States (excl. federal Gulf)', group: 'Americas', bbox: [-168, 18, -66, 72], available: true, ...GEM,
+    // Texas: reported monthly production per lease (scripts/rrc.mjs); North Dakota and New Mexico per well (scripts/ndic.mjs, gotech.mjs)
+    moreCredits: [
+      { name: 'Railroad Commission of Texas', url: 'https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/', licence: 'public information' },
+      { name: 'North Dakota Department of Mineral Resources', url: 'https://www.dmr.nd.gov/oilgas/mprindex.asp', licence: 'public information' },
+      { name: 'New Mexico Oil Conservation Division (via GO-TECH, New Mexico Tech)', url: 'https://octane.nmt.edu/gotech/Petroleum_Data/county.aspx', licence: 'public records' },
+    ],
+  },
   {
     id: 'gom',
     name: 'USA – Gulf of America (federal offshore)',
@@ -102,8 +119,19 @@ export const REGIONS: Region[] = [
     sourceUrl: 'https://www.data.boem.gov/',
     licence: 'public domain',
   },
-  { id: 'mx', name: 'Mexico', group: 'Americas', bbox: [-118, 14, -86, 33], available: true, ...GEM },
-  { id: 'sa', name: 'South & Central America (excl. Brazil)', group: 'Americas', bbox: [-92, -56, -34, 24], available: true, ...GEM },
+  {
+    id: 'mx', name: 'Mexico', group: 'Americas', bbox: [-118, 14, -86, 33], available: true, ...GEM,
+    // reported monthly production per well (scripts/sener.mjs)
+    moreCredits: [{ name: 'Secretaría de Energía (SENER)', url: 'https://www.datos.gob.mx/dataset/produccion_hidrocarburos_2026', licence: 'CC BY 4.0' }],
+  },
+  {
+    id: 'sa', name: 'South & Central America (excl. Brazil)', group: 'Americas', bbox: [-92, -56, -34, 24], available: true, ...GEM,
+    // Colombia: reported monthly production per field (scripts/anh.mjs); Trinidad and Tobago: per company (scripts/meei.mjs)
+    moreCredits: [
+      { name: 'Agencia Nacional de Hidrocarburos', url: 'https://www.anh.gov.co/es/operaciones-y-regal%C3%ADas/sistemas-integrados-operaciones/estad%C3%ADsticas-de-producci%C3%B3n/', licence: 'non-commercial use' },
+      { name: 'Ministry of Energy and Energy Industries, Trinidad and Tobago', url: 'https://www.energy.gov.tt/category/publications/energy-industry-bulletins/', licence: 'statistics, source acknowledged' },
+    ],
+  },
   {
     id: 'br',
     name: 'Brazil',
