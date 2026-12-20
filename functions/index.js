@@ -5,6 +5,8 @@
  * opens; everyone else gets the page untouched, without any data lookup. The data is read from the published data
  * (env DATA_URL, default https://data.crudeatlas.app) by src/lib/previewData.mjs; the words are in
  * src/lib/previewCore.mjs. The result is cached per URL for an hour.
+ * Before the tags name the picture it is drawn (see warm()), so a picture that could not be drawn is never named:
+ * the fetcher then gets the site's own picture instead of a broken one.
  * `wrangler pages deploy dist` (deploy.yml) bundles this folder with the site.
  */
 import { isPreviewBot, metaTags, previewTarget, targetQuery } from '../src/lib/previewCore.mjs';
@@ -19,6 +21,26 @@ async function getText(url, ttl = TTL) {
   return r.text();
 }
 
+/**
+ * Draws the picture in a request of its own, so in its own invocation with its own CPU budget, and leaves it in
+ * the cache for the fetcher that reads these tags a moment later. True when it is there. On the Workers Free plan
+ * the drawing can run past the CPU limit (error 1102, now and then): it is tried once more.
+ */
+async function warm(src) {
+  const until = Date.now() + 7000;
+  for (let i = 0; i < 2 && Date.now() < until - 500; i++) {
+    try {
+      const r = await fetch(src, { redirect: 'manual', signal: AbortSignal.timeout(until - Date.now()) });
+      await r.arrayBuffer();
+      if (r.status === 200 && (r.headers.get('content-type') ?? '').startsWith('image/')) return true;
+      if (r.status >= 300 && r.status < 500) return false; // drawn as /og.png: no use trying again
+    } catch {
+      /* timed out or cut off: try again */
+    }
+  }
+  return false;
+}
+
 export async function onRequestGet(context) {
   const { request, env, next, waitUntil } = context;
   const url = new URL(request.url);
@@ -28,7 +50,7 @@ export async function onRequestGet(context) {
   let d = null;
   const cache = caches.default;
   // the version in the key: a new deploy never reads tags an older one cached
-  const key = new Request(`${url.origin}/__preview/2${url.search}`);
+  const key = new Request(`${url.origin}/__preview/3${url.search}`);
   try {
     const hit = await cache.match(key);
     if (hit) d = await hit.json();
@@ -39,8 +61,12 @@ export async function onRequestGet(context) {
     try {
       const r = await resolveTarget(target, { dataUrl: env.DATA_URL, getText });
       if (r) {
-        d = { ...r.d, image: r.geo ? `${url.origin}/share-image?${targetQuery(target)}&v=${encodeURIComponent(r.version)}` : null };
-        waitUntil(cache.put(key, Response.json(d, { headers: { 'cache-control': `max-age=${TTL}` } })).catch(() => undefined));
+        const image = r.geo ? `${url.origin}/share-image?${targetQuery(target)}&v=${encodeURIComponent(r.version)}` : null;
+        const drawn = image ? await warm(image) : false;
+        d = { ...r.d, image: drawn ? image : null };
+        // without its picture: look again in a few minutes
+        const ttl = image && !drawn ? 300 : TTL;
+        waitUntil(cache.put(key, Response.json(d, { headers: { 'cache-control': `max-age=${ttl}` } })).catch(() => undefined));
       }
     } catch {
       /* the data could not be read: the generic card */

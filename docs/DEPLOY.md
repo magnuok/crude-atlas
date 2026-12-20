@@ -163,10 +163,13 @@ get the page untouched. It reads the published data (`DATA_URL` as a Pages envir
 The picture of a preview is `functions/share-image.js` (`/share-image?id=…&v=<data version>`): a 1200 × 630 PNG
 of the place on the map – CARTO's vector background map (the app's), our fields, pipelines, platforms and bubbles,
 the shared thing highlighted – with a card that names it (drawing in `src/lib/ogCore.mjs`, made into a PNG by
-resvg/WebAssembly, font Inter from `public/share/`). **A picture takes ~0.2–0.3 s of CPU: that needs the Workers
-Paid plan** (*Workers & Pages → Plans*, $5/month); on Workers Free (10 ms) the picture request fails and the
-platforms show the preview without a picture – the title and description still work. Each picture is cached a
-week; a new data version makes new ones. Anything that cannot be drawn redirects to the generic `/og.png`.
+resvg/WebAssembly, font Inter from `public/share/`). Each picture is cached a week; a new data version makes new
+ones. Anything that cannot be drawn redirects to the generic `/og.png`. **A picture takes ~0.2–0.3 s of CPU.** On
+Workers Free (10 ms) Cloudflare lets most of them through, but now and then one stops with error 1102. So the
+preview (`functions/index.js`) draws the picture before it names it, tries once more if that fails, and names the
+generic `/og.png` if it still fails (for five minutes, then it tries again): a preview never shows a broken
+picture, but the first preview of a link waits for its picture (~2–3 s). The Workers Paid plan (*Workers & Pages →
+Plans*, $5/month) removes the failures.
 
 Rolling back = delete the `CF_PAGES_PROJECT` variable and redeploy (GitHub Pages again; set `DATA_URL` back if
 the old domain is still wanted).
