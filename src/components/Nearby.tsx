@@ -5,6 +5,7 @@ import type { CompassStatus } from '../lib/compass';
 import type { CountryOutlineProps, FeatureKind } from '../types';
 import type { BasinsFile } from '../map/basins';
 import { loadCountryOutlines } from '../lib/data';
+import { keepTrying } from '../lib/loadCore.mjs';
 import { placeName } from '../lib/place';
 
 const RADII = [10, 25, 50, 100, 250];
@@ -64,11 +65,12 @@ export default function Nearby({ basins = null, status, location, error, onStart
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qLat, qLon, radius, dataVersion]);
 
+  const located = !!location;
   // where you are in words ("Norway · North Sea") from the map's own outlines – nothing is looked up online
   const [outlines, setOutlines] = useState<GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, CountryOutlineProps> | null>(null);
   useEffect(() => {
-    if (location && !outlines) loadCountryOutlines().then(setOutlines).catch(() => {});
-  }, [location, outlines]);
+    if (located && !outlines) return keepTrying(loadCountryOutlines, { done: setOutlines });
+  }, [located, outlines]);
   const place = useMemo(
     () => (location ? placeName(outlines, basins, location.lon, location.lat) : null),
     // a new name only when the position moves a little (about 1 km)

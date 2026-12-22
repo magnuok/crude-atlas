@@ -17,7 +17,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDir, makeLog, round, runIfMain } from './lib.mjs';
+import { dataDir, fetchRetry, makeLog, round, runIfMain } from './lib.mjs';
 import { TWH_PER_QUAD, volumes } from './eiaCore.mjs';
 import { zipEntries } from './xlsx.mjs';
 
@@ -37,7 +37,7 @@ export async function bulkFile() {
   const fresh = existsSync(CACHE) && Date.now() - (await stat(CACHE)).mtimeMs < 7 * 86400e3;
   if (!fresh) {
     log('downloading', URL);
-    const r = await fetch(URL, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
+    const r = await fetchRetry(URL, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
     if (!r.ok) throw new Error(`${URL}: HTTP ${r.status}`);
     await mkdir(path.dirname(CACHE), { recursive: true });
     await writeFile(CACHE, Buffer.from(await r.arrayBuffer()));

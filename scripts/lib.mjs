@@ -28,7 +28,8 @@ export function runIfMain(metaUrl, main) {
 
 /**
  * fetch() that tries again (after 2 s, 4 s …) when the connection fails or the server answers 5xx – the build
- * servers see the odd timeout or reset; 4xx and the last attempt's answer are returned as they are.
+ * servers see the odd timeout or reset; 4xx and the last attempt's answer are returned as they are. Without an answer
+ * it throws, saying which address (fetch() itself only says "fetch failed"; its `cause` has the reason).
  */
 export async function fetchRetry(url, options, tries = 3) {
   for (let i = 1; ; i++) {
@@ -37,7 +38,7 @@ export async function fetchRetry(url, options, tries = 3) {
       if (r.status < 500 || i >= tries) return r;
       await r.body?.cancel();
     } catch (e) {
-      if (i >= tries) throw e;
+      if (i >= tries) throw new Error(`${url}: ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ''}`, { cause: e.cause ?? e });
     }
     await new Promise((res) => setTimeout(res, 2000 * i));
   }

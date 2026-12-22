@@ -18,7 +18,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMain } from './lib.mjs';
+import { fetchRetry, isMain } from './lib.mjs';
 
 export const BASE = 'https://eiti-database.eiti.org/eiti_database/view_project_production.json';
 const CACHE = path.resolve('.cache/eiti');
@@ -97,7 +97,7 @@ export async function eitiProduction(country, { log } = {}) {
     rows = [];
     let url = `${BASE}?${new URLSearchParams({ country_name: country, _shape: 'objects', _size: 'max' })}`;
     for (let page = 0; url && page < 50; page++) {
-      const r = await fetch(url, { headers: UA });
+      const r = await fetchRetry(url, { headers: UA });
       if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
       const j = await r.json();
       rows.push(...j.rows);

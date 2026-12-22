@@ -20,7 +20,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMain } from './lib.mjs';
+import { fetchRetry, isMain } from './lib.mjs';
 import { readXlsx } from './xlsx.mjs';
 
 const BASE = 'https://www.energy.gov.tt';
@@ -118,7 +118,7 @@ export function gasTable(rows) {
 }
 
 async function fetchText(url) {
-  const r = await fetch(url, { headers: UA });
+  const r = await fetchRetry(url, { headers: UA });
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r.text();
 }
@@ -170,7 +170,7 @@ export async function meeiTables({ log, years = 2 } = {}) {
     const file = path.join(CACHE, w.name);
     if (!existsSync(file) || (await stat(file)).size < 10_000) {
       log?.(`downloading ${w.name}`);
-      const r = await fetch(w.url, { headers: UA });
+      const r = await fetchRetry(w.url, { headers: UA });
       if (!r.ok) throw new Error(`${w.url}: HTTP ${r.status}`);
       await writeFile(file, Buffer.from(await r.arrayBuffer()));
     }

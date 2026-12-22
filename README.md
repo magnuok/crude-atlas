@@ -242,7 +242,8 @@ How a refresh works (`scripts/build.mjs`):
    production cut-off went backwards is rejected (upstream schema change or truncated download);
 3. the finished snapshot is moved into `public/data/` with a few renames, so the app never sees a half-written
    snapshot and a failed or cancelled build changes nothing;
-4. `public/data/manifest.json` records what was fetched when, counts, size and the last error per source.
+4. `public/data/manifest.json` records what was fetched when, counts, size and the last error per source
+   (`node scripts/build.mjs --failures` lists the sources whose last build failed).
 
 ### Adding or removing a data source
 Everything is driven by the registry in `scripts/sources.mjs`; the app reads which sources exist from
@@ -266,6 +267,9 @@ plenty; the GEM feeds and the OWID / Energy Institute series change a few times 
 (Behind an HTTPS proxy, Node ≥ 22.21 needs `NODE_USE_ENV_PROXY=1`. GEM needs Node ≥ 22.13 for the built-in
 `node:sqlite`. GEM feeds (~170 MB) and the Energy Institute workbook are cached in `.cache/`.)
 
+`npm test` runs the tests (`scripts/*.test.mjs`, a few seconds, no network) and `npm run typecheck` the type check.
+`.github/workflows/ci.yml` runs both on every pull request and before every deploy: a failing test stops the deploy.
+
 The built app is fully static. Pushing to `main` deploys it to GitHub Pages (`BASE=/<repo>/ npm run build`
 in the workflow); Settings → Data sources on the published site shows the snapshot status but cannot refresh – that is
 done locally and committed.
@@ -277,6 +281,8 @@ scripts/sources.mjs       registry of all data sources – add/remove/enable her
 scripts/build-tiles.mjs   snapshots + layer sources → tiles/atlas.pmtiles, wells.pmtiles, lookup/<region>.json, lookup/search*.json
 scripts/pmtiles-writer.mjs minimal PMTiles v3 writer (gzip tiles, leaf directories)
 scripts/r2.mjs            publish / pull / prune data versions in Cloudflare R2 (S3 API)
+.github/workflows/ci.yml   tests + type check: every pull request, and before each deploy
+src/lib/loadCore.mjs      downloads of the app's data files: retry, share, never remember a failure, keep asking
 .github/workflows/data-refresh.yml  monthly: fetch all sources → tiles → new version in R2
 docs/DEPLOY.md            R2 bucket, CORS, API token, GitHub secrets, Cloudflare Pages
 public/sw.js              service worker: caches tile ranges + data files within a fixed budget

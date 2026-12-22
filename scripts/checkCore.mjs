@@ -241,3 +241,9 @@ export function snapshotProblems(prev, next, { minCountRatio = 0.7, productionRa
   }
   return problems;
 }
+
+/** One line per source whose last build failed or was rejected (`lastError` goes when a build succeeds), for the refresh's report. */
+export function failedSources(manifest) {
+  return Object.entries(manifest.sources ?? {}).filter(([, s]) => s.lastError).map(([id, s]) =>
+    `${id}: ${s.lastError.message.replace(/\s+/g, ' ')} (${s.fetchedAt ? `keeps its data from ${s.fetchedAt.slice(0, 10)}` : 'has no data'})`);
+}

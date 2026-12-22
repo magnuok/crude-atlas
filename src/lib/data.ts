@@ -1,27 +1,13 @@
 import { DATA_BASE } from '../config/regions';
-import { fetchRetry } from './fetchRetry';
+import { createLoader } from './loadCore.mjs';
 import type { CompaniesFile, CountriesFile, CountryOutlineProps, DataManifest, FieldDetail, HistoryFile, Summary, TradeFile } from '../types';
 
-const cache = new Map<string, Promise<unknown>>();
-
-function getJson<T>(url: string): Promise<T> {
-  if (!cache.has(url)) {
-    cache.set(
-      url,
-      fetchRetry(url, { cache: 'no-cache' }).then((r) => {
-        if (!r.ok) throw new Error(`${url}: ${r.status}`);
-        return r.json();
-      }),
-    );
-  }
-  return cache.get(url) as Promise<T>;
-}
+const load = createLoader();
+const getJson = <T>(url: string) => load<T>(url, { cache: 'no-cache' });
 
 /** Forget cached files (all, or those under `${DATA_BASE}/<prefix>`) after a snapshot was rebuilt. */
 export function invalidateData(prefix?: string) {
-  if (!prefix) return cache.clear();
-  const start = `${DATA_BASE}/${prefix}`;
-  for (const url of [...cache.keys()]) if (url.startsWith(start)) cache.delete(url);
+  load.clear(prefix && `${DATA_BASE}/${prefix}`);
 }
 
 export const dataUrl = (region: string, file: string) => `${DATA_BASE}/${region}/${file}`;
