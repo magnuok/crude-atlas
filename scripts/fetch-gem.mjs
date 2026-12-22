@@ -66,6 +66,7 @@ import { petrinexFields, petrinexProduction, TERMS_URL as PETRINEX_TERMS } from 
 import { wellFields } from './statewells.mjs';
 import { ndicProduction, DISCLAIMER_URL as NDIC_DISCLAIMER } from './ndic.mjs';
 import { gotechProduction, nmFieldKey } from './gotech.mjs';
+import { alaskaGasNote, alaskaGasPlan } from './alaskaGas.mjs';
 import { loadGogetReserves } from './gogetReserves.mjs';
 
 export { GEM_REGIONS };
@@ -297,6 +298,8 @@ async function buildRegion(regionId) {
   const st = REGION.id === 'us' ? await stateProduction(units) : null;
   // Venezuela: GEM's estimates from before the collapse scaled down to the EIA's production today
   const cal = eiaCalibration(units, countryNames);
+  // Alaska: GEM's gas for the North Slope is gross – nearly all of it is pumped back
+  const ak = REGION.id === 'us' ? northSlopeGas(units) : null;
   const gogetReserves = loadGogetReserves();
   const reservesSource = `Global Energy Monitor (GOGET${gogetReserves.release ? `, ${gogetReserves.release}` : ''})`;
   const reservesOf = (unitId) => (unitId && gogetReserves.units[unitId]) || null;
@@ -358,6 +361,7 @@ async function buildRegion(regionId) {
     } else if (refYear) {
       const c = calOf(cal, p);
       if (c && oilOk && oilYear < c.staleBefore) oilY *= c.factor;
+      if (gasOk && ak?.keys.has(p)) gasY *= ak.factor;
       refYears.add(refYear);
       for (let m = 1; m <= 12; m++) monthly.push({ y: refYear, m, oil: oilY / 12, gas: gasY / 12, ngl: null, cond: null, oe: (oilY + gasY) / 12, water: null });
     }
@@ -423,7 +427,7 @@ async function buildRegion(regionId) {
         : stRep
         ? stateNote(stRep)
         : refYear
-        ? `Production is Global Energy Monitor's latest annual estimate (oil ${oilOk ? oilYear : '–'}, gas ${gasOk ? gasYear : '–'}) shown as a flat monthly profile – not reported monthly data.${calNote(calOf(cal, p), oilOk ? oilYear : null)}`
+        ? `Production is Global Energy Monitor's latest annual estimate (oil ${oilOk ? oilYear : '–'}, gas ${gasOk ? gasYear : '–'}) shown as a flat monthly profile – not reported monthly data.${calNote(calOf(cal, p), oilOk ? oilYear : null)}${gasOk && ak?.keys.has(p) ? alaskaGasNote(ak, p.ProdGas / 1000) : ''}`
         : 'No production estimate available from Global Energy Monitor for this unit.',
       description: [],
       images: [],
@@ -641,6 +645,23 @@ function eiaCalibration(units, countryNames) {
     out.set(country, { ...c, factor: round(factor, 4), year: eia.year, crudeKbd: Math.round(eia.crudeKbd) });
   }
   return out.size ? out : null;
+}
+/** What to scale the gas of Alaska's North Slope by (alaskaGas.mjs), keyed by the units' properties; null when nothing. */
+function northSlopeGas(units) {
+  const seen = new Set();
+  const list = [];
+  for (const f of units) {
+    const p = f.properties;
+    if (!f.geometry || (p.ProjectID && seen.has(p.ProjectID))) continue;
+    if (p.ProjectID) seen.add(p.ProjectID);
+    const y = Number(p.ProdGasYear) || 0;
+    if (!(p.ProdGas > 0) || !y || y > THIS_YEAR) continue;
+    list.push({ key: p, lat: labelPoint(f.geometry)[1], gas: p.ProdGas / 1000 });
+  }
+  const plan = alaskaGasPlan(list);
+  if (plan) log(`Alaska: the North Slope's gas (${round(plan.slope, 1)} bcm/y gross, ${plan.keys.size} fields) scaled by ${round(plan.factor, 3)} – with Cook Inlet (${round(plan.south, 1)} bcm) the state adds up to the EIA's marketed production`);
+  else log('WARNING Alaska: no gas on the North Slope to scale – GEM\'s estimates kept');
+  return plan;
 }
 function calNote(c, oilYear) {
   if (!c || !oilYear || oilYear >= c.staleBefore) return '';
