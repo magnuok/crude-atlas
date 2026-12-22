@@ -43,8 +43,6 @@ export const OVERLAPS = [
   { part: 'me-field-azadegan-south', of: 'me-field-azadegan', why: 'South Azadegan is a development of the Azadegan field, which GEM also lists whole' },
   { part: 'asia-field-sulige-south-gas-block', of: 'asia-field-sulige', why: 'the Sulige South block is part of the Sulige gas field' },
   { part: 'sa-field-bloque-vii-ceuta', of: 'sa-field-ceuta', why: 'Bloque VII Ceuta is the block of the Ceuta field' },
-  { part: 'asia-field-sebei-1', of: 'asia-field-sebei', why: 'Sebei 1 and 2 together are the Sebei gas field GEM also lists whole' },
-  { part: 'asia-field-sebei-2', of: 'asia-field-sebei', why: 'Sebei 1 and 2 together are the Sebei gas field GEM also lists whole' },
   { part: 'af-field-plutonio', of: 'af-field-greater-plutonio', why: 'Plutonio is a field of the Greater Plutonio development' },
   { part: 'cis-field-chirag', of: 'cis-field-azeri-chirag-gunashli', why: 'Chirag is part of the Azeri-Chirag-Gunashli (ACG) project' },
   { part: 'asia-field-kebabangan', of: 'asia-field-kebabangan-cluster', why: 'the Kebabangan field is the Kebabangan cluster development' },
@@ -67,6 +65,64 @@ export const OVERLAPS = [
     'au-field-peat', 'au-field-pine-hills', 'au-field-reedy-creek', 'au-field-riley', 'au-field-scott-creek',
     'au-field-spring-gully', 'au-field-spring-gully-east', 'au-field-talinga-orana', 'au-field-talinga-orana-north',
   ]),
+  // China: PetroChina's and Sinopec's regional companies. GEM's "project" is the company's whole output (Daqing 2025: 30 Mt of
+  // crude and 6.1 bcm), and its fields follow with estimates of their own, some of them twenty years old
+  ...partsOf('asia-field-daqing', 'the field is one of Daqing Oilfield\'s, whose whole output GEM lists as the Daqing project', [
+    'asia-field-aonan', 'asia-field-chaoyanggou', 'asia-field-lamadian', 'asia-field-longhupao', 'asia-field-putaohua',
+    'asia-field-qingshen', 'asia-field-saertu', 'asia-field-songfangtun', 'asia-field-taipingtun',
+    'asia-field-xingshugang', 'asia-field-xujiaweizi',
+  ]),
+  ...partsOf('asia-field-xinjiang', 'the field is one of PetroChina Xinjiang Oilfield\'s, whose whole output GEM lists as the Xinjiang project', [
+    'asia-field-cainan', 'asia-field-chepaizi', 'asia-field-fengcheng', 'asia-field-hutubi', 'asia-field-jimusar-shale-oil-block',
+    'asia-field-kelameili', 'asia-field-luliang', 'asia-field-mahe', 'asia-field-mahu-tight', 'asia-field-mobei',
+    'asia-field-mosuowan', 'asia-field-shinan', 'asia-field-shixi', 'asia-field-xiaoguai', 'asia-field-xiazijie',
+  ]),
+  ...partsOf('asia-field-shengli', 'the field is one of Sinopec Shengli Oilfield\'s, whose whole output GEM lists as the Shengli project', [
+    'asia-field-chengdao', 'asia-field-chunfeng', 'asia-field-dongxin', 'asia-field-gudao', 'asia-field-gudong',
+    'asia-field-jiyang-shale', 'asia-field-kenxi', 'asia-field-shengtuo',
+  ]),
+  ...partsOf('asia-field-qinghai', 'the field is one of PetroChina Qinghai Oilfield\'s, whose whole output GEM lists as the Qinghai project', [
+    'asia-field-dongping', 'asia-field-gasikule', 'asia-field-kunbei', 'asia-field-nanbaxian', 'asia-field-sebei',
+    'asia-field-sebei-1', 'asia-field-sebei-2', 'asia-field-tainan', 'asia-field-yingdong', 'asia-field-zhahaquan-tight',
+  ]),
+  ...partsOf('asia-field-liaohe', 'the field is one of PetroChina Liaohe Oilfield\'s, whose whole output GEM lists as the Liaohe project', [
+    'asia-field-huanxiling', 'asia-field-shuguang', 'asia-field-xinglongtai',
+  ]),
+  { part: 'asia-field-chaheji', of: 'asia-field-huabei', why: 'Chaheji is one of the Huabei oilfield\'s fields' },
+  ...partsOf('asia-field-anyue', 'Moxi and Gaoshiti are the two blocks of the Anyue gas field, which GEM also lists whole', [
+    'asia-field-gaoshiti-gas-asset', 'asia-field-moxi-gas-asset',
+  ]),
+  // projects and licence blocks GEM lists together with their own fields (its wiki names the fields of each)
+  ...partsOf('me-field-greater-burgan', 'Magwa is, with Burgan and Ahmadi, the Greater Burgan field', ['me-field-magwa']),
+  ...partsOf('me-field-ghawar', 'Ain Dar is an area of the Ghawar field, which GEM also lists whole', ['me-field-ain-dar', 'me-field-south-ghawar']),
+  ...partsOf('me-field-north-field', 'RasGas Alpha is a development of the North Field, which GEM also lists whole', ['me-field-rasgas-alpha']),
+  ...partsOf('me-field-missan', 'the field is one of the three of the Missan project, which GEM also lists whole', ['me-field-abu-gharb', 'me-field-fakkah']),
+  { part: 'me-field-suneinah-oil-and-gas-concession', of: 'me-field-safah-wadi-latham', why: 'the Suneinah concession (Block 9) produces from the Safah and Wadi Latham fields' },
+  ...partsOf('af-field-west-nile-delta', 'the field is part of the West Nile Delta project, which GEM also lists whole', ['af-field-fayoum', 'af-field-raven']),
+  ...partsOf('af-field-dussafu-marin-permit', 'the field is part of the Dussafu permit, which GEM also lists whole', ['af-field-hibiscus-south', 'af-field-tortue']),
+  ...partsOf('af-field-etame-marin-permit', 'the field is part of VAALCO\'s Etame Marin permit, which GEM also lists whole; its own estimate is from the 2000s', [
+    'af-field-avouma', 'af-field-ebouri', 'af-field-etame',
+  ]),
+  { part: 'me-field-pre-unayzah', of: 'me-field-awali', why: 'the Pre-Unayzah gas project is not developed; the 45 kb/d of oil GEM gives it is the Awali (Bahrain) field\'s' },
+  { part: 'cis-field-burren', of: 'cis-field-nebitdag-gas-block', why: 'the Burun field, once Burren Energy\'s, is the producing field of the Nebit Dag block' },
+  ...partsOf('cis-field-sakhalin-2', 'the field is one of the two of the Sakhalin-2 project, which GEM also lists whole', ['cis-field-lunskoye', 'cis-field-piltun-astokhskoye']),
+  { part: 'cis-field-guneshli-deepwater', of: 'cis-field-azeri-chirag-gunashli', why: 'the deepwater part of Gunashli is in the Azeri-Chirag-Gunashli (ACG) project' },
+  ...partsOf('eu-field-gabar', 'the field is part of the Gabar project, which GEM also lists whole', ['eu-field-sehit-aybuke-yalcin', 'eu-field-sehit-esma-cevik']),
+  ...partsOf('asia-field-bassein-satellite', 'the field is part of ONGC\'s Bassein & Satellite project, which GEM also lists whole', ['asia-field-daman', 'asia-field-vasai']),
+  { part: 'asia-field-cluster-2', of: 'asia-field-kg-dwn-98-2', why: 'Cluster 2 is the producing part of block KG-DWN-98/2' },
+  { part: 'asia-field-r-cluster', of: 'asia-field-kg-dwn-98-3-oil-and-gas-block', why: 'R Cluster is a field of block KG-DWN-98/3 (KG-D6)' },
+  { part: 'asia-field-raageshwari-deep-gas', of: 'asia-field-rj-on-90-1-oil-and-gas-block', why: 'Raageshwari Deep Gas is a field of block RJ-ON-90/1' },
+  ...partsOf('asia-field-sk408', 'the field is part of block SK408, which GEM also lists whole', ['asia-field-bakong', 'asia-field-jerun']),
+  ...partsOf('asia-field-rokan-block', 'the field is part of the Rokan block, which GEM also lists whole', ['asia-field-duri', 'asia-field-minas']),
+  { part: 'asia-field-banyu-urip', of: 'asia-field-cepu-block', why: 'Banyu Urip is the producing oil field of the Cepu block' },
+  ...partsOf('asia-field-mahakam-block', 'the field is part of the Mahakam block, which GEM also lists whole', ['asia-field-handil', 'asia-field-sisi-nubi']),
+  ...partsOf('asia-field-sanga-sanga-block', 'the field is part of the Sanga-Sanga block, which GEM also lists whole', ['asia-field-badak', 'asia-field-nilam']),
+  { part: 'asia-field-north-geragai', of: 'asia-field-jabung-block', why: 'North Geragai is a field of the Jabung block' },
+  { part: 'asia-field-jangkrik', of: 'asia-field-muara-bakau-block', why: 'Jangkrik is the producing field of the Muara Bakau block' },
+  { part: 'asia-field-tiaka', of: 'asia-field-senoro-toili-block', why: 'Tiaka is a field of the Senoro-Toili block' },
+  ...partsOf('asia-field-madura-strait-block', 'the field is part of the Madura Strait block, which GEM also lists whole', ['asia-field-madura-ac-mac', 'asia-field-madura-bd']),
+  ...partsOf('sa-field-itt-oil-block', 'the field is one of the three of the ITT block (Block 43), which GEM also lists whole', ['sa-field-ishpingo', 'sa-field-tambococha', 'sa-field-tiputini']),
+  { part: 'sa-field-lll', of: 'sa-field-la-angostura-sur-i', why: 'the LLL project is YPF\'s La Angostura Sur I and II concessions, which report their production themselves' },
   // California: the 2024 units alone come to 303 kboe/d, the state's whole output (EIA: 104 million barrels of crude)
   ...partsOf('us-field-belridge-south-aera-energy-oil-and-gas-asset', CA_2023, [
     'us-field-belridge-south-aera-energy-conventional-diatomite-oil-and-gas-asset',

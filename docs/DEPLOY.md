@@ -12,6 +12,13 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
   When a source failed, the new version is still published, but the run ends **red** and its last step names the
   source, the reason and how old its data is. A source rejected by the sanity checks although its new data is right
   (look first): run the workflow with that source alone in `sources` and `force` on.
+  **Production counted twice.** GEM often lists a project, licence block or whole oil company together with the fields
+  inside it. The pairs found so far are rules in `scripts/overlaps.mjs`, applied by every refresh; the fields they name
+  are pinned to GEM's own unit ids (`scripts/data/gem-ids.json`), so a rule survives GEM renaming a field. Before each
+  publish `scripts/check-data.mjs` looks for new ones: a large field close to a project of the same operator. The data
+  is published all the same, but the run ends **red** and names the field until someone has added it to
+  `scripts/overlaps.mjs` (it is in the project's figure) or to `separate` in `scripts/data-check-baseline.json` (it is
+  not) – then run `npm run data:gem-ids`, which a test asks for when it is forgotten.
 * **App**: built with `VITE_DATA_URL=<public bucket URL>` it contains no data (~2 MB) and reads
   `<VITE_DATA_URL>/current.json` at start-up. Without `VITE_DATA_URL` (local development, forks) it uses
   `public/data` as before.

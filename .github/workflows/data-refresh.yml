@@ -3,7 +3,8 @@ name: Refresh data
 # Fetches every source again, builds the vector tiles and publishes a new data version to
 # Cloudflare R2 (scripts/r2.mjs). Nothing is committed: the bucket holds the published versions
 # and the latest accepted snapshots. Setup: docs/DEPLOY.md.
-# A source that fails keeps its previous data and the rest is published – then the run ends red, naming it.
+# A source that fails keeps its previous data and the rest is published – then the run ends red, naming it. So it does
+# when a large field may be counted twice and nobody has looked at it yet.
 on:
   schedule:
     - cron: '17 4 3 * *' # 04:17 UTC on the 3rd of every month (Sodir/NSTA/ANP have published the month before last)
@@ -66,9 +67,13 @@ jobs:
       - run: node scripts/check-data.mjs ${{ inputs.force && '--force' || '' }}
       - run: node scripts/r2.mjs publish
       - run: node scripts/r2.mjs prune --keep 3
-      # the new version is live; a red run is how anyone gets to know that a source did not make it
+      # the new version is live; a red run is how anyone gets to know that something needs a look: a field that may be
+      # counted twice (checkWholes in scripts/checkCore.mjs) …
+      - name: Report fields to review
+        run: node scripts/check-data.mjs --reviews
+      # … or a source that did not make it
       - name: Report failed sources
-        if: steps.sources.outputs.failed == 'true'
+        if: ${{ !cancelled() && steps.sources.outputs.failed == 'true' }}
         run: |
           node scripts/build.mjs --failures
           echo "::error::The source build stopped before it could record why – see the Build sources step"

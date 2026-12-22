@@ -36,7 +36,7 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Not available | Reserves per field, discoveries (undeveloped), field descriptions/photos, operator history |
 | Licence | Open Government Licence v3 – attribution "Contains information provided by the North Sea Transition Authority" |
 | Script | `scripts/fetch-nsta.mjs` → `public/data/uk/`. Licensees are legal entities; they are grouped to companies via the licence layer's `LICORGGRP` + a small alias list |
-| Update | PPRS monthly (~3–4-month lag; the cut-off is the last month with ≥ 80 % of the usual number of reports). Re-run `npm run fetch:uk` |
+| Update | PPRS monthly (~3–4-month lag; the cut-off is the last month with ≥ 80 % of the usual number of offshore reports; onshore units report later). Re-run `npm run fetch:uk` |
 | Discovery | ArcGIS Online search `https://www.arcgis.com/sharing/rest/search?q=NSTA offshore fields type:"Feature Service"` lists all ~80 services (WGS84 / ETRS89 / ED50 variants) |
 
 ### ✅ Middle East and the rest of the world – Global Energy Monitor + OOGPs (no national open data)
