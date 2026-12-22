@@ -1,4 +1,5 @@
 import { DATA_BASE } from '../config/regions';
+import { fetchRetry } from './fetchRetry';
 import type { CompaniesFile, CountriesFile, CountryOutlineProps, DataManifest, FieldDetail, HistoryFile, Summary, TradeFile } from '../types';
 
 const cache = new Map<string, Promise<unknown>>();
@@ -7,7 +8,7 @@ function getJson<T>(url: string): Promise<T> {
   if (!cache.has(url)) {
     cache.set(
       url,
-      fetch(url, { cache: 'no-cache' }).then((r) => {
+      fetchRetry(url, { cache: 'no-cache' }).then((r) => {
         if (!r.ok) throw new Error(`${url}: ${r.status}`);
         return r.json();
       }),

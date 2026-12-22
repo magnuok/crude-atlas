@@ -54,7 +54,7 @@ import { useIsMobile } from './lib/useMobile';
 import { useSheet } from './lib/sheet';
 import { loadExtraSources, type ExtraSource } from './lib/extras';
 import { countryName, type CountryOption } from './lib/countryNames';
-import { loadBasins, loadBrowse, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex } from './lib/tiles';
+import { loadBasins, loadBrowse, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex, type TileProblem } from './lib/tiles';
 import type { BasinsFile } from './map/basins';
 import { loadSearchMain, loadSearchMore, searchEntry, type SearchEntry } from './lib/search';
 import { groupOf } from './lib/companyGroups.mjs';
@@ -329,9 +329,13 @@ export default function App() {
   useEffect(() => {
     if (tileIndex) loadBasins(tileIndex).then(setBasins);
   }, [tileIndex]);
-  const [tilesMissing, setTilesMissing] = useState(false);
+  const [tileProblem, setTileProblem] = useState<TileProblem | null>(null);
   useEffect(() => {
-    loadTileIndex().then((t) => { setTileIndex(t); setTilesMissing(!t); });
+    loadTileIndex().then((t) => {
+      const ok = typeof t !== 'string';
+      setTileIndex(ok ? t : null);
+      setTileProblem(ok ? null : t);
+    });
   }, [dataVersion]);
   const index = useRef(new Map<string, GeoJSON.Feature>());
   const [indexVersion, setIndexVersion] = useState(0);
@@ -1235,9 +1239,16 @@ export default function App() {
         nearbyCircle={tab === 'nearby' && geo.location ? { lon: geo.location.lon, lat: geo.location.lat, km: nearbyRadius } : null}
       />
 
-      {tilesMissing && (
+      {tileProblem && (
         <div className="tiles-missing" role="status">
-          Map data not built yet – run <code>npm run data:tiles</code> (the deploy workflow does this automatically).
+          {tileProblem === 'not-built' ? (
+            <>Map data not built yet – run <code>npm run data:tiles</code> (the deploy workflow does this automatically).</>
+          ) : (
+            <>
+              Could not load the map data. Check your connection and try again.{' '}
+              <button className="btn" onClick={() => window.location.reload()}>Try again</button>
+            </>
+          )}
         </div>
       )}
 
