@@ -40,6 +40,7 @@ import { browseRecord, buildBrowse } from './browse.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
 import { niceName, sameName } from '../src/lib/names.mjs';
 import { isMain, makeLog } from './lib.mjs';
+import { latestTotals } from '../src/lib/emissionsCore.mjs';
 
 const log = makeLog('tiles');
 const DATA = path.resolve('public/data');
@@ -366,6 +367,7 @@ export async function build({ ifMissing = false } = {}) {
     groups.get(k).push(f);
   };
   const counts = {};
+  const totals = latestTotals();
   /** features of the ranked layers, tiled once every region is read (ranking crosses region borders) */
   const ranked = Object.fromEntries(Object.keys(RANKED).map((l) => [l, []]));
   const density = new Map(); // cell key → count
@@ -442,6 +444,7 @@ export async function build({ ifMissing = false } = {}) {
           density.set(k, (density.get(k) ?? 0) + 1);
         }
         counts[layer] = (counts[layer] ?? 0) + 1;
+        totals.add(layer, p);
         if (layer === 'fieldpoints' && Number(p.oe12) > 0 && !p.sup && f.geometry.type === 'Point') {
           const [lon, lat] = f.geometry.coordinates;
           producing.push({ id: p.id, name: p.name, oe12: Number(p.oe12), hc: p.hc, region, country: p.country, lon, lat, sub: p.sub });
@@ -619,6 +622,8 @@ export async function build({ ifMissing = false } = {}) {
     archives,
     lookupBytes,
     counts,
+    // gas flared (million m³) and greenhouse gases (Mt CO₂e) in the latest year, the whole data: the Emissions lens
+    totals: totals.sums(),
   }, null, 1));
   // swap into place
   const old = path.join(DATA, '.tiles-old');

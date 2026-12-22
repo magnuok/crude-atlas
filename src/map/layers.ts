@@ -47,6 +47,16 @@ export const SATELLITE: StyleSpecification = {
 };
 
 /** Label/halo colours follow the map underneath: imagery is dark, like the Ink theme. */
+/** The glow under the fields has faded out by here */
+export const GLOW_UNTIL = 7.5;
+/** Its colours, from nothing to the most production; the legend shows the same ramp */
+export const glowRamp = (dark: boolean): [number, string][] => [
+  [0, 'rgba(251,191,36,0)'],
+  [0.15, dark ? 'rgba(251,191,36,0.25)' : 'rgba(251,191,36,0.3)'],
+  [0.4, 'rgba(249,115,22,0.55)'],
+  [0.7, 'rgba(234,88,12,0.75)'],
+  [1, 'rgba(190,24,93,0.85)'],
+];
 export const darkMap = (state: Pick<LayerState, 'basemap' | 'imagery'>) => state.basemap === 'dark' || state.imagery === 'satellite';
 
 /** Infrastructure layers: id = source layer in the vector tiles (scripts/build-tiles.mjs) → snapshot file name */
@@ -231,7 +241,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         id: 'density-heat',
         type: 'heatmap',
         source: 'density',
-        maxzoom: 7.5,
+        maxzoom: GLOW_UNTIL,
         paint: {
           // per 0.25° cell: p = production (kboe/d), n = facilities. Production leads, so the glow is brightest
           // where the oil and gas come from – counting installations alone made the well-documented US and
@@ -250,11 +260,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
             'interpolate',
             ['linear'],
             ['heatmap-density'],
-            0, 'rgba(251,191,36,0)',
-            0.15, dark ? 'rgba(251,191,36,0.25)' : 'rgba(251,191,36,0.3)',
-            0.4, 'rgba(249,115,22,0.55)',
-            0.7, 'rgba(234,88,12,0.75)',
-            1, 'rgba(190,24,93,0.85)',
+            ...glowRamp(dark).flat(),
           ],
         },
       },

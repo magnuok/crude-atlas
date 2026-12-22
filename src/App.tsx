@@ -16,6 +16,7 @@ import AboutData from './components/AboutData';
 import LensChips from './components/LensChips';
 import MapLegend from './components/MapLegend';
 import MoreMenu from './components/MoreMenu';
+import { HistoryIcon, TourIcon } from './components/icons';
 import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
 import { queryFromParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
@@ -36,6 +37,7 @@ import type { ShareTarget } from './lib/shareCore.mjs';
 import { useMine } from './lib/mine';
 import type { SavedItem } from './lib/mineCore.mjs';
 import { niceName } from './lib/names.mjs';
+import { completeThrough } from './lib/yearsCore.mjs';
 import Tour from './components/Tour';
 import Shortcuts from './components/Shortcuts';
 import PlaceReport from './components/PlaceReport';
@@ -145,8 +147,6 @@ const TAB_ICONS: Record<Tab, React.ReactNode> = {
   companies: svg(<><rect x="4" y="3" width="10" height="18" rx="1" /><path d="M14 9h6v12h-6M7 7h4M7 11h4M7 15h4" /></>),
   more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
 };
-const TourIcon = () => svg(<><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" /></>);
-const HistoryIcon = () => svg(<><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.3" /><path d="M3.5 3.8v4.5H8M12 7.5V12l3.2 2" /></>);
 /** room the Tour's caption takes at the bottom of a phone's screen (px) */
 const TOUR_CAPTION_H = 200;
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -295,7 +295,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
-  const sheet = useSheet(mobile, deepLink ? 'half' : 'peek');
+  const sheet = useSheet(mobile, deepLink && !(historyOn && !params.get('id')) ? 'half' : 'peek');
   const { ensure: ensureSheet, limit: limitSheet } = sheet;
   /** Desktop: open the side panel. Phone: make sure at least half of the bottom sheet is showing. */
   const setPanelOpen = useCallback((open: boolean) => {
@@ -809,7 +809,8 @@ export default function App() {
       return;
     }
     setLens('history');
-    ensureSheet('half');
+    // phones: History is watched on the map – its panel is a pull on the sheet away
+    limitSheet('peek');
   };
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {
@@ -1470,16 +1471,17 @@ export default function App() {
         )}
         {!company && focusCountry && (
           <div className="focus-chip">
-            <b>{countryName(focusCountry)}</b>
+            <b className="chip-name">{countryName(focusCountry)}</b>
             <span className="chip-more"> · infrastructure in the country</span>{' '}
             {star({ kind: 'country', id: focusCountry, name: countryName(focusCountry), sub: 'Oil & gas infrastructure' }, 'country')}
             <ShareButton target={{ where: `c:${focusCountry}` }} name={countryName(focusCountry)} sub="Oil & gas infrastructure" what="country" />
             <button className="chip-link" onClick={() => openReport(focusCountry)}>Report ›</button>
-            {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)}>Energy &amp; trade ›</button>}
+            {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)} aria-label="Energy and trade">Energy<span className="chip-more"> &amp; trade</span> ›</button>}
             <button onClick={() => setPlace('world')} aria-label="Clear country focus" title="Show everything again">✕</button>
           </div>
         )}
-        {!focus && historyOn && (
+        {/* phones: the year and the way back are in the timeline */}
+        {!focus && historyOn && !mobile && (
           <div className="focus-chip">
             <b>History · {hist.year}</b>{' '}
             <span className="chip-more">{hist.year < timelineTo ? '· only infrastructure dated to this year or earlier is shown' : '· present day'}</span>
@@ -1575,6 +1577,7 @@ export default function App() {
               view={view}
               flaring={mapLayers.visible.flaring}
               emissions={mapLayers.visible.emissions}
+              totals={tileIndex?.totals}
               onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: src.value, key: '' })}
             />
           ) : tab === 'companies' ? (
@@ -1818,16 +1821,17 @@ function bbox(g: GeoJSON.Geometry): [number, number, number, number] {
  * group counts once, with their shares added.
  */
 function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
-  const merged = new Map<string, Company & { byField: Map<string, Company['fields'][number]>; years: Map<number, number> }>();
+  const merged = new Map<string, Company & { byField: Map<string, Company['fields'][number]>; years: Map<number, number>; cutoffs: string[] }>();
   for (const file of files) {
     for (const company of file.companies) {
       const g = groupOf(company.name);
       if (!g.id) continue;
       let m = merged.get(g.id);
       if (!m) {
-        m = { id: g.id, name: g.name, short: g.name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], members: [], byField: new Map(), years: new Map() };
+        m = { id: g.id, name: g.name, short: g.name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], members: [], byField: new Map(), years: new Map(), cutoffs: [] };
         merged.set(g.id, m);
       }
+      m.cutoffs.push(file.cutoff);
       m.equity12 += company.equity12;
       m.operated12 += company.operated12;
       m.remainingNet += company.remainingNet;
@@ -1839,13 +1843,14 @@ function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
       }
     }
   }
-  const companies: Company[] = [...merged.values()].map(({ byField, years, ...c }) => {
+  const companies: Company[] = [...merged.values()].map(({ byField, years, cutoffs, ...c }) => {
     const fields = [...byField.values()].sort((a, b) => b.oe12 * b.share - a.oe12 * a.share);
     return {
       ...c,
       fields,
       operatedFields: fields.filter((f) => f.operator).length,
       yearly: [...years.entries()].sort((a, b) => a[0] - b[0]).map(([y, oe]) => ({ y, oe })),
+      yearlyThrough: completeThrough(cutoffs),
     };
   });
   return {

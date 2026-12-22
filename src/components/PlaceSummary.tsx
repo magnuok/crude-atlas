@@ -6,6 +6,7 @@ import { coverageText, gasText, oeText as kboe, officialProduction, oilText, typ
 import type { CountryEnergy } from '../types';
 import { BrowseShortcuts } from './Browse';
 import { FullIcon } from './FullButton';
+import RowButton from './RowButton';
 
 interface Props {
   place: Place;
@@ -93,7 +94,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
           <ol className="rank summary-rank">
             {top.map((f) => (
               <li key={f.id} onClick={() => onPickField(f)}>
-                <span className="rank-name"><i style={{ background: HC_COLORS[String(f.hc).toUpperCase()] ?? HC_FALLBACK }} />{f.name}</span>
+                <RowButton className="rank-name"><i style={{ background: HC_COLORS[String(f.hc).toUpperCase()] ?? HC_FALLBACK }} />{f.name}</RowButton>
                 <span className="rank-bar"><span style={{ width: `${(f.oe12 / top[0].oe12) * 100}%`, background: HC_COLORS[String(f.hc).toUpperCase()] ?? HC_FALLBACK }} /></span>
                 <span className="rank-v">{kboe(msm3ToKboed(f.oe12, 365))}</span>
               </li>

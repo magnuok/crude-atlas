@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SERIES } from '../config/colors';
 import { daysInMonth, fmt, msm3ToKboed } from '../lib/format';
+import { chartYears, unfinishedYear } from '../lib/yearsCore.mjs';
 import type { ProductionSeries } from '../types';
 
 type Resolution = 'monthly' | 'yearly';
@@ -43,6 +44,16 @@ export default function ProductionChart({
   const [res, setRes] = useState<Resolution>(defaultResolution);
   const [unit, setUnit] = useState<Unit>('kboed');
 
+  /** the year still being reported, in a yearly chart */
+  const unfinished = useMemo(() => {
+    if (series) {
+      const last = series.t.at(-1);
+      return res === 'yearly' ? unfinishedYear(last, series.t.filter((t) => t.slice(0, 4) === last?.slice(0, 4)).length) : null;
+    }
+    const r = yearlyRows?.at(-1);
+    return r?.months ? unfinishedYear(`${r.t}-${String(r.months).padStart(2, '0')}`, r.months) : null;
+  }, [series, yearlyRows, res]);
+
   const data = useMemo(() => {
     let rows: (Row & { days: number })[] = [];
     if (series) {
@@ -73,11 +84,11 @@ export default function ProductionChart({
     } else if (yearlyRows) {
       rows = yearlyRows.map((r) => ({ ...r, days: r.months && r.months < 12 ? r.months * 30.44 : 365 }));
     }
-    return rows.map((r) => {
+    return chartYears(rows, unfinished, unit === 'sm3').map((r) => {
       const conv = (v: number) => (unit === 'kboed' ? msm3ToKboed(v, r.days) : v);
       return { t: r.t, partial: r.partial, oil: conv(r.oil), gas: conv(r.gas), ngl: conv(r.ngl), cond: conv(r.cond) };
     });
-  }, [series, yearlyRows, res, unit]);
+  }, [series, yearlyRows, res, unit, unfinished]);
 
   if (!data.length) return <div className="muted small">No production reported.</div>;
 
@@ -125,6 +136,13 @@ export default function ProductionChart({
         ))}
         <span className="muted">{unitLabel}</span>
       </div>
+      {unfinished && (
+        <p className="chart-note small muted">
+          {data.some((d) => d.t === unfinished.y)
+            ? `${unfinished.y}: ${unfinished.months} month${unfinished.months === 1 ? '' : 's'} reported so far.`
+            : `${unfinished.y} not shown: ${unfinished.months} of 12 months reported.`}
+        </p>
+      )}
     </div>
   );
 }

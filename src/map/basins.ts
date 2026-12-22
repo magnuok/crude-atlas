@@ -91,8 +91,11 @@ export function terminalLayers(dark: boolean): LayerSpecification[] {
   ];
 }
 
+/** The basins' circles; the legend shows the same */
+export const basinColor = (dark: boolean) => (dark ? '#fbbf24' : '#b45309');
+
 export function basinLayers(dark: boolean, basins: Basin[]): LayerSpecification[] {
-  const ink = dark ? '#fbbf24' : '#b45309';
+  const ink = basinColor(dark);
   const halo = dark ? '#0b1020' : '#ffffff';
   const text = dark ? '#f8fafc' : '#1e293b';
   const hover = (a: number, b: number) => ['case', ['boolean', ['feature-state', 'hover'], false], a, b] as unknown as ExpressionSpecification;

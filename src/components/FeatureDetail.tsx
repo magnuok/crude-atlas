@@ -13,6 +13,7 @@ import { iconDataUrl } from '../map/icons';
 import { companySlug } from '../lib/data';
 import { mapAppLinks, representativePoint } from '../lib/nearby';
 import { dataErrorLink } from '../lib/feedback';
+import RowButton from './RowButton';
 
 interface Props {
   /** label of the back button (the tab the detail was opened from) */
@@ -187,7 +188,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
           <ul className="shares">
             {d.licensees.map((l) => (
               <li key={l.company} className="clickable" onClick={() => onPickCompany(companySlug(l.company))}>
-                <span>{l.company}{l.company === p.operator ? <span className="op-badge">OP</span> : null}</span>
+                <RowButton>{l.company}{l.company === p.operator ? <span className="op-badge">OP</span> : null}</RowButton>
                 <span className="share-bar"><span style={{ width: `${l.share}%` }} /></span>
                 <span className="rank-v">{fmt(l.share, 2)} %</span>
               </li>
@@ -207,8 +208,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
             {facilities.slice(0, allFacilities ? undefined : FACILITIES_SHOWN).map((f) => (
               <li key={f.id} onClick={() => onPick(f.id)} className={f.active ? '' : 'inactive'}>
                 <img className="list-icon" src={iconDataUrl(String(f.category), Boolean(f.processing))} alt="" />
-                {niceName(f.name)}
-                <span className="muted small"> · {nice(f.type)}</span>
+                <RowButton>{niceName(f.name)}<span className="muted small"> · {nice(f.type)}</span></RowButton>
               </li>
             ))}
           </ul>
@@ -322,7 +322,7 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
       {parent ? (
         <>
           <h3>
-            Field production: <a className="link" onClick={() => onPick(parent.id)}>{parent.name}</a>
+            Field production: <button type="button" className="row-btn link" onClick={() => onPick(parent.id)}>{parent.name}</button>
           </h3>
           {d ? <ProductionChart series={d.production} height={160} /> : <Skeleton h={160} />}
           <p className="muted small">Production is reported per field, not per facility.</p>
@@ -347,7 +347,7 @@ function DiscoveryBody({ p, region, index, onPick }: { p: BaseProps; region: str
           ['Area', p.area],
           [
             'Included in field',
-            fieldId && index.has(fieldId) ? <a className="link" onClick={() => onPick(fieldId)}>{String(p.field)}</a> : p.field,
+            fieldId && index.has(fieldId) ? <button type="button" className="row-btn link" onClick={() => onPick(fieldId)}>{String(p.field)}</button> : p.field,
           ],
         ]}
       />

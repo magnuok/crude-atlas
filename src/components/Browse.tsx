@@ -6,6 +6,7 @@ import { FACILITY_TYPES, KINDS, SORTS, TOP_LISTS, listRows, rowsOf, type BrowseF
 import type { BasinsFile } from '../map/basins';
 import { companiesInPlace } from '../lib/placeCore.mjs';
 import type { CompaniesFile } from '../types';
+import RowButton from './RowButton';
 
 const PAGE = 50;
 /** rows shown per list, kept while a row's detail is open so "← back" returns to the same place */
@@ -246,10 +247,10 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
           <ol className="rank browse-rows">
             {rows.slice(0, shown).map((r) => (
               <li key={r.id} onClick={r.onClick}>
-                <span className="rank-name">
+                <RowButton className="rank-name">
                   {r.dot && <i style={{ background: r.dot }} />}
                   <span className="browse-name">{r.name}{r.sub && <span className="muted small browse-sub">{r.sub}</span>}</span>
-                </span>
+                </RowButton>
                 <span className="rank-bar">{r.bar != null && <span style={{ width: `${Math.max(2, r.bar * 100)}%`, background: r.dot ?? 'var(--accent)' }} />}</span>
                 <span className="rank-v">{r.value}</span>
               </li>

@@ -1,3 +1,4 @@
+import { fitPadding } from '../lib/fitCore.mjs';
 import { groupOf } from '../lib/companyGroups.mjs';
 import { niceName, niceText } from '../lib/names.mjs';
 import { useEffect, useRef } from 'react';
@@ -201,7 +202,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       // a shared #map= position wins; read once at load, since a first map instance (React strict mode)
       // rewrites the hash with its own start view before the real one is created
       ...(START_CAMERA ? { center: START_CAMERA.center, zoom: START_CAMERA.zoom, bearing: START_CAMERA.bearing, pitch: START_CAMERA.pitch } : initialZoom != null ? { center: [initialBounds[0], initialBounds[1]] as [number, number], zoom: initialZoom } : { bounds: initialBounds }),
-      fitBoundsOptions: { padding: desktop ? { top: 110, bottom: 40, left: leftRef.current + 40, right: 40 } : { top: 120, bottom: insetRef.current + 20, left: 16, right: 16 } },
+      fitBoundsOptions: { padding: fitPadding(desktop ? { top: 110, bottom: 40, left: leftRef.current + 40, right: 40 } : { top: 120, bottom: insetRef.current + 20, left: 16, right: 16 }, window.innerWidth, window.innerHeight) },
       // phones: no accidental rotation/tilt with two fingers, and keep the canvas light on retina screens
       pitchWithRotate: desktop,
       dragRotate: desktop,
@@ -309,13 +310,13 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
         // a basin: fly in until its hubs and fields show
         const [w, s, e, n] = String((f.properties as BasinFeatureProps).bb).split(',').map(Number);
         const desktop = window.innerWidth > 800;
-        const pad = { top: desktop ? 120 : 130, bottom: desktop ? 80 : Math.min(insetRef.current + 30, window.innerHeight - 140), left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 };
+        const pad = fitPadding({ top: desktop ? 120 : 130, bottom: desktop ? 80 : insetRef.current + 30, left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 }, window.innerWidth, window.innerHeight);
         map.fitBounds([w, s, e, n], { padding: pad, maxZoom: 7, minZoom: BASIN_UNTIL + 0.3 } as maplibregl.FitBoundsOptions);
       } else if (f?.sourceLayer === 'prodclusters' && Number(f.properties.n) > 1) {
         // a merged bubble: zoom in until its fields come apart
         const [w, s, e, n] = String(f.properties.bb).split(',').map(Number);
         const desktop = window.innerWidth > 800;
-        const pad = { top: desktop ? 120 : 130, bottom: desktop ? 80 : Math.min(insetRef.current + 30, window.innerHeight - 140), left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 };
+        const pad = fitPadding({ top: desktop ? 120 : 130, bottom: desktop ? 80 : insetRef.current + 30, left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 }, window.innerWidth, window.innerHeight);
         map.fitBounds([w, s, e, n], { padding: pad, maxZoom: CLUSTER_UNTIL + 1, minZoom: Math.min(CLUSTER_UNTIL, map.getZoom() + 2) } as maplibregl.FitBoundsOptions);
       } else cb.current.onSelect(f ? asProps(f) : null);
     });
@@ -789,9 +790,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     if (!map || !flyTo) return;
     const [w, s, e, n] = flyTo.bbox;
     const desktop = window.innerWidth > 800;
-    // a sheet still on its way down from full height would leave no map to fit into: keep ~30% of it
-    const bottom = desktop ? 80 : Math.min(insetRef.current + 30, window.innerHeight - 130 - Math.max(160, window.innerHeight * 0.3));
-    const pad = { top: desktop ? 120 : 130, bottom, left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 };
+    // a sheet still on its way down from full height would leave no map to fit into
+    const pad = fitPadding({ top: desktop ? 120 : 130, bottom: desktop ? 80 : insetRef.current + 30, left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 }, window.innerWidth, window.innerHeight);
     // shared links jump straight there: an animated flight loads tiles for every zoom level on the way
     const duration = flyTo.instant ? 0 : 1200;
     // a point: offset, not padding – flyTo keeps its padding on the map, and the next fitBounds adds to it until nothing fits

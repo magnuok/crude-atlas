@@ -6,6 +6,7 @@ import type { BrowseRow } from '../lib/browseCore.mjs';
 import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.mjs';
 import { coverageText, gasText, oeText as kboe, oilText, type OfficialProduction } from '../lib/placeCore.mjs';
 import type { HistorySeries } from '../types';
+import RowButton from './RowButton';
 
 type ReportTab = 'overview' | 'fields' | 'records';
 const TABS: { id: ReportTab; label: string }[] = [
@@ -64,7 +65,7 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
     <ol className="rank summary-rank report-rank">
       {report.fields.slice(0, n).map((f) => (
         <li key={f.id} onClick={() => onPickField(f)}>
-          <span className="rank-name"><i style={{ background: colorOf(f.hc) }} />{f.name}</span>
+          <RowButton className="rank-name"><i style={{ background: colorOf(f.hc) }} />{f.name}</RowButton>
           <span className="rank-bar"><span style={{ width: `${(f.oe12 / report.fields[0].oe12) * 100}%`, background: colorOf(f.hc) }} /></span>
           <span className="rank-v">{kboeOf(f.oe12)} <span className="muted">· {pct(f.share)}</span></span>
           {n > 8 && <span className="rank-sub muted small">{[basin ? countryName(f.country) : f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
