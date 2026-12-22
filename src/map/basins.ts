@@ -1,6 +1,7 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { LABEL_FONT } from './basemap';
 import { TERMINALS } from '../config/terminals';
+import { BASIN_TEXT, basinLabelOffsets, basinRadius } from '../lib/productionCore.mjs';
 
 /**
  * The zoomed-out overview: one labelled bubble per big producing basin ("Permian Basin · 12.2 Mboe/d"),
@@ -90,13 +91,11 @@ export function terminalLayers(dark: boolean): LayerSpecification[] {
   ];
 }
 
-export function basinLayers(dark: boolean): LayerSpecification[] {
+export function basinLayers(dark: boolean, basins: Basin[]): LayerSpecification[] {
   const ink = dark ? '#fbbf24' : '#b45309';
   const halo = dark ? '#0b1020' : '#ffffff';
   const text = dark ? '#f8fafc' : '#1e293b';
   const hover = (a: number, b: number) => ['case', ['boolean', ['feature-state', 'hover'], false], a, b] as unknown as ExpressionSpecification;
-  // area ∝ production: the Permian (~12 Mboe/d) about 38 px across at world zoom, a 0.4 Mboe/d basin about 7
-  const radius = ['interpolate', ['exponential', 1.6], ['zoom'], 0, ['*', ['sqrt', ['get', 'kboed']], 0.22], 2, ['*', ['sqrt', ['get', 'kboed']], 0.34], BASIN_UNTIL, ['*', ['sqrt', ['get', 'kboed']], 0.6]];
   return [
     {
       id: 'basins-circle',
@@ -105,12 +104,12 @@ export function basinLayers(dark: boolean): LayerSpecification[] {
       maxzoom: BASIN_UNTIL,
       layout: { 'circle-sort-key': ['-', 0, ['get', 'kboed']] as unknown as ExpressionSpecification },
       paint: {
-        'circle-radius': radius as unknown as ExpressionSpecification,
+        // area ∝ production: the Permian (~11 Mboe/d) about 27 px across at world zoom, a 0.4 Mboe/d basin about 5
+        'circle-radius': basinRadius(),
         'circle-color': ink,
-        'circle-opacity': hover(0.42, 0.24),
-        'circle-stroke-color': ink,
-        'circle-stroke-width': hover(2.5, 1.5),
-        'circle-stroke-opacity': 0.9,
+        'circle-opacity': hover(1, 0.9),
+        'circle-stroke-color': ['case', ['boolean', ['feature-state', 'hover'], false], '#ffffff', halo] as unknown as ExpressionSpecification,
+        'circle-stroke-width': 1.5,
       },
     } as LayerSpecification,
     {
@@ -121,13 +120,12 @@ export function basinLayers(dark: boolean): LayerSpecification[] {
       layout: {
         'text-field': ['format', ['get', 'name'], { 'font-scale': 1 }, '\n', {}, ['get', 'value'], { 'font-scale': 0.88 }] as unknown as ExpressionSpecification,
         'text-font': LABEL_FONT,
-        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 10, 2, 11.5, BASIN_UNTIL, 13] as unknown as ExpressionSpecification,
+        'text-size': ['interpolate', ['linear'], ['zoom'], ...BASIN_TEXT.flat()] as unknown as ExpressionSpecification,
         'text-max-width': 9,
         'text-line-height': 1.15,
         'text-optional': true,
-        // in crowded areas (the Gulf) a label may move beside its bubble rather than disappear
-        'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
-        'text-radial-offset': 0.9,
+        // beside the circle; in crowded areas (the Gulf) every basin has a side of its own
+        'text-variable-anchor-offset': basinLabelOffsets(basins),
         'text-justify': 'auto',
         // the biggest basins win where labels collide; smaller ones appear as you zoom in
         'symbol-sort-key': ['-', 0, ['get', 'kboed']] as unknown as ExpressionSpecification,

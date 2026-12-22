@@ -1638,7 +1638,7 @@ export default function App() {
       )}
 
       <LayerControl state={layers} resolved={mapLayers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} zoom={view?.zoom ?? null} countryOptions={countryOptions} ais={ais} counts={tileIndex?.counts} />
-      <MapLegend layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />
+      <MapLegend company={!!company} layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />
       {!touring && !historyOn && view && !(mobile && sheet.snap === 'full') && (
         <StatusLine
           compact={mobile || winW - leftInset < 760}

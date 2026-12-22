@@ -71,8 +71,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   which countries' field numbers are more than 20 % off; an area's figure is marked as a sum of its fields. Open a data region for its full statistics (history, reserves).
 
 ## Features
-* Vector map (MapLibre GL) in a **Paper** (default) or **Ink** theme, with toggleable layers: fields, **production bubbles**
-  (area ∝ output), discoveries, platforms & plants (icons by type, gold ring = processing), **refineries, LNG & terminals** (own toggle, off by default;
+* Vector map (MapLibre GL) in a **Paper** (default) or **Ink** theme, with toggleable layers: fields with their **production**
+  (circles, area ∝ output, zoomed out; the strength of the field's own fill and the size of its name zoomed in), discoveries, platforms & plants (icons by type, gold ring = processing), **refineries, LNG & terminals** (own toggle, off by default;
   smaller and fainter when zoomed out, sized by capacity – OGIM capacity converted to kboe/d),
   subsea templates, pipelines (by medium & diameter), wellbores, production licences, quadrant grid.
 * **Supplementary data sources** merged into every region they cover and switchable under
@@ -182,6 +182,12 @@ of its fields ("Permian Basin · 10.8 Mboe/d", `tiles/lookup/basins.json`, a few
 lists its largest fields; a click flies in. Per-hub bubbles, platform icons and tankers take over from zoom 4. GEM units
 that are parts of another field (company assets, development phases) are left out of these and all other production
 sums (Explore, region totals, hub bubbles, company equity) so they are not counted twice. With a filter, a company in focus or the timeline the basins step aside and every field is shown on its own.
+**Circle or fill.** A single field shows its circle only while the circle is larger than its outline on the screen; from
+then on the fill carries the production (stronger = more) and nothing covers the outline. Fields without an outline
+(about a third of the output: Greater Burgan, Qurna West …) keep the circle. Parts of another field (`sub`) get no
+production circle: a faint fill, or a dot where they have no outline, and their name from zoom 9. With a company in focus
+all circles stay and show its net share. The map expressions are in `src/lib/productionCore.mjs`
+(`node --test scripts/production.test.mjs`).
 **Company and country focus.** Searching a company or a country puts it in focus (`src/map/focus.ts`): its fields,
 the facilities and pipelines it operates or that serve its fields – or everything in the country – keep their colours,
 the rest of the map is dimmed to a backdrop and only the focus keeps its labels; *Explore* counts only the focus (a

@@ -409,9 +409,10 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     const allSpecs = [
       ...worldSpecs.map((layer) => ({ group: 'world' as const, layer })),
       ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(PIPE_HIGHLIGHT_IDS.includes(layer.id) ? layer : withFocus(overview ? withOverview(layer) : layer, focusRef.current)) })) : []),
-      ...(overview ? basinLayers(darkMap(state)).map((layer) => ({ group: 'bubbles' as const, layer })) : []),
       // where the oil and gas leave by sea – with the basins, when platforms and plants are on
       ...(overview && state.visible.facilities ? terminalLayers(darkMap(state)).map((layer) => ({ group: 'facilities' as const, layer })) : []),
+      // after the terminals: names are placed last layer first, so a basin's wins over a terminal's
+      ...(overview ? basinLayers(darkMap(state), basinsRef.current!.basins).map((layer) => ({ group: 'bubbles' as const, layer })) : []),
       ...historySpecs.map((layer) => ({ group: 'history' as const, layer })),
     ];
     for (const { group, layer } of allSpecs) {

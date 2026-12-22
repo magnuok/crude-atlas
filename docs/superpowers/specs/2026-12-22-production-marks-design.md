@@ -23,8 +23,8 @@ the overview the largest basins lose their names to export terminals.
 * **Phases and company assets inside a field** (`sub`): no production circle, a faint fill, names from zoom 9. Those
   without an outline get a small dot there, so they can still be opened.
 * **Company in focus**: circles for its net share stay, at the new smaller size, parts included.
-* **Fields layer off, timeline, Emissions**: no outlines to carry the number → circles for all; the timeline and
-  Emissions keep an even fill.
+* **Timeline and Emissions** keep an even fill; the timeline names the fields without today's output.
+* Close in, where one field can fill the screen, the fill steps back (zoom 8 → 10.5).
 * Legend and README follow.
 
 Not included: thinning out the long asset names in general, and the pictures in link previews (`ogCore.mjs`).

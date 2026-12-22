@@ -1,8 +1,9 @@
-import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 import { focusFilter, type MapFocus } from './focus';
 import { EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
 import type { LayerId, LayerState } from '../types';
 import { LABEL_FONT } from './basemap';
+import { HUB_TEXT, PART_LABELS_FROM, circleShown, fieldRadius, hubLabelOffset, hubRadius, isPart, markLabelAnchor, markLabelOffset, nameSize, productionFill, productionText } from '../lib/productionCore.mjs';
 
 /**
  * Satellite imagery (Esri World Imagery) with Esri's boundaries & place names on top.
@@ -94,7 +95,6 @@ export const facilityLayer = (category: unknown): LayerId =>
 
 /** Below this zoom neighbouring production bubbles are shown merged (scripts/build-tiles.mjs clusterProduction). */
 export const CLUSTER_UNTIL = 7;
-const KBOED = 17.23; // MSm³ o.e./yr → kboe/d
 
 const match = (prop: string, colors: Record<string, string>, fallback: string): ExpressionSpecification =>
   ['match', ['get', prop], ...Object.entries(colors).flat(), fallback] as unknown as ExpressionSpecification;
@@ -167,8 +167,12 @@ export function fieldFill(mode: LayerState['fieldColor'], inFocus?: ExpressionSp
 }
 
 const textFont = LABEL_FONT;
-/** "Troll\n764 kboe/d" */
-const BUBBLE_TEXT = ['concat', ['get', 'name'], '\n', ['to-string', ['round', ['*', ['get', 'oe12'], 17.23]]], ' kboe/d'] as unknown as ExpressionSpecification;
+/** "Troll\n764 kboe/d", the output in amber; fields below ~50 kboe/d by name only */
+const nameAndOutput = (dark: boolean) =>
+  ['case', ['>', ['to-number', ['get', 'oe12'], 0], 3],
+    ['format', ['get', 'name'], {}, '\n', {}, productionText(), { 'font-scale': 0.85, 'text-color': dark ? '#fde68a' : '#92400e' }],
+    ['format', ['get', 'name'], {}]] as unknown as ExpressionSpecification;
+const largestFirst = ['-', 0, ['to-number', ['get', 'oe12'], 0]] as unknown as ExpressionSpecification;
 
 /** The selected pipeline's layers, bottom first: a glow, a casing that stands out from the map, and the line in its own colour. */
 const PIPE_HIGHLIGHT = [
@@ -200,6 +204,21 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
   );
   // merged bubbles only carry production, name and type: with a filter or a company in focus every field is shown on its own
   const clustered = clusteredView(state, !!focus, time);
+  // production is on the map: as a circle where a field has no outline to carry it (or a small one), else as its fill
+  const production = state.visible.bubbles && !time;
+  // with a company in focus every circle stays: it shows the net share, the fill the share in per cent
+  const markEdge = dark ? '#0b1020' : '#ffffff';
+  // with a company in focus its assets inside a field are what it owns; otherwise they are details of the field
+  const partsLate = company ? ['all'] : ['any', ['!', isPart], ['>=', ['zoom'], PART_LABELS_FROM]];
+  const productionLabel = {
+    'text-field': nameAndOutput(dark),
+    'text-size': company ? 12 : nameSize(),
+    'text-font': textFont,
+    'text-max-width': 8,
+    'text-anchor': markLabelAnchor(company),
+    'text-radial-offset': markLabelOffset(company),
+    'symbol-sort-key': largestFirst,
+  };
   const downstream = withTime(['all', ['in', ['get', 'category'], ['literal', DOWNSTREAM]], state.showInactive ? true : ['get', 'active']], time, ['get', 'startup']);
   // size by capacity (kboe/d): 0.8× for a small terminal, up to 1.2× for the largest refineries and LNG plants
   const capScale = ['min', 1.2, ['+', 0.8, ['/', ['coalesce', ['get', 'cap'], 0], 1000]]];
@@ -323,7 +342,9 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
             ? hover(0.9, ['case', inCompany, ['interpolate', ['linear'], ['to-number', ['feature-state', 'cshare'], 0], 0, 0.35, 100, 0.9], 0.6])
             : state.fieldColor === 'faint'
               ? hover(0.5, 0.18)
-              : hover(0.85, ['case', ['==', ['get', 'status'], 'Shut down'], 0.25, 0.6]),
+              : production && state.fieldColor === 'hc'
+                ? productionFill((v) => hover(0.85, v))
+                : hover(0.85, ['case', ['==', ['get', 'status'], 'Shut down'], 0.25, 0.6]),
         },
       },
     },
@@ -569,6 +590,25 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         paint: { 'icon-opacity': ['case', ['get', 'active'], 1, 0.4] as unknown as ExpressionSpecification },
       },
     },
+    // while hubs are shown the field names are small and give way to the hubs' (drawn, and so placed, before them)
+    ...(clustered && production
+      ? [
+          {
+            group: 'fields' as const,
+            layer: {
+              id: 'fields-label-far',
+              type: 'symbol',
+              source: 'fieldpoints',
+              minzoom: 5.5,
+              maxzoom: CLUSTER_UNTIL,
+              // producers are named with their hub
+              filter: ['all', fields, partsLate, ['<=', ['to-number', ['get', 'oe12'], 0], 3]] as unknown as ExpressionSpecification,
+              layout: { 'text-field': ['get', 'name'], 'text-size': 10, 'text-font': textFont, 'text-max-width': 8, 'symbol-sort-key': largestFirst },
+              paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.5 },
+            } as LayerSpecification,
+          },
+        ]
+      : []),
     // --- Production bubbles merged per hub (zoomed out) ------------------------------------------------
     ...(clustered
       ? [
@@ -582,14 +622,11 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
               filter: ['>', ['coalesce', ['get', 'oe12'], 0], 0],
               layout: { 'circle-sort-key': ['-', 0, ['get', 'oe12']] },
               paint: {
-                // summed production of a whole basin: smaller per unit than a single field's bubble far out, the
-                // same size as the single bubbles by the time they take over (zoom 7)
-                'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, ['*', ['sqrt', ['get', 'oe12']], 0.9], 3, ['*', ['sqrt', ['get', 'oe12']], 1.8], 5, ['*', ['sqrt', ['get', 'oe12']], 3.2], 7, ['*', ['sqrt', ['get', 'oe12']], 6.1]],
+                'circle-radius': hubRadius(),
                 'circle-color': match('hc', HC_COLORS, HC_FALLBACK),
-                'circle-opacity': hover(0.75, 0.45),
-                'circle-stroke-color': match('hc', HC_COLORS, HC_FALLBACK),
-                // a merged bubble gets a heavier outline
-                'circle-stroke-width': ['case', ['>', ['get', 'n'], 1], 2, 1.2],
+                'circle-opacity': hover(1, 0.9),
+                'circle-stroke-color': hover('#ffffff', markEdge),
+                'circle-stroke-width': 1.5,
               },
             } as LayerSpecification,
           },
@@ -609,12 +646,14 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
                   ['get', 'name'],
                   ['case', ['>', ['get', 'n'], 1], ['concat', ' + ', ['to-string', ['-', ['get', 'n'], 1]]], ''],
                   '\n',
-                  ['to-string', ['round', ['*', ['get', 'oe12'], KBOED]]],
-                  ' kboe/d',
+                  productionText(),
                 ],
-                'text-size': 10.5,
+                'text-size': HUB_TEXT,
                 'text-font': textFont,
-                'text-optional': true,
+                'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
+                'text-radial-offset': hubLabelOffset(),
+                'text-justify': 'auto',
+                'symbol-sort-key': largestFirst,
               },
               paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.4 },
             } as LayerSpecification,
@@ -635,18 +674,21 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
           minValue('oe12', state.minProductionKboed / 17.23),
           minValue('areaKm2', state.minAreaKm2),
           hcFilter(state),
+          // the field's outline takes over from the circle; a part of a field without one gets a dot to click
+          company
+            ? ['all']
+            : ['case', isPart, ['all', ['>=', ['zoom'], PART_LABELS_FROM], ['<=', ['to-number', ['get', 'areaKm2'], 0], 0]], circleShown()],
         ] as unknown as ExpressionSpecification,
         layout: { 'circle-sort-key': ['-', 0, ['get', 'oe12']] as unknown as ExpressionSpecification },
         paint: {
           // area ∝ production (or equity production when a company is in focus)
-          'circle-radius': (() => {
-            const v = company ? ['*', ['get', 'oe12'], ['/', ['to-number', ['feature-state', 'cshare'], 0], 100]] : ['get', 'oe12'];
-            return ['interpolate', ['linear'], ['zoom'], 4, ['*', ['sqrt', v], 3.5], 8, ['*', ['sqrt', v], 7]] as unknown as ExpressionSpecification;
-          })(),
+          'circle-radius': fieldRadius(company
+            ? ['*', ['get', 'oe12'], ['/', ['to-number', ['feature-state', 'cshare'], 0], 100]]
+            : ['case', isPart, 2, ['get', 'oe12']]),
           'circle-color': match('hc', HC_COLORS, HC_FALLBACK),
-          'circle-opacity': hover(0.75, 0.45),
-          'circle-stroke-color': selected('#ffffff', match('hc', HC_COLORS, HC_FALLBACK)),
-          'circle-stroke-width': selected(3, 1.2),
+          'circle-opacity': hover(1, 0.9),
+          'circle-stroke-color': selected('#ffffff', hover('#ffffff', markEdge)),
+          'circle-stroke-width': selected(3, 1.5),
         },
       },
     },
@@ -665,13 +707,9 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
           minValue('oe12', state.minProductionKboed / 17.23),
           minValue('areaKm2', state.minAreaKm2),
           hcFilter(state),
+          partsLate,
         ] as unknown as ExpressionSpecification,
-        layout: {
-          'text-field': BUBBLE_TEXT,
-          'text-size': 10.5,
-          'text-font': textFont,
-          'text-optional': true,
-        },
+        layout: { ...productionLabel, 'text-optional': true } as SymbolLayerSpecification['layout'],
         paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.4 },
       },
     },
@@ -723,23 +761,18 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         type: 'symbol',
         // one point per field: a polygon is labelled once in every tile it crosses
         source: 'fieldpoints',
-        minzoom: 5.5,
-        filter: fields,
-        layout: {
-          // with the production bubbles on, big producers carry their kboe/d (as bubbles-label does further out)
-          'text-field': (state.visible.bubbles
-            ? ['step', ['zoom'], ['get', 'name'], clustered ? CLUSTER_UNTIL : 5.5, ['case', ['>', ['to-number', ['get', 'oe12'], 0], 3], BUBBLE_TEXT, ['get', 'name']]]
-            : ['get', 'name']) as unknown as ExpressionSpecification,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 10, 9, 14] as unknown as ExpressionSpecification,
-          'text-font': textFont,
-          'text-max-width': 8,
-        },
+        minzoom: clustered && production ? CLUSTER_UNTIL : 5.5,
+        filter: ['all', fields, partsLate] as unknown as ExpressionSpecification,
+        // with production on, big producers carry their output and the largest names win the space
+        layout: (production
+          ? productionLabel
+          : { 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 10, 9, 14], 'text-font': textFont, 'text-max-width': 8 }) as SymbolLayerSpecification['layout'],
         paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.5 },
       },
     },
   ];
   // Emissions: the fields are only a faint background – no names competing with the flares
-  return state.fieldColor === 'faint' ? specs.filter((s) => s.layer.id !== 'fields-label') : specs;
+  return state.fieldColor === 'faint' ? specs.filter((s) => !s.layer.id.startsWith('fields-label')) : specs;
 }
 
 /**
