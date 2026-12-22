@@ -6,6 +6,7 @@ import type { CountryOutlineProps, FeatureKind } from '../types';
 import type { BasinsFile } from '../map/basins';
 import { loadCountryOutlines } from '../lib/data';
 import { placeName } from '../lib/place';
+import RowButton from './RowButton';
 
 const RADII = [10, 25, 50, 100, 250];
 const ALERT_KM = [0, 5, 10, 25];
@@ -209,10 +210,10 @@ function Row({ item, heading, onPick }: { item: NearbyItem; heading: number | nu
   return (
     <li onClick={() => onPick(item)}>
       <span className={`nearby-icon kind-${item.kind}`} aria-hidden>{KIND_ICON[item.kind] ?? '•'}</span>
-      <span className="nearby-name">
+      <RowButton className="nearby-name">
         <b>{item.name}</b>
         <span className="muted small">{item.detail}{item.operator ? ` · ${item.operator}` : ''}</span>
-      </span>
+      </RowButton>
       <span className="nearby-dist">
         {item.inside ? 'here' : formatKm(item.km)}
         {item.bearing != null && <span className="muted small"> {compass(item.bearing)}</span>}

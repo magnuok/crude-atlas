@@ -3,6 +3,7 @@ import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { Summary } from '../types';
 import ProductionChart from './ProductionChart';
+import RowButton from './RowButton';
 
 /** Statistics of one data region (summary.json): production, history, largest fields. Opened from the place summary in Explore. */
 interface Props {
@@ -66,10 +67,10 @@ export default function Overview({ summary, onPick, onBack, backLabel = 'Explore
       <ol className="rank">
         {summary.topFields.map((f) => (
           <li key={f.id} onClick={() => onPick(f.id)}>
-            <span className="rank-name">
+            <RowButton className="rank-name">
               <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
               {niceName(f.name)}
-            </span>
+            </RowButton>
             <span className="rank-bar">
               <span style={{ width: `${(f.oe12 / max) * 100}%`, background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
             </span>

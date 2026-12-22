@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import { EMISSION_COLOR, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS } from '../config/colors';
 import { VESSEL_CATEGORIES, VESSEL_LABELS } from '../lib/ais';
-import { BASIN_UNTIL } from '../map/basins';
+import { BASIN_UNTIL, basinColor } from '../map/basins';
 import { iconDataUrl, PROCESSING_RING } from '../map/icons';
-import { CLUSTER_UNTIL, ZOOM_RUNGS } from '../map/layers';
+import { CLUSTER_UNTIL, ZOOM_RUNGS, darkMap, glowRamp } from '../map/layers';
 import { shipIconUrl } from '../map/vessels';
 import { BALANCE_RAMP, FLOW_COLORS, VOLUME_RAMP } from '../map/world';
 import type { LayerState } from '../types';
 
 const KEY = 'ogm.legend';
+/** closer in, the glow is too faint to explain */
+const GLOW_SEEN_UNTIL = 6;
 
 interface Props {
   /** what the map draws (resolveLayers) */
@@ -36,10 +38,11 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
   const world = layers.mode !== 'regions' && !history;
   const regions = layers.mode !== 'world';
   const basins = overview && z < BASIN_UNTIL;
+  const dark = darkMap(layers);
   const groups: { key: string; title: string; body: ReactNode }[] = [];
 
   if (regions && basins) {
-    groups.push({ key: 'basins', title: 'Basins', body: <span><i className="dot-ring" />Producing basin · circle area ∝ oil &amp; gas output</span> });
+    groups.push({ key: 'basins', title: 'Basins', body: <span><i className="dot-ring" style={{ background: basinColor(dark) }} />Producing basin · circle area ∝ oil &amp; gas output</span> });
     if (v.facilities) {
       groups.push({
         key: 'terminals',
@@ -72,6 +75,20 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
             )}
           </>
         ),
+    });
+  }
+  // the glow fades from zoom 4.5 and is gone at 7; with a company in focus it is only a grey background
+  if (regions && v.density && !history && !company && z < GLOW_SEEN_UNTIL) {
+    groups.push({
+      key: 'glow',
+      title: 'Glow',
+      body: (
+        <div className="ramp-wrap">
+          <div className="ramp" style={{ background: `linear-gradient(90deg, ${glowRamp(dark).map(([at, c]) => `${c} ${at * 100}%`).join(', ')})` }} />
+          <div className="ramp-labels small muted"><span>less oil &amp; gas</span><span>more oil &amp; gas</span></div>
+          <div className="small muted">Faint where there are facilities but little production</div>
+        </div>
+      ),
     });
   }
   if (regions && v.facilities && z >= ZOOM_RUNGS.near) {

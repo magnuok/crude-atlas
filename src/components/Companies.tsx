@@ -5,6 +5,7 @@ import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import { fmtCutoff } from '../lib/sourceCredits';
 import type { Company } from '../types';
+import RowButton from './RowButton';
 import type { CompanyInPlace, CompanyMetric } from '../lib/placeCore.mjs';
 
 type Metric = CompanyMetric;
@@ -83,10 +84,10 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
               const v = valueOf(x, metric);
               return (
                 <li key={x.c.id} onClick={() => onPick(x.c.id)} title={x.c.name}>
-                  <span className="rank-name">
+                  <RowButton className="rank-name">
                     <i style={{ background: color(x.c.id) }} />
                     {x.c.short}
-                  </span>
+                  </RowButton>
                   <span className="rank-bar">
                     <span style={{ width: `${Math.max(0.8, (v / max) * 100)}%`, background: color(x.c.id) }} />
                   </span>
@@ -178,7 +179,10 @@ export function CompanyDetail({
 }) {
   const c = company;
   const color = companyColor(rank);
-  const history = c.yearly.filter((y) => y.y >= 1990).map((y) => ({ t: String(y.y), v: msm3ToKboed(y.oe, 365) }));
+  // a year still being reported would end the curve in a fall that is not there
+  const through = c.yearlyThrough ?? Infinity;
+  const unfinished = c.yearly.filter((y) => y.y > through).map((y) => y.y);
+  const history = c.yearly.filter((y) => y.y >= 1990 && y.y <= through).map((y) => ({ t: String(y.y), v: msm3ToKboed(y.oe, 365) }));
   const maxNet = Math.max(...c.fields.map((f) => f.oe12 * f.share), 0.0001);
 
   return (
@@ -234,6 +238,7 @@ export function CompanyDetail({
                 <Area dataKey="v" stroke={color} fill={color} fillOpacity={0.4} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
+            {unfinished.length > 0 && <p className="chart-note small muted">{unfinished.join(' and ')} not shown: the year is not reported in full yet.</p>}
           </div>
         </>
       )}
@@ -260,11 +265,11 @@ export function CompanyDetail({
           const net = f.oe12 * (f.share / 100);
           return (
             <li key={f.id} onClick={() => onPickField(f.id)}>
-              <span className="rank-name">
+              <RowButton className="rank-name">
                 <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
                 <span className="rank-text">{niceName(f.name)}</span>
                 {f.operator && <span className="op-badge" title="Operator">OP</span>}
-              </span>
+              </RowButton>
               <span className="muted small">{fmt(f.share, 1)} %</span>
               <span className="rank-bar"><span style={{ width: `${(net / (maxNet / 100)) * 100}%`, background: color }} /></span>
               <span className="rank-v">{net > 0 ? fmt(msm3ToKboed(net, 365), 1) : '–'}</span>

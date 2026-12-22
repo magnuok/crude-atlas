@@ -24,6 +24,8 @@ export interface TileIndex {
   lookupBytes: Record<string, number>;
   /** features per layer in the whole data (fields, facilities, wellbores …) – the Layers panel's counts */
   counts?: Record<string, number>;
+  /** latest year of the whole data: gas flared (million m³), greenhouse gases (Mt CO₂e) – absent in data from before it */
+  totals?: { flares: number; emissions: number };
 }
 
 let registered = false;

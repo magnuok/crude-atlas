@@ -2,7 +2,9 @@ import { EMISSION_COLOR, FLARE_COLOR } from '../config/colors';
 import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
 import { niceName } from '../lib/names.mjs';
+import { WORLD_UNTIL, emissionFigure } from '../lib/emissionsCore.mjs';
 import type { ViewSource, ViewStats } from '../types';
+import RowButton from './RowButton';
 
 interface Props {
   view: ViewStats | null;
@@ -11,23 +13,29 @@ interface Props {
   /** whether the two layers are on (they can be switched off in Layers) */
   flaring: boolean;
   emissions: boolean;
+  /** the whole data, latest year (tile index) – the world's figures */
+  totals?: { flares: number; emissions: number };
 }
 
 const bcm = (mcm: number) => (mcm >= 1000 ? `${fmt(mcm / 1000, 1)} bcm` : `${fmt(mcm, mcm < 10 ? 1 : 0)} million m³`);
 
 /** Emissions lens: gas flared and greenhouse gases emitted in view, largest sources first. */
-export default function Emissions({ view, onPick, flaring, emissions }: Props) {
-  const place = !view ? 'Loading…' : view.zoom < 2.5 ? 'The world' : 'In view';
+export default function Emissions({ view, onPick, flaring, emissions, totals }: Props) {
+  const place = !view ? 'Loading…' : view.zoom < WORLD_UNTIL ? 'The world' : 'In view';
+  const figure = (shown: number, total?: number) => emissionFigure({ zoom: view?.zoom ?? 0, focused: !!view?.focus, shown, total });
+  const flared = figure(view?.flaredTotal ?? 0, totals?.flares);
+  const emitted = figure(view?.emittedTotal ?? 0, totals?.emissions);
+  const larger = (scope: string) => (scope === 'larger' ? ', larger sources' : '');
   const list = (items: ViewSource[], kind: 'flare' | 'emission', color: string, unit: (v: number) => string) => {
     const max = items[0]?.value ?? 1;
     return (
       <ol className="rank">
         {items.map((s) => (
           <li key={s.id} onClick={() => onPick(s, kind)} title={s.country ? countryName(s.country) : undefined}>
-            <span className="rank-name">
+            <RowButton className="rank-name">
               <i style={{ background: color }} />
               {niceName(s.name.replace(/^Flaring – /, ''))}
-            </span>
+            </RowButton>
             <span className="rank-bar"><span style={{ width: `${(s.value / max) * 100}%`, background: color }} /></span>
             <span className="rank-v">{unit(s.value)}</span>
           </li>
@@ -46,16 +54,16 @@ export default function Emissions({ view, onPick, flaring, emissions }: Props) {
       {view && (
         <div className="tiles">
           <div className="tile big">
-            <div className="tile-v">{view.flaredTotal >= 1000 ? fmt(view.flaredTotal / 1000, 1) : fmt(view.flaredTotal, 0)}</div>
-            <div className="tile-l">{view.flaredTotal >= 1000 ? 'bcm' : 'million m³'} gas flared, latest year</div>
+            <div className="tile-v">{flared.value >= 1000 ? fmt(flared.value / 1000, flared.scope === 'world' ? 0 : 1) : fmt(flared.value, 0)}</div>
+            <div className="tile-l">{flared.value >= 1000 ? 'bcm' : 'million m³'} gas flared, latest year{flared.value > 0 && larger(flared.scope)}</div>
           </div>
           <div className="tile">
-            <div className="tile-v">{view.emittedTotal ? fmt(view.emittedTotal, view.emittedTotal < 10 ? 1 : 0) : '–'}</div>
-            <div className="tile-l">Mt CO₂e emitted, latest year</div>
+            <div className="tile-v">{emitted.value ? fmt(emitted.value, emitted.value < 10 ? 1 : 0) : '–'}</div>
+            <div className="tile-l">Mt CO₂e emitted, latest year{emitted.value > 0 && larger(emitted.scope)}</div>
           </div>
         </div>
       )}
-      {view && view.zoom < 4 && <p className="small muted">Zoomed out only the larger sources are counted; smaller ones come in as you zoom in.</p>}
+      {view && (flared.scope === 'larger' || emitted.scope === 'larger') && <p className="small muted">Only the larger sources are drawn and counted here; smaller ones come in as you zoom in.</p>}
       {view && flaring && view.flares.length > 0 && (
         <>
           <h3>Largest flaring sites here <span className="muted small">(latest year)</span></h3>

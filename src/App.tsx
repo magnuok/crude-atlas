@@ -36,6 +36,7 @@ import type { ShareTarget } from './lib/shareCore.mjs';
 import { useMine } from './lib/mine';
 import type { SavedItem } from './lib/mineCore.mjs';
 import { niceName } from './lib/names.mjs';
+import { completeThrough } from './lib/yearsCore.mjs';
 import Tour from './components/Tour';
 import Shortcuts from './components/Shortcuts';
 import PlaceReport from './components/PlaceReport';
@@ -1561,6 +1562,7 @@ export default function App() {
               view={view}
               flaring={mapLayers.visible.flaring}
               emissions={mapLayers.visible.emissions}
+              totals={tileIndex?.totals}
               onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: src.value, key: '' })}
             />
           ) : tab === 'companies' ? (
@@ -1804,16 +1806,17 @@ function bbox(g: GeoJSON.Geometry): [number, number, number, number] {
  * group counts once, with their shares added.
  */
 function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
-  const merged = new Map<string, Company & { byField: Map<string, Company['fields'][number]>; years: Map<number, number> }>();
+  const merged = new Map<string, Company & { byField: Map<string, Company['fields'][number]>; years: Map<number, number>; cutoffs: string[] }>();
   for (const file of files) {
     for (const company of file.companies) {
       const g = groupOf(company.name);
       if (!g.id) continue;
       let m = merged.get(g.id);
       if (!m) {
-        m = { id: g.id, name: g.name, short: g.name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], members: [], byField: new Map(), years: new Map() };
+        m = { id: g.id, name: g.name, short: g.name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], members: [], byField: new Map(), years: new Map(), cutoffs: [] };
         merged.set(g.id, m);
       }
+      m.cutoffs.push(file.cutoff);
       m.equity12 += company.equity12;
       m.operated12 += company.operated12;
       m.remainingNet += company.remainingNet;
@@ -1825,13 +1828,14 @@ function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
       }
     }
   }
-  const companies: Company[] = [...merged.values()].map(({ byField, years, ...c }) => {
+  const companies: Company[] = [...merged.values()].map(({ byField, years, cutoffs, ...c }) => {
     const fields = [...byField.values()].sort((a, b) => b.oe12 * b.share - a.oe12 * a.share);
     return {
       ...c,
       fields,
       operatedFields: fields.filter((f) => f.operator).length,
       yearly: [...years.entries()].sort((a, b) => a[0] - b[0]).map(([y, oe]) => ({ y, oe })),
+      yearlyThrough: completeThrough(cutoffs),
     };
   });
   return {

@@ -48,8 +48,15 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   Esc or a click ends it. It switches to Oil & gas (with the fields on) and drops a company or country in focus. `?tour` starts it – for a screen on a wall.
 * **Map menu**: right-click the map (long-press on a phone) for the coordinates, the five nearest fields, platforms,
   pipelines or discoveries within 50 km, *Save this spot* (Mine → Places) and a link to the spot.
+* **Emissions figures**: with the whole world in view they are the totals of the data (`totals` in `tiles/index.json`,
+  added up by `build-tiles.mjs`); in a part of the map they are the sources drawn there, marked *larger sources* until
+  all are in the tiles (zoom 7). Data published before the totals shows *larger sources* for the world too
+  (`src/lib/emissionsCore.mjs`, `node --test scripts/emissions.test.mjs`).
+* **Unfinished years**: a year still being reported is left out of yearly volumes and of a company's history, with a
+  note under the chart; kboe/d keeps it, as an average of the months so far (`src/lib/yearsCore.mjs`,
+  `node --test scripts/years.test.mjs`).
 * **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `F` full page · `?` the list (also under
-  Settings). The empty search box offers *Jump to* the eight largest basins (the basin becomes Explore's place).
+  Settings). Tab reaches every list row (`RowButton`) and layer switch. The empty search box offers *Jump to* the eight largest basins (the basin becomes Explore's place).
 * **Country and basin report**: a full-width page about one country (*Country report* in Explore when the place is a
   country, *Report ›* on the country chip, a saved country in Mine; `?report=NO`) or basin (*Basin report* in Explore
   when the place is a basin, *Basin report ›* in the Tour's caption; `?report=b:permian` – its countries by share in
