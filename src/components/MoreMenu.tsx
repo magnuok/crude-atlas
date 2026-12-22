@@ -1,5 +1,6 @@
 import { CONTACT_EMAIL, feedbackLink } from '../lib/feedback';
 import type { LayerState } from '../types';
+import { HistoryIcon, TourIcon } from './icons';
 
 interface Props {
   basemap: LayerState['basemap'];
@@ -18,22 +19,30 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHi
   const base = import.meta.env.BASE_URL;
   return (
     <>
+      {(onTour || onHistory) && (
+        <div className="more-features">
+          {onTour && (
+            <button type="button" className="more-feature" onClick={onTour}>
+              <TourIcon />
+              <b>Tour</b>
+              <span className="small muted">Fly around the largest basins</span>
+            </button>
+          )}
+          {onHistory && (
+            <button type="button" className="more-feature" onClick={onHistory}>
+              <HistoryIcon />
+              <b>History</b>
+              <span className="small muted">The oil age, year by year</span>
+            </button>
+          )}
+        </div>
+      )}
       <div className="app-menu-label">Theme</div>
       <div className="seg full" role="group" aria-label="Theme">
         <button className={basemap === 'light' ? 'on' : ''} onClick={() => onBasemap('light')}>Paper (light)</button>
         <button className={basemap === 'dark' ? 'on' : ''} onClick={() => onBasemap('dark')}>Ink (dark)</button>
       </div>
       <div className="app-menu-items">
-        {onTour && (
-          <button role="menuitem" onClick={onTour}>
-            ▶ Tour the largest basins <span aria-hidden>›</span>
-          </button>
-        )}
-        {onHistory && (
-          <button role="menuitem" onClick={onHistory}>
-            ↺ History, year by year <span aria-hidden>›</span>
-          </button>
-        )}
         <button role="menuitem" onClick={onAboutData}>
           About the data <span aria-hidden>›</span>
         </button>

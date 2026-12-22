@@ -16,6 +16,7 @@ import AboutData from './components/AboutData';
 import LensChips from './components/LensChips';
 import MapLegend from './components/MapLegend';
 import MoreMenu from './components/MoreMenu';
+import { HistoryIcon, TourIcon } from './components/icons';
 import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
 import { queryFromParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
@@ -146,8 +147,6 @@ const TAB_ICONS: Record<Tab, React.ReactNode> = {
   companies: svg(<><rect x="4" y="3" width="10" height="18" rx="1" /><path d="M14 9h6v12h-6M7 7h4M7 11h4M7 15h4" /></>),
   more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
 };
-const TourIcon = () => svg(<><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" /></>);
-const HistoryIcon = () => svg(<><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.3" /><path d="M3.5 3.8v4.5H8M12 7.5V12l3.2 2" /></>);
 /** room the Tour's caption takes at the bottom of a phone's screen (px) */
 const TOUR_CAPTION_H = 200;
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

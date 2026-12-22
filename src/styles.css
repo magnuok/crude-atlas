@@ -843,6 +843,16 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
 /* --- phones: More tab ------------------------------------------------------- */
 .more-tab .app-menu-items { margin-top: 12px; }
+/* Tour and History: ways to see the map, not settings – above the rest of the tab */
+.more-features { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
+.more-feature {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: 4px 8px; padding: 12px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.more-feature .tab-icon { color: var(--accent); }
+.more-feature b { font-size: 16px; }
+.more-feature > span { grid-column: 1 / -1; line-height: 1.35; }
+.more-feature:active { background: var(--hover); }
 
 @media (max-width: 800px) {
   /* next to the globe / locate buttons, above the sheet */
