@@ -21,7 +21,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: test
     if: vars.CF_PAGES_PROJECT == ''
     runs-on: ubuntu-latest
     steps:
@@ -60,6 +64,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   cloudflare:
+    needs: test
     if: vars.CF_PAGES_PROJECT != ''
     runs-on: ubuntu-latest
     environment:

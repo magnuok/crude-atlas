@@ -22,7 +22,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { openRemoteSqlite } from './remote-sqlite.mjs';
 import { regionOfPlace } from './sources.mjs';
-import { dataDir, distKm, makeLog, round, runIfMain, titleCase, writer } from './lib.mjs';
+import { dataDir, distKm, fetchRetry, makeLog, round, runIfMain, titleCase, writer } from './lib.mjs';
 
 const log = makeLog('ogim');
 /** Concept record – always resolves to the newest OGIM version. */
@@ -36,7 +36,7 @@ const MCF_TO_MCM = 0.0283168; // million cubic feet → million m³
 
 async function latestRelease() {
   try {
-    const r = await fetch(CONCEPT, { headers: { 'User-Agent': 'curl/8.5.0' } });
+    const r = await fetchRetry(CONCEPT, { headers: { 'User-Agent': 'curl/8.5.0' } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json();
     const f = j.files?.find((x) => /\.gpkg$/i.test(x.key));

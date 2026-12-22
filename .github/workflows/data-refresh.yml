@@ -3,6 +3,7 @@ name: Refresh data
 # Fetches every source again, builds the vector tiles and publishes a new data version to
 # Cloudflare R2 (scripts/r2.mjs). Nothing is committed: the bucket holds the published versions
 # and the latest accepted snapshots. Setup: docs/DEPLOY.md.
+# A source that fails keeps its previous data and the rest is published – then the run ends red, naming it.
 on:
   schedule:
     - cron: '17 4 3 * *' # 04:17 UTC on the 3rd of every month (Sodir/NSTA/ANP have published the month before last)
@@ -43,7 +44,8 @@ jobs:
       - name: PDF tools
         run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
       # raw downloads (GEM feeds, OGIM tables, ANP CSVs …) – saves time when runs are close together
-      - uses: actions/cache@v4
+      # (restore and save apart: a run that ends red because a source failed keeps its downloads too)
+      - uses: actions/cache/restore@v4
         with:
           path: .cache
           key: data-cache-${{ github.run_id }}
@@ -51,11 +53,23 @@ jobs:
       # start from what is live, so the sanity checks compare against it and failed sources keep it
       - run: node scripts/r2.mjs pull
       - name: Build sources
+        id: sources
         run: |
           node scripts/build.mjs ${{ inputs.sources || 'scheduled' }} --no-tiles ${{ inputs.force && '--force' || '' }} \
-            || echo "::warning::Some sources failed or were rejected – they keep their previous snapshot (see the log)"
+            || { echo "failed=true" >> "$GITHUB_OUTPUT"; echo "::warning::Some sources failed or were rejected – they keep their previous snapshot (see the last step)"; }
+      - uses: actions/cache/save@v4
+        with:
+          path: .cache
+          key: data-cache-${{ github.run_id }}
       - run: npm run data:tiles
       # compares the built data with EIA per country and looks for production counted twice; stops the publish on errors
       - run: node scripts/check-data.mjs ${{ inputs.force && '--force' || '' }}
       - run: node scripts/r2.mjs publish
       - run: node scripts/r2.mjs prune --keep 3
+      # the new version is live; a red run is how anyone gets to know that a source did not make it
+      - name: Report failed sources
+        if: steps.sources.outputs.failed == 'true'
+        run: |
+          node scripts/build.mjs --failures
+          echo "::error::The source build stopped before it could record why – see the Build sources step"
+          exit 1

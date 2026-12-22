@@ -10,6 +10,7 @@ import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basema
 import type { ExtraSource } from '../lib/extras';
 import { registerPmtiles } from '../lib/tiles';
 import { loadCountries, loadCountryOutlines, loadTrade } from '../lib/data';
+import { keepTrying } from '../lib/loadCore.mjs';
 import { countryMetric } from '../lib/energy';
 import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, ViewSource, ViewStats } from '../types';
 import { REGIONS, regionById } from '../config/regions';
@@ -179,6 +180,9 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   // world layer data (independent of the region, so it survives map re-creation)
   const worldCountries = useRef<{ polygons: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; energy: CountriesFile } | null>(null);
   const worldFlowsFuel = useRef<string | null>(null);
+  /** stop the downloads of the world layers still being tried */
+  const stopCountries = useRef(() => {});
+  const stopFlows = useRef(() => {});
   const dashTimer = useRef<number | null>(null);
   // `map.isStyleLoaded()` can still be false inside `style.load` (sprite/glyphs pending),
   // so we track style readiness ourselves to avoid skipping the initial layer setup.
@@ -336,6 +340,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       styleReady.current = false;
       stopDashAnimation();
       stopVesselTimer();
+      stopCountries.current();
+      stopFlows.current();
       map.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -555,16 +561,18 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
         if (polygons.created) polygons.source.setData(worldCountries.current.polygons);
         if (labels.created) labels.source.setData(worldCountries.current.labels);
       } else {
-        Promise.all([loadCountryOutlines(), loadCountries()])
-          .then(([outlines, energy]) => {
+        stopCountries.current();
+        stopCountries.current = keepTrying(() => Promise.all([loadCountryOutlines(), loadCountries()]), {
+          done: ([outlines, energy]) => {
             worldCountries.current = { ...buildCountriesData(outlines, energy), energy };
             if (mapRef.current === map && map.getSource(WORLD_SOURCES.countries)) {
               polygons.source.setData(worldCountries.current.polygons);
               labels.source.setData(worldCountries.current.labels);
               applySelected(map);
             }
-          })
-          .catch((error) => console.error('Unable to load country outlines', error));
+          },
+          failed: (error) => console.error('Unable to load country outlines', error),
+        });
       }
     }
     if (world.flows) {
@@ -573,16 +581,21 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       const key = world.fuel;
       if (worldFlowsFuel.current !== key || flows.created || nodes.created) {
         worldFlowsFuel.current = key;
-        loadTrade()
-          .then((trade) => {
+        stopFlows.current();
+        stopFlows.current = keepTrying(loadTrade, {
+          done: (trade) => {
             if (mapRef.current !== map || worldFlowsFuel.current !== key || !map.getSource(WORLD_SOURCES.flows)) return;
             const data = buildFlowsData(trade, world.fuel);
             flows.source.setData(data.flows);
             nodes.source.setData(data.nodes);
-          })
-          .catch((error) => console.error('Unable to load trade flows', error));
+          },
+          failed: (error) => console.error('Unable to load trade flows', error),
+        });
       }
-    } else worldFlowsFuel.current = null;
+    } else {
+      worldFlowsFuel.current = null;
+      stopFlows.current();
+    }
   }
 
   function startDashAnimation(map: MLMap) {

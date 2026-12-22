@@ -131,6 +131,34 @@
   [
    "us-field-hawkville-austin-chalk-lewis-petro-properties-oil-and-gas-asset",
    "us-field-hawkville-eagleford-shale-lewis-petro-properties-oil-and-gas-asset"
+  ],
+  [
+   "cis-field-russkinskoye",
+   "cis-field-tevlinsko-russkinskoye"
+  ],
+  [
+   "sa-field-castilla-castilla-nueva",
+   "sa-field-castilla-norte-acacias"
+  ],
+  [
+   "sa-field-chichimene-acacias",
+   "sa-field-chichimene-sw-guamal"
+  ],
+  [
+   "us-field-belmont-county-gulfport-appalachia-oil-and-gas-asset",
+   "us-field-belmont-county-gulfport-oil-and-gas-asset"
+  ],
+  [
+   "sa-field-loma-campana",
+   "sa-field-loma-campana-lll"
+  ],
+  [
+   "au-field-goodwyn",
+   "au-field-goodwyn-gh"
+  ],
+  [
+   "cis-field-krapivinskoye-gazprom-neft-oil-and-gas-asset",
+   "cis-field-krapivinskoye-tomskneft-oil-and-gas-asset"
   ]
  ],
  "companyMax": 1.1,

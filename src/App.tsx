@@ -60,6 +60,7 @@ import { loadExtraSources, type ExtraSource } from './lib/extras';
 import { countryName, type CountryOption } from './lib/countryNames';
 import { loadBasins, loadBrowse, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex, type TileProblem } from './lib/tiles';
 import type { BasinsFile } from './map/basins';
+import { keepTrying, loadMap } from './lib/loadCore.mjs';
 import { loadSearchMain, loadSearchMore, searchEntry, type SearchEntry } from './lib/search';
 import { groupOf } from './lib/companyGroups.mjs';
 import { fmt, msm3ToKboed } from './lib/format';
@@ -353,7 +354,7 @@ export default function App() {
   const [tileIndex, setTileIndex] = useState<TileIndex | null>(null);
   const [basins, setBasins] = useState<BasinsFile | null>(null);
   useEffect(() => {
-    if (tileIndex) loadBasins(tileIndex).then(setBasins);
+    if (tileIndex) return keepTrying(() => loadBasins(tileIndex), { done: setBasins });
   }, [tileIndex]);
   const [tileProblem, setTileProblem] = useState<TileProblem | null>(null);
   useEffect(() => {
@@ -385,13 +386,21 @@ export default function App() {
 
   // --- lookups: full properties of the features of a region, fetched when one of them is opened --------
   const loadedLookups = useRef(new Set<string>());
-  const ensureLookups = useCallback((regions: string[], wells = false) => {
+  /** Rejects when a file did not come and is worth another try; the ones that came are in use. */
+  const ensureLookups = useCallback(async (regions: string[], wells = false) => {
     if (!tileIndex) return;
-    const wanted = regions.flatMap((r) => [r, ...(wells ? [`${r}.wells`] : [])]).filter((k) => !loadedLookups.current.has(k) && k in tileIndex.lookupBytes);
+    const loaded = loadedLookups.current;
+    const wanted = regions.flatMap((r) => [r, ...(wells ? [`${r}.wells`] : [])]).filter((k) => !loaded.has(k) && k in tileIndex.lookupBytes);
     if (!wanted.length) return;
-    for (const k of wanted) loadedLookups.current.add(k);
-    Promise.all(wanted.map((k) => loadLookup(tileIndex, k.replace(/\.wells$/, ''), k.endsWith('.wells')))).then((lists) => {
-      for (const list of lists) for (const rec of list) index.current.set(rec.p.id, lookupFeature(rec));
+    const { loaded: lists, error } = await loadMap(wanted, (k) => loadLookup(tileIndex, k.replace(/\.wells$/, ''), k.endsWith('.wells')));
+    if (loadedLookups.current !== loaded) return; // another data version meanwhile
+    // someone else may have asked for the same file and been first
+    const fresh = Object.entries(lists).filter(([k]) => !loaded.has(k));
+    if (fresh.length) {
+      for (const [k, list] of fresh) {
+        loaded.add(k);
+        for (const rec of list) index.current.set(rec.p.id, lookupFeature(rec));
+      }
       setIndexVersion((v) => v + 1);
       if (pendingFly.current && index.current.has(pendingFly.current)) {
         const f = index.current.get(pendingFly.current)!;
@@ -399,10 +408,11 @@ export default function App() {
         // a shared link jumps straight there; later picks fly
         setFlyTo({ bbox: bbox(f.geometry), key: Date.now(), instant: !viewRef.current });
       }
-    });
+    }
+    if (error) throw error;
   }, [tileIndex]);
   useEffect(() => {
-    loadedLookups.current.clear();
+    loadedLookups.current = new Set();
     index.current.clear();
   }, [tileIndex]);
   // the selected feature's region (OGIM / flaring ids: from the clicked props or the search index)
@@ -410,8 +420,10 @@ export default function App() {
     if (!selectedId || !tileIndex) return;
     const well = selectedId.includes('-wellbore-');
     const direct = (clicked.current?.id === selectedId && typeof clicked.current.region === 'string' ? clicked.current.region : null) ?? regionOfId(selectedId);
-    if (direct) ensureLookups([direct], well);
-    else searchEntry(tileIndex, selectedId).then((e) => e && ensureLookups([e.region]));
+    return keepTrying(async () => {
+      const region = direct ?? (await searchEntry(tileIndex, selectedId))?.region;
+      if (region) await ensureLookups([region], well);
+    });
   }, [selectedId, tileIndex, ensureLookups]);
 
   // --- global search index --------------------------------------------------------------------------
@@ -419,16 +431,22 @@ export default function App() {
   const [searchMoreLoading, setSearchMoreLoading] = useState(false);
   const searchEntriesRef = useRef(searchEntries);
   searchEntriesRef.current = searchEntries;
-  const searchRequested = useRef<TileIndex | null>(null);
-  const ensureSearch = useCallback(() => {
-    if (!tileIndex || searchRequested.current === tileIndex) return;
-    searchRequested.current = tileIndex;
+  /** the search box has been used */
+  const [searchWanted, setSearchWanted] = useState(false);
+  useEffect(() => {
+    if (!searchWanted || !tileIndex) return;
+    let active = true;
     setSearchMoreLoading(true);
-    loadSearchMain(tileIndex).then((main) => {
-      setSearchEntries(main);
-      return loadSearchMore(tileIndex).then((more) => setSearchEntries([...main, ...more]));
-    }).finally(() => setSearchMoreLoading(false));
-  }, [tileIndex]);
+    const stop = keepTrying(async () => {
+      const main = await loadSearchMain(tileIndex);
+      if (active) setSearchEntries(main);
+      return [...main, ...(await loadSearchMore(tileIndex))];
+    }, {
+      done: (all) => { setSearchEntries(all); setSearchMoreLoading(false); },
+      failed: (_, again) => { if (!again) setSearchMoreLoading(false); },
+    });
+    return () => { active = false; stop(); };
+  }, [searchWanted, tileIndex]);
   const wells = useMemo(
     () => (mapLayers.visible.wellbores ? [...index.current.values()].map((f) => f.properties as BaseProps).filter((p) => p.kind === 'wellbore') : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -436,10 +454,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    let active = true;
-    Promise.all(ALL_REGION_IDS.map((id) => loadSummary(id).then((s) => [id, s] as const).catch(() => null)))
-      .then((list) => { if (active) setSummaries(Object.fromEntries(list.filter((x): x is readonly [string, Summary] => !!x))); });
-    return () => { active = false; };
+    return keepLoadingRegions(loadSummary, setSummaries);
   }, [dataVersion]);
 
   /** the map shows only some countries (Layers → Filters) */
@@ -456,7 +471,7 @@ export default function App() {
   const browseWanted = statusWantsRows || full || !!browseList || !!report || snapWanted || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
   useEffect(() => {
     if (!browseWanted || !tileIndex || browseFile) return;
-    loadBrowse(tileIndex).then((f) => setBrowseFile(f ?? 'missing'));
+    return keepTrying(() => loadBrowse(tileIndex), { done: (f) => setBrowseFile(f ?? 'missing'), failed: (_, again) => { if (!again) setBrowseFile('missing'); } });
   }, [browseWanted, tileIndex, browseFile]);
   useEffect(() => setBrowseFile(null), [tileIndex]);
 
@@ -464,10 +479,7 @@ export default function App() {
   const companiesWanted = tab === 'companies' || !!companyId || browseList?.what === 'companies' || (tab === 'mine' && minesHas('company'));
   useEffect(() => {
     if (!companiesWanted) return;
-    let active = true;
-    Promise.all(ALL_REGION_IDS.map((id) => loadCompanies(id).then((c) => [id, c] as const).catch(() => null)))
-      .then((list) => { if (active) setCompanyFiles(Object.fromEntries(list.filter((x): x is readonly [string, CompaniesFile] => !!x))); });
-    return () => { active = false; };
+    return keepLoadingRegions(loadCompanies, setCompanyFiles);
   }, [dataVersion, companiesWanted]);
   const allCompanies = useMemo(() => (companyFiles ? mergeCompanies(Object.values(companyFiles)) : null), [companyFiles]);
 
@@ -513,13 +525,14 @@ export default function App() {
   }, [allCompanies, place.where, placeFields, browseFile]);
 
   useEffect(() => {
-    loadCountries()
-      .then((data) => { setCountryData(data); setCountryDataError(null); })
-      .catch((error) => {
+    return keepTrying(loadCountries, {
+      done: (data) => { setCountryData(data); setCountryDataError(null); },
+      failed: (error, again) => {
         console.error('Unable to load country energy data', error);
         setCountryData(null);
-        setCountryDataError('Country energy data could not be loaded. Refresh the data snapshot and try again.');
-      });
+        setCountryDataError(`Country energy data could not be loaded. ${again ? 'Trying again …' : 'Refresh the data snapshot and try again.'}`);
+      },
+    });
   }, [dataVersion]);
 
   const onDataRefreshed = useCallback((sources: string[]) => {
@@ -638,17 +651,18 @@ export default function App() {
   useEffect(() => {
     // the timeline, or a country report's production history
     if ((!historyOn && reportKey?.kind !== 'country') || historyData) return;
-    loadHistory()
-      .then((data) => {
+    return keepTrying(loadHistory, {
+      done: (data) => {
         setHistoryData(data);
         setHistoryError(null);
         // first time the timeline opens: the story is global, so start from the whole world
         if (historyOn) setFlyTo(worldFly());
-      })
-      .catch((error) => {
+      },
+      failed: (error, again) => {
         console.error('Unable to load history data', error);
-        setHistoryError('Historical production data could not be loaded. Run `npm run fetch:history` and try again.');
-      });
+        setHistoryError(`Historical production data could not be loaded. ${again ? 'Trying again …' : 'Run `npm run fetch:history` and try again.'}`);
+      },
+    });
   }, [historyOn, historyData, reportKey?.kind]);
   const timelineFrom = Math.min(FIRST_EVENT_YEAR, historyData?.from ?? FIRST_EVENT_YEAR);
   const timelineTo = historyData?.to ?? new Date().getFullYear();
@@ -861,7 +875,7 @@ export default function App() {
       limitSheet('half');
       const fly = (e?: SearchEntry) => { if (e) setFlyTo({ bbox: e.bbox, key: Date.now() }); };
       if (entry) fly(entry);
-      else if (tileIndex) searchEntry(tileIndex, id).then(fly);
+      else if (tileIndex) searchEntry(tileIndex, id).then(fly).catch(() => undefined);
     },
     [setPanelOpen, limitSheet, tileIndex],
   );
@@ -1439,8 +1453,8 @@ export default function App() {
           jumps={jumps}
           onJump={(j) => { setBrowse(null); setPlace(`b:${j.id}`); }}
           onFocus={() => {
-            ensureSearch();
-            if (mapLayers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true);
+            setSearchWanted(true);
+            if (mapLayers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true).catch(() => undefined);
           }}
         />
         <LensChips state={layers} onLens={setLens} />
@@ -1871,4 +1885,15 @@ function circleBbox(lon: number, lat: number, km: number): [number, number, numb
   const dLat = km / 110.574;
   const dLon = km / (111.32 * Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
   return [lon - dLon, lat - dLat, lon + dLon, lat + dLat];
+}
+
+/** Loads a file of every region and keeps asking for those that did not come; `use` gets what there is so far. Returns the stop function. */
+function keepLoadingRegions<T>(load: (region: string) => Promise<T>, use: (files: Record<string, T>) => void): () => void {
+  let active = true;
+  const stop = keepTrying(async () => {
+    const { loaded, error } = await loadMap(ALL_REGION_IDS, load);
+    if (active) use(loaded);
+    if (error) throw error;
+  });
+  return () => { active = false; stop(); };
 }

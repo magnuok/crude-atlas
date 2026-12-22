@@ -4,6 +4,7 @@ import { extraSource } from '../lib/extras';
 import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS } from '../config/colors';
 import { regionById } from '../config/regions';
 import { loadFieldDetail } from '../lib/data';
+import { keepTrying } from '../lib/loadCore.mjs';
 import { fmt, msm3ToKboed, nice, niceName, niceOperator } from '../lib/format';
 import type { BaseProps, FieldDetail } from '../types';
 import ProductionChart from './ProductionChart';
@@ -125,13 +126,14 @@ const FACILITIES_SHOWN = 8;
 
 function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: boolean; p: BaseProps; region: string; index: Props['index']; onPick: Props['onPick']; onPickCompany: Props['onPickCompany'] }) {
   const [d, setD] = useState<FieldDetail | null>(null);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [allFacilities, setAllFacilities] = useState(false);
   useEffect(() => {
     setD(null);
-    setErr(false);
+    setErr(null);
     setAllFacilities(false);
-    if (p.npdid) loadFieldDetail(region, p.npdid).then(setD).catch(() => setErr(true));
+    const id = p.npdid;
+    if (id) return keepTrying(() => loadFieldDetail(region, id), { done: setD, failed: (_, again) => setErr(`Could not load details.${again ? ' Trying again …' : ''}`) });
   }, [p.npdid, region]);
 
   const facilities = [...index.values()]
@@ -157,7 +159,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
       </div>
 
       <h3>Production</h3>
-      {d ? <ProductionChart series={d.production} height={wide ? 300 : 200} /> : err ? <div className="muted small">Could not load details.</div> : <Skeleton h={200} />}
+      {d ? <ProductionChart series={d.production} height={wide ? 300 : 200} /> : err ? <div className="muted small">{err}</div> : <Skeleton h={200} />}
       {d?.note ? <p className="muted small">{d.note}</p> : null}
       </div>
       <div>
@@ -290,7 +292,8 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
   const [d, setD] = useState<FieldDetail | null>(null);
   useEffect(() => {
     setD(null);
-    if (parent?.npdid) loadFieldDetail(region, parent.npdid).then(setD).catch(() => {});
+    const id = parent?.npdid;
+    if (id) return keepTrying(() => loadFieldDetail(region, id), { done: setD });
   }, [parent?.npdid, region]);
 
   return (

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, errorsIn, report, snapshotProblems } from './checkCore.mjs';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
 const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
@@ -150,4 +150,14 @@ test('checkCompanyCountries: a country whose field estimates are an accepted dev
   const out = checkCompanyCountries([{ name: 'CNPC', byCountry: new Map([['SS', 276]]) }], new Map([['SS', 140]]), { max: 1.1, known: new Map([['SS', 'estimates from before the war']]) });
   assert.equal(out[0].level, 'known');
   assert.match(out[0].text, /before the war/);
+});
+
+test('failedSources: the sources whose last build failed, why, and how old their data is', () => {
+  const lines = failedSources({ sources: {
+    no: { fetchedAt: '2026-12-22T18:00:00Z' },
+    uk: { fetchedAt: '2026-12-13T08:00:00Z', lastError: { at: '2026-12-22T18:35:00Z', message: 'sanity check failed:\ncutoff went back' } },
+    new: { lastError: { at: '2026-12-22T18:35:00Z', message: 'fetch failed' } },
+  } });
+  assert.deepEqual(lines, ['uk: sanity check failed: cutoff went back (keeps its data from 2026-12-13)', 'new: fetch failed (has no data)']);
+  assert.deepEqual(failedSources({ sources: {} }), []);
 });

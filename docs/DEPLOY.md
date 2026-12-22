@@ -9,6 +9,9 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
   latest accepted snapshots from the bucket, rebuilds every source (a failing or suspicious source keeps its
   previous data), builds the vector tiles and uploads a new version folder; `current.json` is switched last,
   so the app never sees a half-uploaded version. The three newest versions are kept.
+  When a source failed, the new version is still published, but the run ends **red** and its last step names the
+  source, the reason and how old its data is. A source rejected by the sanity checks although its new data is right
+  (look first): run the workflow with that source alone in `sources` and `force` on.
 * **App**: built with `VITE_DATA_URL=<public bucket URL>` it contains no data (~2 MB) and reads
   `<VITE_DATA_URL>/current.json` at start-up. Without `VITE_DATA_URL` (local development, forks) it uses
   `public/data` as before.
@@ -215,7 +218,8 @@ settings above plus at least one AIS source:
 | Secret | `BARENTSWATCH_CLIENT_SECRET` | the secret of that client |
 | Variable (optional) | `AIS_MINUTES` | minutes to listen to aisstream.io per run (default 4) |
 
-Without an AIS source the workflow skips (a few seconds).
+Without an AIS source the workflow skips (a few seconds). When no source delivers anything, the run fails and the
+published files stay as they are, so the app's "AIS … ago" keeps telling how old the positions really are.
 
 **Free-tier budget.** Actions are free for public repositories – then the workflow runs hourly. GitHub Free includes
 2 000 Actions minutes a month for private repositories, every job rounded up to whole minutes; a private repository

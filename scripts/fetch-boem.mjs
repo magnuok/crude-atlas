@@ -28,7 +28,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fieldPoints, last12Of, makeLog, monthIndex, round, runIfMain,
+  areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fetchRetry, fieldPoints, last12Of, makeLog, monthIndex, round, runIfMain,
   titleCase, writer, yearlyTotals,
 } from './lib.mjs';
 import { zipEntries } from './xlsx.mjs';
@@ -207,7 +207,7 @@ export async function build() {
   log(`block polygons: ${blockGeom.size}`);
 
   // ---- production (OGOR-A) --------------------------------------------------------------------
-  const page = (await (await fetch(`${BASE}/Main/OGOR-A.aspx`, { headers: UA })).text().catch(() => ''));
+  const page = (await (await fetchRetry(`${BASE}/Main/OGOR-A.aspx`, { headers: UA })).text().catch(() => ''));
   // the current year's file exists before the page links it
   const files = [...new Set([...page.matchAll(/\/Production\/Files\/ogora[\d-]+delimit\.zip/g)].map((m) => m[0]).concat(`/Production/Files/ogora${THIS_YEAR}delimit.zip`))];
   if (files.length < 20) throw new Error(`only ${files.length} OGOR-A files found on ${BASE}/Main/OGOR-A.aspx – page changed?`);

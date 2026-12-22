@@ -20,7 +20,15 @@ export async function openRemoteSqlite(url, { log = () => {}, concurrency = 3, m
 
   async function range(start, end) {
     for (let attempt = 1; ; attempt++) {
-      const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}`, 'User-Agent': UA } });
+      let r;
+      try {
+        r = await fetch(url, { headers: { Range: `bytes=${start}-${end}`, 'User-Agent': UA } });
+      } catch (e) {
+        if (attempt >= 4) throw e;
+        log(`${e.message} – trying again`);
+        await new Promise((res) => setTimeout(res, 2000 * attempt));
+        continue;
+      }
       if (r.status === 206) {
         const buf = Buffer.from(await r.arrayBuffer());
         requests++;

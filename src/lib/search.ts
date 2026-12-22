@@ -7,6 +7,7 @@
  * the search box gets focus; search-more.json (platforms, pipelines, flares) follows right after.
  */
 import { DATA_BASE } from '../config/regions';
+import { createLoader } from './loadCore.mjs';
 import type { TileIndex } from './tiles';
 
 /** [id, name, kind, region(s), bbox ([lon, lat] for points), country, subtitle, weight, layer source?] */
@@ -45,20 +46,11 @@ const toEntry = ([id, name, kind, region, b, country, sub, weight, src]: Row): S
   key: norm(name),
 });
 
-const files = new Map<string, Promise<SearchEntry[]>>();
+const loadFile = createLoader();
+/** Empty when the data has no such file; rejects when it cannot be had. */
 function load(index: TileIndex, part: 'search' | 'search-more'): Promise<SearchEntry[]> {
   if (!(part in index.lookupBytes)) return Promise.resolve([]);
-  const url = `${DATA_BASE}/tiles/lookup/${part}.json?v=${index.version}`;
-  if (!files.has(url)) {
-    files.set(
-      url,
-      fetch(url)
-        .then((r) => (r.ok ? (r.json() as Promise<Row[]>) : []))
-        .then((rows) => rows.map(toEntry))
-        .catch(() => []),
-    );
-  }
-  return files.get(url)!;
+  return loadFile(`${DATA_BASE}/tiles/lookup/${part}.json?v=${index.version}`, undefined, (rows: Row[]) => rows.map(toEntry));
 }
 
 /** Fields, discoveries, licences and companies. */

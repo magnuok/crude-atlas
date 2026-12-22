@@ -22,6 +22,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { csvLine } from './bcer.mjs';
+import { fetchRetry } from './lib.mjs';
 
 export const PAGE = 'https://www.datos.gob.mx/dataset/produccion_hidrocarburos_2026';
 const CACHE = path.resolve('.cache/mx');
@@ -109,12 +110,12 @@ export async function senerProduction({ log } = {}) {
   await mkdir(CACHE, { recursive: true });
   const refused = [];
   try {
-    const r = await fetch(PAGE, { headers: UA });
+    const r = await fetchRetry(PAGE, { headers: UA });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     for (const url of csvLinks(await r.text())) {
       const file = path.join(CACHE, path.basename(new URL(url).pathname));
       if (existsSync(file)) continue;
-      const d = await fetch(url, { headers: UA }).catch((e) => ({ ok: false, status: e.message }));
+      const d = await fetchRetry(url, { headers: UA }).catch((e) => ({ ok: false, status: e.message }));
       const body = d.ok ? await d.text() : '';
       if (!d.ok || !/tipo_contractual/.test(body.slice(0, 200))) {
         refused.push(path.basename(file));

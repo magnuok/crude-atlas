@@ -12,7 +12,7 @@
  */
 import { mkdir, rm } from 'node:fs/promises';
 import {
-  arcgisQuery, areaKm2, buildCompanies, compactProduction, dataDir, facilityCategory, fc, feature, fieldPoints, group, iso, last12Of,
+  arcgisQuery, areaKm2, buildCompanies, compactProduction, dataDir, facilityCategory, fc, feature, fetchRetry, fieldPoints, group, iso, last12Of,
   makeLog, monthIndex, num, parseCsv, round, runIfMain, titleCase, writer, yearlyTotals,
 } from './lib.mjs';
 
@@ -28,7 +28,7 @@ const write = writer(OUT);
 const query = (layerId, opts = {}) => arcgisQuery(`${FS}/${layerId}`, { ...opts, log });
 
 async function getCsv(table) {
-  const r = await fetch(FACTPAGES_CSV(table));
+  const r = await fetchRetry(FACTPAGES_CSV(table));
   if (!r.ok) throw new Error(`CSV ${table}: HTTP ${r.status}`);
   const text = (await r.text()).replace(/^\uFEFF/, '');
   const rows = parseCsv(text);

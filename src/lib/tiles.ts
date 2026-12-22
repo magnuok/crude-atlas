@@ -11,7 +11,7 @@
 import maplibregl from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import { DATA_BASE, DATA_URL } from '../config/regions';
-import { fetchRetry } from './fetchRetry';
+import { createLoader, fetchRetry } from './loadCore.mjs';
 import type { BasinsFile } from '../map/basins';
 
 export interface TileIndex {
@@ -63,14 +63,14 @@ export interface LookupRecord {
   b: [number, number, number, number];
 }
 
-const cache = new Map<string, Promise<LookupRecord[]>>();
-/** Lookup records of one region (`wells` = the separate wellbore file). Empty when the file is missing. */
+/** Every lookup file, downloaded once; the version in the URL keeps builds apart. Rejects when a file cannot be had. */
+const load = createLoader();
+const lookupUrl = (index: TileIndex, name: string) => `${DATA_BASE}/tiles/lookup/${name}.json?v=${index.version}`;
+
+/** Lookup records of one region (`wells` = the separate wellbore file). Empty when the data has no such file. */
 export function loadLookup(index: TileIndex, region: string, wells = false): Promise<LookupRecord[]> {
   const name = `${region}${wells ? '.wells' : ''}`;
-  if (!(name in index.lookupBytes)) return Promise.resolve([]);
-  const url = `${DATA_BASE}/tiles/lookup/${name}.json?v=${index.version}`;
-  if (!cache.has(url)) cache.set(url, fetch(url).then((r) => (r.ok ? (r.json() as Promise<LookupRecord[]>) : [])).catch(() => []));
-  return cache.get(url)!;
+  return name in index.lookupBytes ? load(lookupUrl(index, name)) : Promise.resolve([]);
 }
 
 /** A lookup record as a GeoJSON feature whose geometry is its bounding box (enough for fly-to). */
@@ -85,16 +85,10 @@ export function lookupFeature({ p, b }: LookupRecord): GeoJSON.Feature {
 
 /** The big producing basins with their summed production (tiles/lookup/basins.json, a few kB). Null for data built before basins existed. */
 export function loadBasins(index: TileIndex): Promise<BasinsFile | null> {
-  if (!('basins' in index.lookupBytes)) return Promise.resolve(null);
-  return fetch(`${DATA_BASE}/tiles/lookup/basins.json?v=${index.version}`)
-    .then((r) => (r.ok ? (r.json() as Promise<BasinsFile>) : null))
-    .catch(() => null);
+  return 'basins' in index.lookupBytes ? load(lookupUrl(index, 'basins')) : Promise.resolve(null);
 }
 
 /** Rows of the Explore lists (tiles/lookup/browse.json, ~1 MB compressed) – fetched when a list is first opened. Null for older data. */
 export function loadBrowse(index: TileIndex): Promise<import('./browseCore.mjs').BrowseFile | null> {
-  if (!('browse' in index.lookupBytes)) return Promise.resolve(null);
-  return fetch(`${DATA_BASE}/tiles/lookup/browse.json?v=${index.version}`)
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
+  return 'browse' in index.lookupBytes ? load(lookupUrl(index, 'browse')) : Promise.resolve(null);
 }
