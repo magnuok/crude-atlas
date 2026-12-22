@@ -48,3 +48,19 @@ test('a project and its fields, and two listings of one field, count once', () =
 test('no field is a part twice', () => {
   assert.equal(new Set(OVERLAPS.map((o) => o.part)).size, OVERLAPS.length);
 });
+
+test('a project, block or company-wide entry counts once, not again as its fields', () => {
+  const cases = {
+    'asia-field-daqing': ['asia-field-saertu', 'asia-field-xingshugang', 'asia-field-lamadian', 'asia-field-qingshen'],
+    'asia-field-qinghai': ['asia-field-sebei', 'asia-field-sebei-1', 'asia-field-sebei-2', 'asia-field-tainan'],
+    'cis-field-sakhalin-2': ['cis-field-lunskoye', 'cis-field-piltun-astokhskoye'],
+    'me-field-greater-burgan': ['me-field-magwa'],
+    'me-field-missan': ['me-field-fakkah', 'me-field-abu-gharb'],
+    // the concession's figure is an owner's share; its field carries the block's whole output
+    'me-field-safah-wadi-latham': ['me-field-suneinah-oil-and-gas-concession'],
+  };
+  for (const [of, fields] of Object.entries(cases)) {
+    const parts = fieldParts([of, ...fields].map((id, i) => pt(id, `${id} ${i}`, 10, 52 + i, 46)));
+    assert.deepEqual([...parts].sort(), fields.map((f) => [f, of]).sort(), of);
+  }
+});

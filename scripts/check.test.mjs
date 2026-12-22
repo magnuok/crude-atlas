@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
 const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
@@ -160,4 +160,49 @@ test('failedSources: the sources whose last build failed, why, and how old their
   } });
   assert.deepEqual(lines, ['uk: sanity check failed: cutoff went back (keeps its data from 2026-12-13)', 'new: fetch failed (has no data)']);
   assert.deepEqual(failedSources({ sources: {} }), []);
+});
+
+const unit = (id, fullName, oe12, extra = {}) => ({ id, name: fullName.replace(/ (Oil|Gas).*/, ''), fullName, country: 'CN', region: 'asia', operator: 'Daqing Oilfield', oe12, oil12: oe12, gas12: 0, lon: 125, lat: 46, ...extra });
+const project = unit('p', 'Daqing Oil and Gas Project (Heilongjiang, China)', 40);
+const pairs = (rows, o) => wholeCandidates(rows, o).map((c) => [c.whole.id, c.part.id]);
+
+test('a producing field close to a project of the same operator may be counted inside it, whatever its name', () => {
+  assert.deepEqual(pairs([project, unit('f', 'Lamadian Oil Field (Heilongjiang, China)', 4)]), [['p', 'f']]);
+  for (const kind of ['Complex', 'Block', 'Concession', 'Permit']) assert.equal(pairs([{ ...project, fullName: `Somewhere Oil and Gas ${kind} (China)` }, unit('f', 'Lamadian Oil Field (China)', 4)]).length, 1, kind);
+});
+
+test('fields of another operator or country, far away, tiny or of the other product are not inside the project', () => {
+  const f = (extra, oe12 = 4) => pairs([project, unit('f', 'Lamadian Oil Field (China)', oe12, extra)]).length;
+  assert.equal(f({ operator: 'Sinopec' }), 0);
+  assert.equal(f({ operator: null }), 0);
+  assert.equal(f({ country: 'RU' }), 0);
+  assert.equal(f({ lon: 135 }), 0);
+  assert.equal(f({}, 0.1), 0);
+  assert.equal(f({ oil12: 0, gas12: 4 }), 0); // the project's figure is oil only: this gas is not in it
+  assert.equal(pairs([unit('a', 'A Oil Field (China)', 9), unit('b', 'B Oil Field (Block 9, China)', 4)]).length, 0); // no project in the name itself
+});
+
+test('two projects side by side are reported once', () => {
+  assert.equal(pairs([project, { ...project, id: 'q', fullName: 'Jilin Oil Project (China)', oe12: 5, oil12: 5 }]).length, 1);
+});
+
+test('fields reviewed as separate from a project are not reported again; a new one is', () => {
+  const rows = [project, unit('f', 'Lamadian Oil Field (China)', 4), unit('g', 'Gulong Oil Field (China)', 4)];
+  assert.deepEqual(pairs(rows, { separate: { p: { why: 'x', fields: ['f'] } } }), [['p', 'g']]);
+  assert.deepEqual(pairs([project, unit('f', 'Lamadian Oil Field (China)', 4)], { separate: { f: { why: 'x', fields: ['p'] } } }), []); // either way round
+});
+
+test('pairs already reviewed as distinct fields, and countries whose official total is spread over the fields, are left out', () => {
+  const rows = [project, unit('f', 'Lamadian Oil Field (China)', 4)];
+  assert.deepEqual(pairs(rows, { reviewed: [['f', 'p']] }), []);
+  assert.deepEqual(pairs(rows, { allocated: ['CN'] }), []);
+});
+
+test('a big unreviewed field near a project asks for a review but does not stop the publish', () => {
+  const [big] = checkWholes(wholeCandidates([project, unit('f', 'Lamadian Oil Field (China)', 10)]), { reviewKboed: 100 });
+  assert.equal(big.level, 'review');
+  assert.match(big.text, /overlaps\.mjs/);
+  assert.equal(errorsIn([big]), 0);
+  assert.match(report([big], {}), /### To review/);
+  assert.equal(checkWholes(wholeCandidates([project, unit('f', 'Lamadian Oil Field (China)', 2)]), { reviewKboed: 100 })[0].level, 'warning');
 });

@@ -4,6 +4,8 @@
  *  - production of the world and of every producing country against EIA (countries.json), with the known
  *    deviations accepted in scripts/data-check-baseline.json, each with its reason;
  *  - look-alike producing fields that may be one production listed twice (new sources, renamed units);
+ *  - fields that may be counted inside a project, complex or block of the same operator (projects GEM adds, or
+ *    fields that get their first estimate);
  *  - curated overlaps (scripts/overlaps.mjs) whose ids are gone;
  *  - fields with production but no country;
  *  - refinery capacity per country against an approximate reference, capacities no plant has, companies with more
@@ -12,10 +14,12 @@
  * public/data/check.json. Exits 1 on errors, so the workflow does not publish – unless --force.
  *
  *   node scripts/check-data.mjs [--data public/data] [--force]
+ *   node scripts/check-data.mjs --reviews   the last check's findings to review: exits 1 when there are any (the
+ *                                           workflow's last step, after the publish)
  */
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkShares, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report } from './checkCore.mjs';
+import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkShares, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
 import { ISO3 } from './iso3166.mjs';
 import { missingOverlaps } from './overlaps.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
@@ -27,6 +31,12 @@ const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : unde
 const DATA = path.resolve(opt('--data') ?? 'public/data');
 const FORCE = args.includes('--force');
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
+if (args.includes('--reviews')) {
+  const { findings: last } = await readJson(path.join(DATA, 'check.json'));
+  const open = last.filter((f) => f.level === 'review');
+  for (const f of open) console.log(`::error title=Possibly counted twice::${f.text}`);
+  process.exit(open.length ? 1 : 0);
+}
 // regions from an authority's own field register (Sodir, NSTA, ANP …): two of their fields are never one field
 const registers = Object.values(SOURCES).filter((s) => s.kind === 'region' && !s.script.includes('fetch-gem')).flatMap((s) => s.outputs);
 
@@ -42,7 +52,7 @@ const reference = energy.countries;
 const ids = new Set();
 const countryOf = new Map(); // field id → country (parts of other fields too: companies list them)
 let stale = 0, counted = 0;
-const listed = new Set(rows.map((r) => r.id));
+const listed = new Map(rows.map((r) => [r.id, r]));
 for (const region of index.regions) {
   const records = await readJson(path.join(DATA, 'tiles/lookup', `${region}.json`)).catch(() => []);
   for (const { p } of records) {
@@ -50,6 +60,8 @@ for (const region of index.regions) {
     ids.add(p.id);
     countryOf.set(p.id, p.country);
     if (!listed.has(p.id) || !(Number(p.oe12) > 0)) continue;
+    // what the browse rows leave out and wholeCandidates needs
+    Object.assign(listed.get(p.id), { fullName: p.fullName, operator: p.operator, oil12: p.oil12, gas12: p.gas12 });
     counted += Number(p.oe12);
     if (p.prodYear && p.prodYear <= baseline.staleYear) stale += Number(p.oe12);
   }
@@ -98,6 +110,7 @@ const findings = [
   ...rows.filter((r) => r.oe12 != null && !(Number(r.oe12) >= 0)).map((r) => ({ level: 'error', code: 'bad-number', text: `${r.name} (${r.id}): production ${r.oe12}` })),
   ...checkCountries(ours, ref, baseline),
   ...checkDuplicates(duplicateCandidates(rows, { reviewed: baseline.distinct, registers }), { errorKboed: baseline.duplicateErrorKboed }),
+  ...checkWholes(wholeCandidates(producing.filter((r) => !registers.includes(r.region)), { separate: baseline.separate, reviewed: baseline.distinct, allocated: Object.keys(baseline.allocated ?? {}) }), { reviewKboed: baseline.duplicateErrorKboed }),
   ...checkRefineries(facilities, baseline.refineries),
   ...checkFacilityCaps(facilities),
   ...checkCompanyCountries([...groups.values()], officialKboed, { max: baseline.companyMax, known: new Map(Object.entries(baseline.countries).filter(([iso3]) => iso2Of.has(iso3)).map(([iso3, k]) => [iso2Of.get(iso3), k.why])) }),

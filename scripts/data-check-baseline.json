@@ -5,7 +5,8 @@
   1.5
  ],
  "minMboed": 0.1,
- "world": 0.1,
+ "aboutWorld": "The fields add up to less than EIA's world: GEM lacks estimates in the countries below (UAE, Turkmenistan, Malaysia …) and most small US fields. 0.10 held only while projects and their own fields were both counted",
+ "world": 0.13,
  "staleYear": 2019,
  "duplicateErrorKboed": 100,
  "countries": {
@@ -20,8 +21,8 @@
    "why": "GEM has estimates for only some of the producing fields"
   },
   "GAB": {
-   "min": 0,
-   "max": 0.15,
+   "min": 0.32,
+   "max": 0.54,
    "why": "GEM has estimates for only some of the producing fields"
   },
   "GNQ": {
@@ -32,6 +33,11 @@
   "MMR": {
    "min": 0.44,
    "max": 0.74,
+   "why": "GEM has estimates for only some of the producing fields"
+  },
+  "MYS": {
+   "min": 0.47,
+   "max": 0.79,
    "why": "GEM has estimates for only some of the producing fields"
   },
   "PNG": {
@@ -145,10 +151,6 @@
    "sa-field-chichimene-sw-guamal"
   ],
   [
-   "us-field-belmont-county-gulfport-appalachia-oil-and-gas-asset",
-   "us-field-belmont-county-gulfport-oil-and-gas-asset"
-  ],
-  [
    "sa-field-loma-campana",
    "sa-field-loma-campana-lll"
   ],
@@ -161,6 +163,216 @@
    "cis-field-krapivinskoye-tomskneft-oil-and-gas-asset"
   ]
  ],
+ "separate": {
+  "me-field-ghawar": {
+   "why": "fields of their own beside Ghawar",
+   "fields": [
+    "me-field-abqaiq",
+    "me-field-harmaliyah",
+    "me-field-khurais"
+   ]
+  },
+  "me-field-greater-burgan": {
+   "why": "Kuwait Oil Company's other fields; Greater Burgan is Burgan, Magwa and Ahmadi",
+   "fields": [
+    "me-field-abdalli",
+    "me-field-bahrah",
+    "me-field-dharif",
+    "me-field-minagish",
+    "me-field-ratqa-lower-fars",
+    "me-field-raudhatain",
+    "me-field-sabriya",
+    "me-field-umm-gudair",
+    "me-field-umm-niqa"
+   ]
+  },
+  "me-field-north-field": {
+   "why": "QatarEnergy's oil fields, not part of the North Field",
+   "fields": [
+    "me-field-idd-el-shargi-north-dome-isnd",
+    "me-field-maydan-mahzam"
+   ]
+  },
+  "me-field-ahvaz": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "me-field-abteymour",
+    "me-field-mansouri"
+   ]
+  },
+  "me-field-azadegan": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "me-field-darquain",
+    "me-field-sepehr-jufair",
+    "me-field-yadavaran",
+    "me-field-yaran-joint"
+   ]
+  },
+  "me-field-sepehr-jufair": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "me-field-darquain",
+    "me-field-yadavaran",
+    "me-field-yaran-joint"
+   ]
+  },
+  "me-field-yaran-joint": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "me-field-darquain",
+    "me-field-yadavaran"
+   ]
+  },
+  "me-field-mabrouk-l100000312553": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "me-field-bahja-north-and-south"
+   ]
+  },
+  "me-field-rabab-harweel-integrated": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "me-field-marmul"
+   ]
+  },
+  "me-field-yibal-khuff": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "me-field-fahud",
+    "me-field-kauther-fakhr"
+   ]
+  },
+  "cis-field-tengiz": {
+   "why": "Tengizchevroil's second field: the 311 million barrels it reported for 2025 are more than GEM's 286 for Tengiz, so Korolevskoye is not in that figure",
+   "fields": [
+    "cis-field-korolevskoye"
+   ]
+  },
+  "asia-field-sulige": {
+   "why": "other gas fields of PetroChina Changqing",
+   "fields": [
+    "asia-field-changbei-tight-i-gas-phase",
+    "asia-field-yulin"
+   ]
+  },
+  "asia-field-anyue": {
+   "why": "other Sichuan gas fields of PetroChina",
+   "fields": [
+    "asia-field-guang-an",
+    "asia-field-tianfu-tight",
+    "asia-field-weiyuan-shale"
+   ]
+  },
+  "asia-field-huabei": {
+   "why": "two regional companies of PetroChina",
+   "fields": [
+    "asia-field-dagang"
+   ]
+  },
+  "asia-field-bozhong-34-2-4-adjustment": {
+   "why": "other Bohai Bay fields of CNOOC",
+   "fields": [
+    "asia-field-caofeidian-11-1-11-2",
+    "asia-field-caofeidian-6-4",
+    "asia-field-kenli-6-1",
+    "asia-field-qinhuangdao-32-6"
+   ]
+  },
+  "asia-field-kenli-6-1": {
+   "why": "another Bohai Bay field of CNOOC",
+   "fields": [
+    "asia-field-caofeidian-11-1-11-2"
+   ]
+  },
+  "asia-field-enping-15-1": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "asia-field-enping-23-1"
+   ]
+  },
+  "asia-field-mumbai-high": {
+   "why": "ONGC's other fields off Mumbai",
+   "fields": [
+    "asia-field-bassein-satellite",
+    "asia-field-d-1",
+    "asia-field-panna-mukta"
+   ]
+  },
+  "asia-field-bassein-satellite": {
+   "why": "ONGC's other fields off Mumbai",
+   "fields": [
+    "asia-field-heera-neelam",
+    "asia-field-panna-mukta"
+   ]
+  },
+  "asia-field-heera-neelam": {
+   "why": "another field off Mumbai",
+   "fields": [
+    "asia-field-panna-mukta"
+   ]
+  },
+  "asia-field-mehsana-oil-and-gas-block": {
+   "why": "two of ONGC's Gujarat assets",
+   "fields": [
+    "asia-field-ahmedabad-oil-and-gas-block"
+   ]
+  },
+  "asia-field-greater-hapjan": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "asia-field-greater-chandmari"
+   ]
+  },
+  "asia-field-mahakam-block": {
+   "why": "the neighbouring block",
+   "fields": [
+    "asia-field-sanga-sanga-block"
+   ]
+  },
+  "asia-field-muara-bakau-block": {
+   "why": "in the East Sepinggan block",
+   "fields": [
+    "asia-field-merakes"
+   ]
+  },
+  "asia-field-mlng-dua": {
+   "why": "fields of the MLNG Train 9 supply, not of MLNG Dua",
+   "fields": [
+    "asia-field-kasawari",
+    "asia-field-nc3"
+   ]
+  },
+  "asia-field-champion": {
+   "why": "other fields of the same operator, not part of the project",
+   "fields": [
+    "asia-field-seria"
+   ]
+  },
+  "au-field-gorgon-l100000313066": {
+   "why": "Chevron's other LNG project",
+   "fields": [
+    "au-field-wheatstone-iago"
+   ]
+  },
+  "sa-field-itt-oil-block": {
+   "why": "in Block 12",
+   "fields": [
+    "sa-field-eden-yuturi"
+   ]
+  },
+  "af-field-utorogu-ughelli": {
+   "why": "another block (Jones Creek); no source found that has Ughelli East in the project's figure",
+   "fields": [
+    "af-field-jones-creek",
+    "af-field-ughelli-east"
+   ]
+  }
+ },
+ "allocated": {
+  "AO": "EIA's total for the country, spread over the EITI's blocks and their fields",
+  "TT": "the MEEI's production per company, spread over its fields"
+ },
  "companyMax": 1.1,
  "refineries": {
   "about": "Approximate crude distillation capacity per country, thousand barrels a day (rounded, 2024–2025; public industry statistics). Only for spotting errors in OGIM's refinery list – not shown in the app.",
