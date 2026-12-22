@@ -205,7 +205,8 @@ A new data build has a new version, so cached tiles are never mixed with newer d
 
 **Published data lives in Cloudflare R2** (see [docs/DEPLOY.md](docs/DEPLOY.md)): a monthly GitHub Action
 rebuilds every source, the tiles and uploads a new version folder; an app built with `VITE_DATA_URL` reads
-`current.json` from the bucket and ships without data (~2 MB). Without `VITE_DATA_URL` the app uses `public/data`.
+`current.json` from the bucket and ships without data (~2 MB). If a browser cannot reach the bucket's
+address, the app reads the same files through its own (`functions/mirror/`, see docs/DEPLOY.md). Without `VITE_DATA_URL` the app uses `public/data`.
 
 The tiles are build output (`.gitignore`): the deploy workflow runs `npm run data:tiles`, and `build.mjs`
 rebuilds them after every successful source refresh (`--no-tiles` to skip). The writer is pure JavaScript
