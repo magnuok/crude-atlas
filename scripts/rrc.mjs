@@ -26,7 +26,7 @@ import readline from 'node:readline';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { round } from './lib.mjs';
+import { fetchRetry, round } from './lib.mjs';
 
 export const PAGE = 'https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/';
 /** The GoAnywhere share link of the PDQ dump on PAGE ("Production Data Query Dump"). */
@@ -145,9 +145,9 @@ function keepCookies(r, jar) {
 /** Downloads the dump through the share page's form (GoAnywhere: post the file link, then GET /link/godrivedownload). */
 async function downloadDump(listing, file, jar, log) {
   const body = new URLSearchParams({ fileList_SUBMIT: '1', 'javax.faces.ViewState': listing.viewState, [listing.link]: listing.link });
-  const post = await fetch(`${MFT}/webclient/godrive/PublicGoDrive.xhtml`, { method: 'POST', body, redirect: 'manual', headers: { 'User-Agent': UA, Cookie: [...jar.values()].join('; '), 'Content-Type': 'application/x-www-form-urlencoded' } });
+  const post = await fetch(`${MFT}/webclient/godrive/PublicGoDrive.xhtml`, { method: 'POST', body, redirect: 'manual', headers: { 'User-Agent': UA, Cookie: [...jar.values()].join('; '), 'Content-Type': 'application/x-www-form-urlencoded' } }); // no retry: it opens a one-time link
   const cookie = keepCookies(post, jar);
-  const r = await fetch(`${MFT}/link/godrivedownload`, { headers: { 'User-Agent': UA, Cookie: cookie } });
+  const r = await fetch(`${MFT}/link/godrivedownload`, { headers: { 'User-Agent': UA, Cookie: cookie } }); // no retry: a one-time link
   if (!r.ok || !/zip|force-download|octet/.test(r.headers.get('content-type') ?? '')) throw new Error(`RRC download: HTTP ${r.status} ${r.headers.get('content-type')} – share page changed?`);
   log?.(`downloading ${listing.name} (${Math.round(Number(r.headers.get('content-length')) / 1e9 * 10) / 10} GB, ${listing.date})`);
   await mkdir(path.dirname(file), { recursive: true });
@@ -174,7 +174,7 @@ export async function rrcProduction({ log } = {}) {
   const jar = new Map();
   let page;
   try {
-    page = await fetch(SHARE, { headers: { 'User-Agent': UA } });
+    page = await fetchRetry(SHARE, { headers: { 'User-Agent': UA } });
     if (!page.ok) throw new Error(`${SHARE}: HTTP ${page.status}`);
   } catch (e) {
     // the RRC's file server refuses some networks (GitHub's runners): use the newest sum in the cache, which

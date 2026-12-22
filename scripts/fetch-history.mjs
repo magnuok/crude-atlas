@@ -22,7 +22,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { dataDir, makeLog, parseCsv, round, runIfMain } from './lib.mjs';
+import { dataDir, fetchRetry, makeLog, parseCsv, round, runIfMain } from './lib.mjs';
 import { bulkFile } from './fetch-countries.mjs';
 import { energyProduction } from './eiaCore.mjs';
 import { joinAtEia } from './historyCore.mjs';
@@ -76,7 +76,7 @@ async function cached(name, url, headers = {}) {
   const p = path.join(CACHE, name);
   if (existsSync(p)) return readFileSync(p, 'utf8');
   log('downloading', name);
-  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas fetch-history)', ...headers } });
+  const r = await fetchRetry(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas fetch-history)', ...headers } });
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   const text = await r.text();
   writeFileSync(p, text);

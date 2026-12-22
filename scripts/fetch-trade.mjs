@@ -13,7 +13,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { dataDir, makeLog, round, runIfMain } from './lib.mjs';
+import { dataDir, fetchRetry, makeLog, round, runIfMain } from './lib.mjs';
 import { readXlsx } from './xlsx.mjs';
 
 const log = makeLog('trade');
@@ -90,7 +90,7 @@ async function download(name, url) {
   const p = path.join(CACHE, name);
   if (!existsSync(p)) {
     log('downloading', name);
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Accept: '*/*' } });
+    const r = await fetchRetry(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Accept: '*/*' } });
     if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length < 100_000 || buf.subarray(0, 15).toString().includes('<!DOCTYPE')) throw new Error(`${url}: got an HTML page instead of the file (bot check?) – download it manually to ${p}`);

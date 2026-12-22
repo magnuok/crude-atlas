@@ -31,7 +31,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { makeLog, runIfMain } from './lib.mjs';
+import { fetchRetry, makeLog, runIfMain } from './lib.mjs';
 
 const log = makeLog('ais');
 
@@ -404,14 +404,14 @@ export function ingestBarentswatch(state, rows, sites) {
 }
 
 async function collectBarentswatch(state, sites, { clientId, clientSecret }) {
-  const tokenRes = await fetch('https://id.barentswatch.no/connect/token', {
+  const tokenRes = await fetchRetry('https://id.barentswatch.no/connect/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret, scope: 'ais' }),
   });
   if (!tokenRes.ok) throw new Error(`BarentsWatch token: HTTP ${tokenRes.status} ${(await tokenRes.text()).slice(0, 200)}`);
   const { access_token: token } = await tokenRes.json();
-  const r = await fetch('https://live.ais.barentswatch.no/v1/latest/combined?modelType=Full&modelFormat=Json', { headers: { Authorization: `Bearer ${token}` } });
+  const r = await fetchRetry('https://live.ais.barentswatch.no/v1/latest/combined?modelType=Full&modelFormat=Json', { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) throw new Error(`BarentsWatch latest: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
   const rows = await r.json();
   const list = Array.isArray(rows) ? rows : rows.features?.map((f) => ({ ...f.properties, longitude: f.geometry?.coordinates?.[0], latitude: f.geometry?.coordinates?.[1] })) ?? [];
@@ -442,15 +442,22 @@ export async function build({ minutes = 4, out = 'public/data/ais', dataRoot = '
 
   const sources = [];
   const jobs = [];
+  const errors = [];
+  const failed = (feed) => (e) => {
+    log(`${feed} failed: ${e.message}`);
+    errors.push(`${feed}: ${e.message}`);
+  };
   if (bw) {
     sources.push({ id: 'barentswatch', label: 'BarentsWatch', url: 'https://www.barentswatch.no/', licence: 'NLOD – data levert av BarentsWatch' });
-    jobs.push(collectBarentswatch(state, sites, { clientId: process.env.BARENTSWATCH_CLIENT_ID, clientSecret: process.env.BARENTSWATCH_CLIENT_SECRET }).catch((e) => log(`BarentsWatch failed: ${e.message}`)));
+    jobs.push(collectBarentswatch(state, sites, { clientId: process.env.BARENTSWATCH_CLIENT_ID, clientSecret: process.env.BARENTSWATCH_CLIENT_SECRET }).catch(failed('BarentsWatch')));
   }
   if (apiKey) {
     sources.push({ id: 'aisstream', label: 'aisstream.io', url: 'https://aisstream.io/' });
-    jobs.push(collectAisstream(state, sites, { apiKey, minutes }).catch((e) => log(`aisstream failed: ${e.message}`)));
+    jobs.push(collectAisstream(state, sites, { apiKey, minutes }).catch(failed('aisstream')));
   }
   await Promise.all(jobs);
+  // nothing came: keep the previous files, whose time tells how old the positions are – a new one would call them fresh
+  if (!state.stats.barentswatch && !state.stats.aisstream) throw new Error(`no AIS reports from any feed – the previous files are kept${errors.length ? ` (${errors.join('; ')})` : ''}`);
   // BarentsWatch ran before the stream had static data for some ships; pending positions without a type are dropped
   await write(state, sources, out);
 }

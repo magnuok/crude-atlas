@@ -19,7 +19,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fieldPoints, last12Of, makeLog, monthIndex, pointInGeometry, round, runIfMain, slug,
+  areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fetchRetry, fieldPoints, last12Of, makeLog, monthIndex, pointInGeometry, round, runIfMain, slug,
   titleCase, writer, yearlyTotals,
 } from './lib.mjs';
 import { readXlsx, zipEntries } from './xlsx.mjs';
@@ -42,7 +42,7 @@ const ED50_UTM31 = utmToWgs84({ zone: 31, datum: 'ED50' });
 // ---- downloads ------------------------------------------------------------------------------
 
 async function fetchText(url) {
-  const r = await fetch(url, { headers: UA });
+  const r = await fetchRetry(url, { headers: UA });
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r.text();
 }
@@ -57,7 +57,7 @@ async function mediaLinks(url) {
 async function download(href, name) {
   await mkdir(CACHE, { recursive: true });
   const p = path.join(CACHE, name);
-  const r = await fetch(`${BASE}${href}`, { headers: UA });
+  const r = await fetchRetry(`${BASE}${href}`, { headers: UA });
   if (!r.ok) throw new Error(`${BASE}${href}: HTTP ${r.status}`);
   await writeFile(p, Buffer.from(await r.arrayBuffer()));
   return p;

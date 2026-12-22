@@ -12,6 +12,7 @@
  *   node scripts/build.mjs <source|group ...> [--force] [--json]
  *   node scripts/build.mjs --index            # (re)create manifest.json from what is in public/data
  *   node scripts/build.mjs --remove <source>  # delete a source's published files and manifest entry
+ *   node scripts/build.mjs --failures         # list the sources whose last build failed; exits 1 when there are any
  *
  *   sources: see scripts/sources.mjs (no uk me eu … ogim flaring countries trade history)
  *   groups:  national gem layers world all
@@ -23,7 +24,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { format } from 'node:util';
-import { snapshotProblems } from './checkCore.mjs';
+import { failedSources, snapshotProblems } from './checkCore.mjs';
 import { ALL_SOURCES, SOURCES, expandSelection } from './sources.mjs';
 
 const DATA = path.resolve('public/data');
@@ -38,6 +39,7 @@ const JSON_MODE = flags.has('--json');
 const FORCE = flags.has('--force');
 const INDEX = flags.has('--index');
 const REMOVE = flags.has('--remove');
+const FAILURES = flags.has('--failures');
 
 process.env.DATA_OUT = STAGE;
 
@@ -235,6 +237,12 @@ async function removeSources(ids) {
 
 async function main() {
   if (INDEX) return indexExisting();
+  if (FAILURES) {
+    const lines = failedSources(await readManifest());
+    for (const line of lines) write(process.env.GITHUB_ACTIONS ? `::error::${line}` : line);
+    if (lines.length) process.exitCode = 1;
+    return;
+  }
   if (REMOVE) return removeSources(argv.filter((a) => !a.startsWith('--')));
   const ids = expandSelection(argv.filter((a) => !a.startsWith('--')));
   if (!ids.length) {

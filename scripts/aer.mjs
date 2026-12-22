@@ -13,6 +13,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fetchRetry } from './lib.mjs';
 import { readXls } from './xls.mjs';
 
 const BASE = 'https://www.aer.ca';
@@ -170,7 +171,7 @@ export function aerFields({ mines, schemes }, units) {
 
 /** The workbook links on a report page: the current one and the yearly ones. */
 async function workbookLinks(page, pattern) {
-  const r = await fetch(page, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
+  const r = await fetchRetry(page, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
   if (!r.ok) throw new Error(`${page}: HTTP ${r.status}`);
   const html = await r.text();
   return [...new Set([...html.matchAll(/href="([^"]+\.xls)"/g)].map((m) => m[1]).filter((h) => pattern.test(h)))].map((h) => new URL(h, BASE).href);
@@ -181,7 +182,7 @@ async function workbook(url, log) {
   const file = path.join(CACHE, path.basename(new URL(url).pathname));
   if (!existsSync(file) || Date.now() - (await stat(file)).mtimeMs > 7 * 86400e3) {
     log?.(`downloading ${url}`);
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
+    const r = await fetchRetry(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
     if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
     await mkdir(CACHE, { recursive: true });
     await writeFile(file, Buffer.from(await r.arrayBuffer()));
