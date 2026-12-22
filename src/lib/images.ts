@@ -1,7 +1,7 @@
 /**
  * Runtime image lookup on Wikimedia Commons (CORS-enabled API, no key).
  * Many NCS photos on Commons come from Norsk Oljemuseum / Equinor and are CC0 / CC BY-SA.
- * Results are cached in memory + sessionStorage.
+ * Results are cached in memory + sessionStorage; a failed search is not.
  */
 export interface CommonsImage {
   title: string;
@@ -17,11 +17,8 @@ const API = 'https://commons.wikimedia.org/w/api.php';
 const mem = new Map<string, Promise<CommonsImage[]>>();
 const CONTEXT = '(platform OR plattform OR field OR feltet OR FPSO OR rig OR Nordsjøen OR "North Sea" OR Norskehavet OR Barentshavet OR Statoil OR Equinor OR oljemuseum OR terminal OR anlegg OR refinery OR raffinerie OR refinería OR raffineria OR LNG OR "gas plant" OR "oil field" OR oilfield)';
 
-const strip = (html = '') => {
-  const d = document.createElement('div');
-  d.innerHTML = html;
-  return (d.textContent ?? '').replace(/\s+/g, ' ').trim();
-};
+/** The text of a Commons description. Anyone can edit those: parsed as a document of its own, their HTML never runs here (innerHTML would). */
+const strip = (html = '') => (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 export function findImages(name: string, opts: { exact?: boolean; limit?: number } = {}): Promise<CommonsImage[]> {
   const clean = name.replace(/\s+/g, ' ').trim();
@@ -51,7 +48,7 @@ export function findImages(name: string, opts: { exact?: boolean; limit?: number
     iiurlwidth: '640',
   });
   const p = fetch(`${API}?${params}`)
-    .then((r) => (r.ok ? r.json() : { query: { pages: {} } }))
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Commons: ${r.status}`))))
     .then((j) => {
       const pages = Object.values(j?.query?.pages ?? {}) as {
         title: string;
@@ -88,7 +85,10 @@ export function findImages(name: string, opts: { exact?: boolean; limit?: number
       }
       return out;
     })
-    .catch(() => []);
+    .catch(() => {
+      mem.delete(key);
+      return [];
+    });
   mem.set(key, p);
   return p;
 }

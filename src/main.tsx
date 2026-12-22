@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import ErrorBoundary from './components/ErrorBoundary';
 import { DATA_HOST, resolveDataBase } from './config/regions';
 import { resolveBasemap } from './map/basemap';
 // Inter served with the app (SIL OFL) – no request to Google Fonts, which would send visitors' IP addresses to Google (GDPR)
@@ -12,7 +13,9 @@ import './styles.css';
 resolveDataBase().then(resolveBasemap).finally(() =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   ),
 );

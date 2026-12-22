@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fmt } from '../lib/format';
 import { loadTrade } from '../lib/data';
+import { keepTrying } from '../lib/loadCore.mjs';
 import { FLOW_GROUP, countryBalance, countryValue, countryYear, formatFlow } from '../lib/energy';
 import type { CountriesFile, CountryEnergy, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';
@@ -42,9 +43,7 @@ export default function Countries({ data, error, selected, onSelect, world, onWo
   const fuel = world.fuel;
   const [rankBy, setRankBy] = useState<RankBy>('production');
   const [trade, setTrade] = useState<TradeFile | null>(null);
-  useEffect(() => {
-    loadTrade().then(setTrade).catch((e) => console.error('Unable to load trade flows', e));
-  }, []);
+  useEffect(() => keepTrying(loadTrade, { done: setTrade, failed: (e) => console.error('Unable to load trade flows', e) }), []);
 
   const ranked = useMemo(
     () =>
