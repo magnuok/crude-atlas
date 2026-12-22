@@ -68,7 +68,12 @@ export interface VesselFeatureProps {
   stale: boolean;
   sog: number | null;
   dest: string | null;
+  /** size of the icon against a 250 m ship's: a supertanker is drawn larger than a coaster */
+  scale: number;
 }
+
+/** 60 m → 0.65, 250 m → 1, 340 m → 1.17; ships at rest a little smaller than those under way. */
+const iconScale = (len: number | undefined, moving: boolean) => (0.55 + 0.45 * (Math.min(350, Math.max(50, len || 180)) / 250)) * (moving ? 1 : 0.85);
 
 /** Estimated positions of the vessels in the shown categories. */
 export function buildVesselData(vessels: Vessel[], cats: Record<VesselCategory, boolean>, nowS: number): GeoJSON.FeatureCollection<GeoJSON.Point, VesselFeatureProps> {
@@ -90,6 +95,7 @@ export function buildVesselData(vessels: Vessel[], cats: Record<VesselCategory, 
         stale: nowS - v.ts > STALE_S,
         sog: v.sog,
         dest: v.dest ?? null,
+        scale: iconScale(v.len, moving),
       },
     });
   }
@@ -163,7 +169,8 @@ export function buildVesselLayers(dark: boolean): LayerSpecification[] {
         'icon-rotation-alignment': 'map',
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.7, 5, 1, 9, 1.3],
+        // small specks while a whole sea is in view, full size from where a port fills the map
+        'icon-size': ['interpolate', ['linear'], ['zoom'], ...[[1, 0.24], [3, 0.34], [5, 0.5], [7, 0.78], [9, 1.1], [12, 1.35]].flatMap(([z, s]) => [z, ['*', s, ['get', 'scale']]])] as never,
         'symbol-sort-key': ['match', ['get', 'cat'], 'shuttle', 4, 'lng', 3, 'crude', 2, 'lpg', 1, 0],
       },
       paint: {

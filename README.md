@@ -16,7 +16,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 ## Navigation
 * **Search box at the top of the map** – fields, platforms, plants, pipelines, licences, flare sites, **companies**,
   **countries** and data regions of the whole world in one list (↑/↓ + Enter work). It reads a slim global search
-  index (`tiles/lookup/search.json` + `search-more.json`, ~0.4 + 0.9 MB gzipped, fetched when the box gets focus).
+  index (`tiles/lookup/search.json` + `search-more.json`, ~0.4 + 0.9 MB gzipped, fetched when the box gets focus);
+  ranking in `src/lib/searchCore.mjs`, `node --test scripts/search.test.mjs`.
 * **Chips under the search box**: Oil / Gas / Producing filters and the most used layers (fields – outlines and
   production bubbles together –, platforms, pipelines, gas flaring, wells) one tap away; everything else is under **Layers** (top right).
 * **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *Mine* and, on
@@ -44,7 +45,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   `src/lib/ogCore.mjs`, `node --test scripts/preview.test.mjs scripts/og.test.mjs`) – docs/DEPLOY.md step 6e.
 * **Tour**: everything but the map is hidden and it flies from the whole world through the 12 largest producing
   basins, west to east, 9 s each, with a caption (production, fields, countries, largest fields). ‹ ❚❚ ›, full screen,
-  Esc or a click ends it. `?tour` starts it – for a screen on a wall.
+  Esc or a click ends it. It switches to Oil & gas (with the fields on) and drops a company or country in focus. `?tour` starts it – for a screen on a wall.
 * **Map menu**: right-click the map (long-press on a phone) for the coordinates, the five nearest fields, platforms,
   pipelines or discoveries within 50 km, *Save this spot* (Mine → Places) and a link to the spot.
 * **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `F` full page · `?` the list (also under
@@ -102,7 +103,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   * **Open in Google Maps / Apple Maps** from any feature's fact box – driving directions for onshore plants
     and landfalls, a pin (satellite view in Apple Maps) for everything offshore.
 * **Live tankers (AIS)**: shuttle tankers, crude & large tankers, LNG carriers (and, switchable, LPG carriers and
-  product/chemical tankers) as ship symbols that point along their course and keep moving between reports
+  product/chemical tankers) as ship symbols that point along their course, grow with the zoom and the ship's length, and keep moving between reports
   (dead reckoning for up to an hour). Every other kind of ship is filtered out. Click a ship for destination, ETA,
   draught (laden / in ballast) and its **recent calls**: stops within a few km of an FPSO/FSO/FSU, offshore loading
   buoy, oil or LNG terminal or refinery on the map, marked *loaded* or *discharged* from the draught before and

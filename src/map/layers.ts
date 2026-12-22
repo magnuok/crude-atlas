@@ -172,14 +172,14 @@ const BUBBLE_TEXT = ['concat', ['get', 'name'], '\n', ['to-string', ['round', ['
 
 /** The selected pipeline's layers, bottom first: a glow, a casing that stands out from the map, and the line in its own colour. */
 const PIPE_HIGHLIGHT = [
-  { id: 'pipelines-selected-glow', extra: 14, blur: 10, opacity: 0.6, casing: false },
-  { id: 'pipelines-selected-casing', extra: 3.5, blur: 0, opacity: 1, casing: true },
+  { id: 'pipelines-selected-glow', extra: 7, blur: 6, opacity: 0.4, casing: false },
+  { id: 'pipelines-selected-casing', extra: 1.8, blur: 0, opacity: 0.9, casing: true },
   { id: 'pipelines-selected-line', extra: 0, blur: 0, opacity: 1, casing: false },
 ];
 export const PIPE_HIGHLIGHT_IDS = PIPE_HIGHLIGHT.map((x) => x.id);
 const NO_PIPE = ['==', ['get', 'id'], ''] as unknown as ExpressionSpecification;
 /** Opacity of the other pipelines while one is selected. */
-export const PIPE_DIM = 0.35;
+export const PIPE_DIM = 0.5;
 
 /** Map layers, grouped by UI layer id. Order = draw order (bottom first). */
 export function buildLayers(state: LayerState, focus: MapFocus | null = null, time?: TimeFilter): { group: LayerId; layer: LayerSpecification }[] {
@@ -686,7 +686,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': casing ? (dark ? '#ffffff' : '#15181f') : match('medium', PIPE_COLORS, '#cbd5e1'),
-          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3 + extra, 8, 5 + extra, 13, 8 + extra] as unknown as ExpressionSpecification,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.8 + extra, 8, 3.2 + extra, 13, 6 + extra] as unknown as ExpressionSpecification,
           'line-blur': blur,
           'line-opacity': opacity,
         },
