@@ -3,7 +3,7 @@ import { EMISSION_COLOR, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIP
 import { VESSEL_CATEGORIES, VESSEL_LABELS } from '../lib/ais';
 import { BASIN_UNTIL } from '../map/basins';
 import { iconDataUrl, PROCESSING_RING } from '../map/icons';
-import { ZOOM_RUNGS } from '../map/layers';
+import { CLUSTER_UNTIL, ZOOM_RUNGS } from '../map/layers';
 import { shipIconUrl } from '../map/vessels';
 import { BALANCE_RAMP, FLOW_COLORS, VOLUME_RAMP } from '../map/world';
 import type { LayerState } from '../types';
@@ -18,10 +18,12 @@ interface Props {
   overview: boolean;
   /** the timeline replaces the present-day layers with its own bubbles */
   history: boolean;
+  /** a company in focus: the fill shows its share, not the output */
+  company: boolean;
 }
 
 /** "Legend" on the map: only what is drawn now – it follows the lens, extra layers and the zoom. */
-export default function MapLegend({ layers, zoom, overview, history }: Props) {
+export default function MapLegend({ layers, zoom, overview, history, company }: Props) {
   const [open, setOpen] = useState(() => {
     try { return localStorage.getItem(KEY) === 'open'; } catch { return false; }
   });
@@ -62,7 +64,12 @@ export default function MapLegend({ layers, zoom, overview, history }: Props) {
           <>
             {Object.entries(HC_COLORS).map(([k, c]) => <span key={k}><i style={{ background: c }} />{HC_LABELS[k]}</span>)}
             {v.discoveries && <span><i className="dashed" />Discovery – not yet developed</span>}
-            {v.bubbles && !history && <span><i className="dot-ring" />Production · circle area ∝ output</span>}
+            {v.bubbles && !history && (
+              <>
+                {!company && layers.fieldColor === 'hc' && z >= CLUSTER_UNTIL && <span><i className="prod-ramp" />Production · stronger fill = more</span>}
+                <span><i className="dot-ring" />Production · circle area ∝ output</span>
+              </>
+            )}
           </>
         ),
     });

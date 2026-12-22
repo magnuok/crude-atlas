@@ -33,7 +33,7 @@ import vtpbf from 'vt-pbf';
 import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
 import { basinOf } from './basins.mjs';
-import { fieldParts } from './overlaps.mjs';
+import { fieldParts, partsForTiles } from './overlaps.mjs';
 import { fixFacility } from './facilityFixes.mjs';
 import { fitZoom } from './fitZoom.mjs';
 import { browseRecord, buildBrowse } from './browse.mjs';
@@ -370,6 +370,8 @@ export async function build({ ifMissing = false } = {}) {
   const ranked = Object.fromEntries(Object.keys(RANKED).map((l) => [l, []]));
   const density = new Map(); // cell key → count
   const producing = []; // producing fields at their bubble position, for clusterProduction
+  const fieldPts = []; // every field, to find the parts of other fields (partsForTiles)
+  const fieldTiles = new Map(); // field id → its tile features (outline and point)
   let anchored = 0;
   let fixedOut = 0; // OGIM facilities left out by scripts/facilityFixes.mjs
   /** slim global search index: named features of every region + companies (see searchRecord) */
@@ -428,6 +430,10 @@ export async function build({ ifMissing = false } = {}) {
         if (typeof props.name === 'string') props.name = niceName(props.name);
         if (layer === 'facilities' && p.belongsToKind === 'FIELD' && sameName(p.name, p.belongsTo)) props.same = 1;
         const feature = { type: 'Feature', geometry: f.geometry, properties: props };
+        if (layer === 'fields' || layer === 'fieldpoints') fieldTiles.set(p.id, [...(fieldTiles.get(p.id) ?? []), feature]);
+        if (layer === 'fieldpoints' && f.geometry.type === 'Point') {
+          fieldPts.push({ id: p.id, name: p.name, oe12: Number(p.oe12) || 0, operator: opg, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
+        }
         if (RANKED[layer]) ranked[layer].push({ feature, p, inactive: isInactive(p) });
         else add(layer, feature, minzoomOf(spec, p));
         if (layer === 'facilities' && !isInactive(p) && !p.sup && !DENSITY_SKIP.has(p.category) && f.geometry.type === 'Point') {
@@ -516,6 +522,8 @@ export async function build({ ifMissing = false } = {}) {
   // matched here by the same rules)
   const subunits = new Set([...producing.filter((pt) => pt.sub).map((pt) => pt.id), ...fieldParts(producing).keys()]);
   const counted = producing.filter((pt) => !subunits.has(pt.id));
+  // the map draws parts as details of their field: mark them where the snapshot has not, phases without production too
+  for (const [id, sub] of partsForTiles(fieldPts)) for (const f of fieldTiles.get(id) ?? []) f.properties.sub ??= sub;
   const browseFile = buildBrowse(browse, subunits);
   const browseJson = JSON.stringify(browseFile);
   await writeFile(path.join(STAGE, 'lookup', 'browse.json'), browseJson);

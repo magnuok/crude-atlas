@@ -70,5 +70,18 @@ export function fieldParts(points) {
   return out;
 }
 
+/**
+ * Parts for the map tiles: id → `sub` (1: the whole field has no operator, 2: it has – as in fetch-gem.mjs). Unlike
+ * the sums, the map also wants the phases that do not produce yet; only a producing field can be the whole.
+ */
+export function partsForTiles(points) {
+  const byId = new Map(points.map((p) => [p.id, p]));
+  const parts = fieldParts(points.filter((p) => p.oe12 > 0));
+  for (const [id, of] of fieldParts(points)) {
+    if (!(byId.get(id).oe12 > 0) && byId.get(of)?.oe12 > 0 && !parts.has(of)) parts.set(id, of);
+  }
+  return new Map([...parts].map(([id, of]) => [id, byId.get(of)?.operator ? 2 : 1]));
+}
+
 /** Curated pairs with an id that is no longer in the data (`ids`: every field id) – renamed upstream, to review. */
 export const missingOverlaps = (ids) => OVERLAPS.filter((o) => !ids.has(o.part) || !ids.has(o.of));
