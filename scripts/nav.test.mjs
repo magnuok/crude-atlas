@@ -29,6 +29,14 @@ test('where round-trips without a list', () => {
   assert.deepEqual(paramsFromState(base), {});
 });
 
+test('a full page is a page of its own, in the URL', () => {
+  const page = { ...base, tab: 'companies', company: 'equinor' };
+  assert.equal(shouldPush(page, { ...page, full: true }), true);
+  assert.deepEqual(paramsFromState({ ...page, full: true }), { company: 'equinor', full: '1', tab: 'companies' });
+  assert.equal(stateFromParams(new URLSearchParams('company=equinor&full=1'), base).full, true);
+  assert.equal(stateFromParams(new URLSearchParams('company=equinor'), { ...base, full: true }).full, false);
+});
+
 test('old list links still parse', () => {
   const s = stateFromParams(new URLSearchParams('browse=fields&where=c:BR'), base);
   assert.equal(s.browse.what, 'fields');

@@ -19,7 +19,7 @@ import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCa
 import { ISO3 } from './iso3166.mjs';
 import { missingOverlaps } from './overlaps.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
-import { officialProduction } from '../src/lib/placeCore.mjs';
+import { FIELD_EXTENT, officialProduction } from '../src/lib/placeCore.mjs';
 import { SOURCES } from './sources.mjs';
 
 const args = process.argv.slice(2);
@@ -93,6 +93,8 @@ const findings = [
   ...checkWorld(have, want, baseline.world),
   ...checkOfficialWorld(energy.world),
   ...producing.filter((r) => !r.country).map((r) => ({ level: 'error', code: 'no-country', text: `${r.name} (${r.id}) produces but has no country` })),
+  // the app takes a map that shows FIELD_EXTENT for the whole world: a field outside it would be left out unnoticed
+  ...producing.filter((r) => r.lon < FIELD_EXTENT[0] || r.lat < FIELD_EXTENT[1] || r.lon > FIELD_EXTENT[2] || r.lat > FIELD_EXTENT[3]).map((r) => ({ level: 'error', code: 'outside-extent', text: `${r.name} (${r.id}) lies outside FIELD_EXTENT (src/lib/placeCore.mjs): widen it` })),
   ...rows.filter((r) => r.oe12 != null && !(Number(r.oe12) >= 0)).map((r) => ({ level: 'error', code: 'bad-number', text: `${r.name} (${r.id}): production ${r.oe12}` })),
   ...checkCountries(ours, ref, baseline),
   ...checkDuplicates(duplicateCandidates(rows, { reviewed: baseline.distinct, registers }), { errorKboed: baseline.duplicateErrorKboed }),

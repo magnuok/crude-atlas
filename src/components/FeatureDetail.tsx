@@ -25,6 +25,8 @@ interface Props {
   onClose: () => void;
   /** ☆ in the head (Mine) */
   star?: ReactNode;
+  /** a wide panel or a full page: larger charts (the two columns are CSS) */
+  wide?: boolean;
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -38,7 +40,7 @@ const KIND_LABEL: Record<string, string> = {
   emission: 'Greenhouse-gas emissions',
 };
 
-export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview', star }: Props) {
+export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview', star, wide = false }: Props) {
   const color =
     p.kind === 'facility'
       ? FACILITY_COLORS[String(p.category)] ?? FACILITY_COLORS.other
@@ -74,7 +76,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
         {p.medium ? <Badge color={color}>{String(p.medium)}</Badge> : null}
       </div>
 
-      {p.kind === 'field' && <FieldBody p={p} region={region} index={index} onPick={onPick} onPickCompany={onPickCompany} />}
+      {p.kind === 'field' && <FieldBody wide={wide} p={p} region={region} index={index} onPick={onPick} onPickCompany={onPickCompany} />}
       {p.kind === 'facility' && <FacilityBody p={p} region={region} index={index} onPick={onPick} />}
       {p.kind === 'discovery' && <DiscoveryBody p={p} region={region} index={index} onPick={onPick} />}
       {p.kind === 'pipeline' && <PipelineBody p={p} />}
@@ -120,7 +122,7 @@ function OpenInMaps({ p, geometry }: { p: BaseProps; geometry?: GeoJSON.Geometry
 /** facilities listed under a field before "Show all" */
 const FACILITIES_SHOWN = 8;
 
-function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; region: string; index: Props['index']; onPick: Props['onPick']; onPickCompany: Props['onPickCompany'] }) {
+function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: boolean; p: BaseProps; region: string; index: Props['index']; onPick: Props['onPick']; onPickCompany: Props['onPickCompany'] }) {
   const [d, setD] = useState<FieldDetail | null>(null);
   const [err, setErr] = useState(false);
   const [allFacilities, setAllFacilities] = useState(false);
@@ -139,7 +141,8 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
   const oe12 = Number(p.oe12 ?? 0);
   const source = regionById(region).sourceShort ?? 'source';
   return (
-    <>
+    <div className="cols">
+      <div>
       <Gallery
         key={p.id}
         names={[`${niceName(p.name)}`, ...facilities.filter((f) => f.surface && f.active).slice(0, 3).map((f) => niceName(f.name))]}
@@ -153,9 +156,10 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
       </div>
 
       <h3>Production</h3>
-      {d ? <ProductionChart series={d.production} /> : err ? <div className="muted small">Could not load details.</div> : <Skeleton h={200} />}
+      {d ? <ProductionChart series={d.production} height={wide ? 300 : 200} /> : err ? <div className="muted small">Could not load details.</div> : <Skeleton h={200} />}
       {d?.note ? <p className="muted small">{d.note}</p> : null}
-
+      </div>
+      <div>
       <Facts
         rows={[
           ['Operator', p.operator ? niceOperator(p.operator) : null],
@@ -225,7 +229,8 @@ function FieldBody({ p, region, index, onPick, onPickCompany }: { p: BaseProps; 
           ))}
         </>
       ) : null}
-    </>
+      </div>
+    </div>
   );
 }
 

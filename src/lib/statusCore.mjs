@@ -1,3 +1,5 @@
+import { gasText, oilText } from './placeCore.mjs';
+
 /** The status line beside the legend: what is in view, and how fresh the live data is. */
 
 /** "5 min ago", "2 h ago", "3 days ago" */
@@ -13,9 +15,16 @@ export function ago(ms) {
 
 const kboe = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} Mboe/d` : `${v < 10 ? v.toFixed(1) : Math.round(v)} kboe/d`);
 
-/** `compact` (phones): "1,525 fields · 167 Mboe/d · 171 tankers" – what is in view goes without saying, no AIS age. */
-export function statusParts({ producing, kboed, tankers, aisAt, now, compact = false }) {
-  const parts = producing > 0
+/**
+ * `official`: the whole world is in view – its official production, as in the panel, instead of the fields' sum.
+ * `producing` null: the fields in view are not counted yet.
+ * `compact` (phones): "1,525 fields · 167 Mboe/d · 171 tankers" – what is in view goes without saying, no AIS age.
+ */
+export function statusParts({ producing, kboed, tankers, aisAt, now, compact = false, official = null }) {
+  const world = [official?.oilKbd != null && `${oilText(official.oilKbd)} oil`, official?.gasBcm != null && `${gasText(official.gasBcm)} gas`].filter(Boolean);
+  const parts = world.length ? [...(compact ? [] : ['Whole world']), ...world]
+    : producing == null ? ['Counting the fields in view…']
+    : producing > 0
     ? [`${producing.toLocaleString('en')} ${compact ? '' : 'producing '}field${producing === 1 ? '' : 's'}`, compact ? kboe(kboed) : `${kboe(kboed)} in view`]
     : [compact ? 'No producing fields here' : 'No producing fields in view'];
   if (tankers != null) parts.push(`${tankers.toLocaleString('en')} tanker${tankers === 1 ? '' : 's'}`);

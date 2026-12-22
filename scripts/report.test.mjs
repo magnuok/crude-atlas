@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countryReport, historyOf, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.mjs';
+import { companyCountries, countryReport, historyOf, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.mjs';
 
 const field = (id, oe12, extra = {}) => ({ id, name: id.toUpperCase(), country: 'NO', basin: 'northsea', op: 'Equinor', hc: 'OIL', oe12, start: 2000, disc: 1990, ...extra });
 
@@ -89,4 +89,16 @@ test('a report key is a country (ISO2) or a basin', () => {
 test('a report ranks the countries by share too (a basin across borders)', () => {
   const fields = [field('a', 30, { country: 'NO' }), field('b', 70, { country: 'GB' }), field('c', 0, { country: 'DK' })];
   assert.deepEqual(countryReport(fields, [], { year: 2026 }).countries.map((c) => [c.code, c.share, c.fields]), [['GB', 0.7, 1], ['NO', 0.3, 1]]);
+});
+
+test('the lead gives the official production when there is one', () => {
+  const r = countryReport([field('g', 60, { name: 'Girassol', op: '' })], [], { year: 2026 });
+  const official = { oilKbd: 1050, gasBcm: 5.4 };
+  assert.equal(reportLead('Angola', r, 2464, official), 'Angola produces 1.1 Mb/d of oil and 5.4 bcm/yr of gas. The data has 1 producing field there: Girassol is the largest.');
+  assert.equal(reportLead('Chad', countryReport([], [], { year: 2026 }), 0, { oilKbd: 140, gasBcm: null }), 'Chad produces 140 kb/d of oil. The data has no producing fields there.');
+});
+
+test("a company's countries by its equity production", () => {
+  const c = { fields: [{ id: 'a', oe12: 10, share: 50 }, { id: 'b', oe12: 30, share: 50 }, { id: 'c', oe12: 5, share: 0 }, { id: 'x', oe12: 5, share: 100 }] };
+  assert.deepEqual(companyCountries(c, new Map([['a', 'NO'], ['b', 'BR'], ['c', 'US']])), [{ code: 'BR', v: 15, fields: 1, share: 0.75 }, { code: 'NO', v: 5, fields: 1, share: 0.25 }]);
 });

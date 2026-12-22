@@ -170,6 +170,17 @@ const textFont = LABEL_FONT;
 /** "Troll\n764 kboe/d" */
 const BUBBLE_TEXT = ['concat', ['get', 'name'], '\n', ['to-string', ['round', ['*', ['get', 'oe12'], 17.23]]], ' kboe/d'] as unknown as ExpressionSpecification;
 
+/** The selected pipeline's layers, bottom first: a glow, a casing that stands out from the map, and the line in its own colour. */
+const PIPE_HIGHLIGHT = [
+  { id: 'pipelines-selected-glow', extra: 14, blur: 10, opacity: 0.6, casing: false },
+  { id: 'pipelines-selected-casing', extra: 3.5, blur: 0, opacity: 1, casing: true },
+  { id: 'pipelines-selected-line', extra: 0, blur: 0, opacity: 1, casing: false },
+];
+export const PIPE_HIGHLIGHT_IDS = PIPE_HIGHLIGHT.map((x) => x.id);
+const NO_PIPE = ['==', ['get', 'id'], ''] as unknown as ExpressionSpecification;
+/** Opacity of the other pipelines while one is selected. */
+export const PIPE_DIM = 0.35;
+
 /** Map layers, grouped by UI layer id. Order = draw order (bottom first). */
 export function buildLayers(state: LayerState, focus: MapFocus | null = null, time?: TimeFilter): { group: LayerId; layer: LayerSpecification }[] {
   const company = focus?.kind === 'company';
@@ -664,6 +675,23 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.4 },
       },
     },
+    // --- The selected pipeline: drawn once more, thick, above everything but the names (MapView sets the filter)
+    ...PIPE_HIGHLIGHT.map(({ id, extra, blur, opacity, casing }) => ({
+      group: 'pipelines' as const,
+      layer: {
+        id,
+        type: 'line',
+        source: 'pipelines',
+        filter: NO_PIPE,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': casing ? (dark ? '#ffffff' : '#15181f') : match('medium', PIPE_COLORS, '#cbd5e1'),
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3 + extra, 8, 5 + extra, 13, 8 + extra] as unknown as ExpressionSpecification,
+          'line-blur': blur,
+          'line-opacity': opacity,
+        },
+      } as LayerSpecification,
+    })),
     // --- Labels on top ----------------------------------------------------
     {
       group: 'facilities',

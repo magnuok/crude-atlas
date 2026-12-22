@@ -21,7 +21,10 @@ import Browse, { queryTitle } from './components/Browse';
 import { queryFromParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
 import { useSwipeBack } from './lib/swipeBack';
 import { createUrlWriter, paramsFromState, shouldPush, stateFromParams, type NavState } from './lib/navCore.mjs';
-import { areaCountries, companiesInPlace, dataBasis, metricsFor, placeLabel, placeRows, type Place } from './lib/placeCore.mjs';
+import { areaCountries, companiesInPlace, countryRatios, dataBasis, deviatingCountries, deviationText, isWorldView, metricsFor, officialProduction, placeLabel, placeRows, viewPlace, viewTotals, type Place } from './lib/placeCore.mjs';
+import { PANEL_W, RAIL_W, clampPanelWidth, isWidePanel } from './lib/panelCore.mjs';
+import FullButton from './components/FullButton';
+import PanelResizer from './components/PanelResizer';
 import Logo from './components/Logo';
 import Nearby from './components/Nearby';
 import VesselDetail from './components/VesselDetail';
@@ -36,7 +39,7 @@ import { niceName } from './lib/names.mjs';
 import Tour from './components/Tour';
 import Shortcuts from './components/Shortcuts';
 import PlaceReport from './components/PlaceReport';
-import { parseReportKey } from './lib/reportCore.mjs';
+import { companyCountries, parseReportKey } from './lib/reportCore.mjs';
 import { savedEntry } from './lib/mineCore.mjs';
 import StatusLine from './components/StatusLine';
 import { shortcutAction } from './lib/shortcutsCore.mjs';
@@ -110,9 +113,6 @@ const worldBbox = (): [number, number, number, number] =>
 /** "Show the whole world" as a flyTo target */
 const worldFly = () => ({ bbox: worldBbox(), key: Date.now(), ...(phonePortrait() ? { zoom: PHONE_WORLD.zoom } : {}) });
 const ALL_REGION_IDS = REGIONS.filter((r) => r.available).map((r) => r.id);
-/** Width of the navigation rail and the side panel on desktop (px) – keep in step with styles.css. */
-const RAIL_W = 72;
-const PANEL_W = 400;
 
 /** The panel's tabs; the Explore tab shows the panel of the lens that is on (Oil & gas, Energy & trade …). */
 type Tab = 'explore' | 'companies' | 'mine' | 'nearby' | 'more';
@@ -276,6 +276,8 @@ export default function App() {
   const [view, setView] = useState<ViewStats | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const filteredRef = useRef(false);
+  filteredRef.current = layers.countries.length > 0;
   const mobile = useIsMobile();
   /** what the user saved (Mine), on this device */
   const mine = useMine();
@@ -283,6 +285,7 @@ export default function App() {
   /** the Tour: which stop, playing or paused; null when not touring. ?tour starts it once the basins are in. */
   const [tour, setTour] = useState<{ i: number; playing: boolean } | null>(null);
   const tourOnLoad = useRef(params.has('tour'));
+  const historyOn = lens === 'history';
   const touring = !!tour;
   /** the map menu (right-click / long press), where it was opened */
   const [mapMenu, setMapMenu] = useState<MenuPoint | null>(null);
@@ -298,7 +301,28 @@ export default function App() {
     if (open) ensureSheet('half');
   }, [ensureSheet]);
   const panelOpen = mobile || panelOpenDesktop;
-  const leftInset = mobile || touring ? 0 : RAIL_W + (panelOpen ? PANEL_W + 12 : 0);
+  /** the panel's width on desktop, dragged by its edge (PanelResizer) */
+  const [panelWanted, setPanelWanted] = useState(() => {
+    try { return Number(localStorage.getItem('ogm.panelW')) || PANEL_W; } catch { return PANEL_W; }
+  });
+  const [winW, setWinW] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWinW(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const panelW = clampPanelWidth(panelWanted, winW);
+  const setPanelW = useCallback((w: number) => {
+    setPanelWanted(w);
+    try { localStorage.setItem('ogm.panelW', String(w)); } catch { /* ignore */ }
+  }, []);
+  const leftInset = mobile || touring ? 0 : RAIL_W + (panelOpen ? panelW + 12 : 0);
+  /** the panel as a full page over the map (?full=1) – what is about one thing, a list or the companies */
+  const [fullWanted, setFull] = useState(params.get('full') === '1');
+  const canFull = !mobile && panelOpenDesktop && !touring && (!!selectedId || tab === 'companies' || (tab === 'explore' && lens !== 'history'));
+  const full = fullWanted && canFull;
+  useEffect(() => { if (fullWanted && !canFull) setFull(false); }, [fullWanted, canFull]);
+  const wide = !mobile && (full || isWidePanel(panelW));
   /** Bumped when a data snapshot was rebuilt from Settings – everything derived from public/data reloads. */
   const [dataVersion, setDataVersion] = useState(0);
   // supplementary layer sources from the manifest; the user can switch each one off (layers.sources)
@@ -398,10 +422,18 @@ export default function App() {
     return () => { active = false; };
   }, [dataVersion]);
 
+  /** the map shows only some countries (Layers → Filters) */
+  const filtered = layers.countries.length > 0;
+  /** the whole world is in view, nothing filtered or in focus: its official production, the same figures as the panel's */
+  const worldInView = !!view && !filtered && !companyId && !focusCountry && isWorldView(view.bounds);
+  const worldOfficial = useMemo(() => (countryData?.world ? officialProduction(countryData.world, countryData.world) : null), [countryData]);
+  const viewOfficial = worldInView ? worldOfficial : null;
   // the browse index (tiles/lookup/browse.json): loaded the first time a list needs it
   const [browseFile, setBrowseFile] = useState<BrowseFile | 'missing' | null>(null);
   // the summary needs it for any place; Companies for a place that is not the world (equity of the fields in it)
-  const browseWanted = !!browseList || !!report || snapWanted || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
+  // the status line counts the panel's own rows: what the tiles hold depends on the zoom, and never adds up to quite the same
+  const statusWantsRows = !!view && !historyOn && !touring && !(worldInView && (viewOfficial || !countryData && !countryDataError));
+  const browseWanted = statusWantsRows || full || !!browseList || !!report || snapWanted || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
   useEffect(() => {
     if (!browseWanted || !tileIndex || browseFile) return;
     loadBrowse(tileIndex).then((f) => setBrowseFile(f ?? 'missing'));
@@ -422,14 +454,18 @@ export default function App() {
   // --- The place: its fields, name and data basis ---------------------------------------------------
   const allFieldRows = useMemo(() => (browseFile && browseFile !== 'missing' ? rowsOf(browseFile, 'fields') : null), [browseFile]);
   /** the fields of the place (null: still loading, or the world when no index) */
-  const placeFields = useMemo(() => (allFieldRows ? placeRows(allFieldRows, place) : null), [allFieldRows, place]);
+  const placeFields = useMemo(() => {
+    const rows = allFieldRows ? placeRows(allFieldRows, place) : null;
+    // the map area is what the map shows: with a country filter only those countries
+    return rows && place.where === 'view' && layers.countries.length ? rows.filter((r) => layers.countries.includes(r.country)) : rows;
+  }, [allFieldRows, place, layers.countries]);
   const worldTotal = useMemo(() => allFieldRows?.reduce((sum, f) => sum + (Number(f.oe12) || 0), 0) ?? 0, [allFieldRows]);
   const placeRegions = useMemo(() => [...new Set((placeFields ?? []).filter((f) => Number(f.oe12) > 0).map((f) => String(f.region ?? '')).filter(Boolean))], [placeFields]);
   const placeBasis = placeFields ? dataBasis(placeRegions, REGION_SOURCES).text : place.where === 'world' ? 'Reported where available, estimates elsewhere' : '';
   const placeName = placeLabel(place, {
     countryName,
     basinName: (id) => basins?.basins.find((b) => b.id === id)?.name ?? id,
-    area: place.where === 'view' && place.viewBox && allFieldRows ? areaCountries(allFieldRows, place.viewBox) : undefined,
+    area: place.where === 'view' && place.viewBox && placeFields ? areaCountries(placeFields, place.viewBox) : undefined,
   });
   const areaMoved = place.where === 'view' && !!view && !!place.viewBox && view.bounds.some((v, i) => Math.abs(v - place.viewBox![i]) > 1e-3);
   /** a country or basin inside one authority's data: its own statistics (production history, reserves) */
@@ -485,7 +521,7 @@ export default function App() {
   // within a page (sort, place, a map click from one feature to the next) replaces.
   const navState: NavState = {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
-    focus: null, country: countryCode, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report,
+    focus: null, country: countryCode, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full,
   };
   const navRef = useRef(navState);
   navRef.current = navState;
@@ -518,7 +554,7 @@ export default function App() {
     replaceNext.current = false;
     lastPickFromMap.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, companyId, place.where, countryCode, tab, lens, navState.year, aboutOpen, browse, overviewRegion, report]);
+  }, [selectedId, companyId, place.where, countryCode, tab, lens, navState.year, aboutOpen, browse, overviewRegion, report, full]);
   // the browser's back and forward: the page the URL names (the map stays where it is)
   useEffect(() => {
     const onPop = () => {
@@ -530,7 +566,7 @@ export default function App() {
       requestAnimationFrame(() => { replaceNext.current = false; });
       setTab(s.tab);
       setLayers((l) => (l.lens === s.lens ? l : { ...l, lens: s.lens as Lens }));
-      setPlaceState((p) => (p.where === s.where ? p : { where: s.where, viewBox: s.where === 'view' ? viewRef.current?.bounds : undefined }));
+      setPlaceState((p) => (p.where === s.where ? p : s.where === 'view' && viewRef.current ? viewPlace(viewRef.current.bounds, filteredRef.current) : { where: s.where }));
       setBrowse(s.browse);
       setSelectedId(s.id);
       setCompanyId(s.company);
@@ -538,6 +574,7 @@ export default function App() {
       setCountryCode(s.country);
       setOverviewRegion(s.stats ?? null);
       setReport(s.report ?? null);
+      setFull(!!s.full);
       if (s.year != null) setHist((h) => ({ ...h, year: s.year as number, playing: false }));
       if (s.id || s.company || s.browse || s.stats || s.tab !== 'explore') setPanelOpenDesktop(true);
     };
@@ -559,8 +596,25 @@ export default function App() {
     parent();
   }, []);
 
+  // --- Full page ----------------------------------------------------------------
+  /** the page (URL) the full page was opened from: back to it when nothing else changed since */
+  const fullFrom = useRef<string | null>(null);
+  const pageUrl = (s: NavState) => new URLSearchParams(paramsFromState({ ...s, full: false })).toString();
+  const openFull = () => {
+    fullFrom.current = pageUrl(navState);
+    setFull(true);
+  };
+  const closeFull = () => {
+    const from = fullFrom.current;
+    fullFrom.current = null;
+    if (from != null && from === pageUrl(navState)) goBack(() => setFull(false));
+    else {
+      replaceNext.current = true;
+      setFull(false);
+    }
+  };
+
   // --- History timeline -------------------------------------------------------
-  const historyOn = lens === 'history';
   useEffect(() => {
     // the timeline, or a country report's production history
     if ((!historyOn && reportKey?.kind !== 'country') || historyData) return;
@@ -740,7 +794,8 @@ export default function App() {
     setSelectedId(id);
     setPanelOpen(true);
     limitSheet('half');
-    const box = f ? bbox(f.geometry) : entry?.bbox;
+    // a list knows only a pipeline's midpoint: wait for its lookup, and show the whole of it
+    const box = f ? bbox(f.geometry) : entry?.kind === 'pipeline' && entry.bbox && entry.bbox[0] === entry.bbox[2] ? undefined : entry?.bbox;
     // a point (a field's bubble, a platform): close enough to see it among its neighbours
     if (box) setFlyTo({ bbox: box, key: Date.now(), zoom: box[0] === box[2] && box[1] === box[3] ? (f ? 11 : 8) : undefined });
     else pendingFly.current = id;
@@ -854,6 +909,7 @@ export default function App() {
 
   // --- Mine: the ☆ in fact boxes, and opening what was saved ------------------------------------------
   const fieldOe12 = useMemo(() => new Map((allFieldRows ?? []).map((r) => [r.id, Number(r.oe12) || 0])), [allFieldRows]);
+  const fieldCountry = useMemo(() => new Map((allFieldRows ?? []).map((r) => [r.id, r.country])), [allFieldRows]);
   const mineLive: MineLive = {
     fieldOe12: (id) => (allFieldRows ? fieldOe12.get(id) : undefined),
     companyEquity: (id) => allCompanies?.companies.find((c) => c.id === id)?.equity12,
@@ -999,6 +1055,17 @@ export default function App() {
     return e ? { place: e, world, source } : null;
   }, [countryData, place.where, iso2ByIso3]);
   const focusIso3 = focusCountry ? [...iso2ByIso3].find(([, v]) => v === focusCountry)?.[0] ?? null : null;
+  /** official production per country (ISO2, kboe/d, like for like with the fields) – what the field numbers are checked against */
+  const fieldRatios = useMemo(() => {
+    if (!countryData || !allFieldRows) return null;
+    const official = new Map<string, number>();
+    for (const c of countryData.countries) {
+      const iso2 = iso2ByIso3.get(c.code), o = officialProduction(c, countryData.world);
+      if (iso2 && o) official.set(iso2, o.fieldBasisKboed);
+    }
+    return countryRatios(allFieldRows, official);
+  }, [countryData, allFieldRows, iso2ByIso3]);
+  const checkOf = (rows: BrowseRow[] | null) => (rows && fieldRatios ? deviationText(deviatingCountries(rows, fieldRatios), countryName) : '');
   const focusOnCountry = useCallback(
     (iso3: string) => {
       const code = iso2ByIso3.get(iso3);
@@ -1065,7 +1132,7 @@ export default function App() {
   /** The panel's place: a country or basin is framed on the map (a country in focus), the map area is a snapshot. */
   const setPlace = useCallback((where: string) => {
     setOverviewRegion(null);
-    setPlaceState({ where, viewBox: where === 'view' ? viewRef.current?.bounds : undefined });
+    setPlaceState(where === 'view' ? viewPlace(viewRef.current?.bounds, filteredRef.current) : { where });
     if (where.startsWith('c:') || where.startsWith('b:')) showPlace(where);
   }, [showPlace]);
   // --- Country report ----------------------------------------------------------------------------
@@ -1078,6 +1145,10 @@ export default function App() {
     const regions = [...new Set(reportFields.filter((f) => Number(f.oe12) > 0).map((f) => String(f.region ?? '')).filter(Boolean))];
     return regions.length ? dataBasis(regions, REGION_SOURCES).text : '';
   }, [reportFields]);
+  const reportOfficial = useMemo(() => {
+    if (reportKey?.kind !== 'country' || !countryData) return null;
+    return officialProduction(countryData.countries.find((c) => iso2ByIso3.get(c.code) === reportKey.id), countryData.world);
+  }, [reportKey?.kind, reportKey?.id, countryData, iso2ByIso3]);
   /** the report's production history: undefined while loading, null when the file has no series for it */
   const reportHistory = useMemo(() => {
     if (reportKey?.kind !== 'country') return null;
@@ -1094,7 +1165,7 @@ export default function App() {
   const closeReport = useCallback(() => goBack(() => setReport(null)), [goBack]);
   // a map area from a link: the map's bounds once the map has reported them
   useEffect(() => {
-    if (place.where === 'view' && !place.viewBox && view) setPlaceState({ where: 'view', viewBox: view.bounds });
+    if (place.where === 'view' && !place.viewBox && view) setPlaceState(viewPlace(view.bounds, filteredRef.current));
   }, [place, view]);
 
   const onSearchPick = useCallback((p: SearchPick) => {
@@ -1142,7 +1213,15 @@ export default function App() {
     const inField = !!target?.closest('input, select, textarea, [contenteditable], [role=dialog]');
     const action = shortcutAction({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, inField });
     if (!action || (touring && action !== 'tour') || report) return;
+    if (action === 'full') {
+      if (!canFull) return;
+      e.preventDefault();
+      toggleFull();
+      return;
+    }
     e.preventDefault();
+    // these are on the map, under the full page
+    if (full && (action === 'search' || action === 'layers' || action === 'tour')) closeFull();
     if (action === 'search') (document.querySelector('.topbar input') as HTMLInputElement | null)?.focus();
     else if (action === 'tour') (touring ? endTour() : startTour());
     else if (action === 'layers') toggleLayers();
@@ -1186,19 +1265,46 @@ export default function App() {
       countries={countryOptions}
       basins={basins}
       onPlace={setPlace}
-      onShow={place.where === 'world' || place.where === 'view' ? undefined : () => showPlace(place.where)}
+      onShow={place.where === 'world' || place.where === 'view' ? undefined : () => { if (full) closeFull(); showPlace(place.where); }}
       onAbout={() => setAboutOpen(true)}
       moved={areaMoved}
       onUseArea={() => setPlace('view')}
     />
   );
+  /** a country or basin has its own report: that is its full page */
+  const placeReport = tab === 'explore' && lens === 'oilgas' && !browse && !overviewRegion && !selectedId && /^[cb]:/.test(place.where) ? (place.where.startsWith('c:') ? place.where.slice(2) : place.where) : null;
+  const toggleFull = () => {
+    if (full) {
+      closeFull();
+      // the map again, with what the page was about in view
+      const f = selectedId ? index.current.get(selectedId) : undefined;
+      if (f) setFlyTo({ bbox: bbox(f.geometry), key: Date.now() });
+    } else if (placeReport) openReport(placeReport);
+    else openFull();
+  };
+  const onEscape = useRef<() => void>(() => undefined);
+  onEscape.current = () => {
+    if (full && !report && !aboutOpen && !helpOpen && !menuOpen && !document.querySelector('.lightbox')) toggleFull();
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onEscape.current(); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+  const fullButton = canFull ? <FullButton full={full} onToggle={toggleFull} /> : null;
+  /** the producing fields in view: from the browse index (data from before it: from the tiles); null: not counted yet */
+  const inView = useMemo(() => {
+    if (!view) return null;
+    if (allFieldRows) return viewTotals(allFieldRows, view.bounds, { countries: layers.countries, country: company ? null : focusCountry, shares: companyShares });
+    return browseFile === 'missing' ? view : null;
+  }, [view, allFieldRows, browseFile, layers.countries, company, focusCountry, companyShares]);
   const panelTitle = selected ? null : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
 
   return (
     <div
       ref={sheet.rootRef}
-      className={`app theme-${layers.basemap}${touring ? ' touring' : ''}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
-      style={(mobile ? { '--sheet-h': `${sheet.height}px` } : { '--map-left': `${leftInset}px` }) as unknown as React.CSSProperties}
+      className={`app theme-${layers.basemap}${touring ? ' touring' : ''}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${full ? ' panel-full' : ''}${wide ? ' panel-wide' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
+      style={(mobile ? { '--sheet-h': `${sheet.height}px` } : { '--map-left': `${leftInset}px`, '--panel-w': `${panelW}px` }) as unknown as React.CSSProperties}
     >
       <MapView
         initialBounds={initialBounds}
@@ -1338,7 +1444,10 @@ export default function App() {
           panelTitle && (
             <div className="panel-head">
               <span className="panel-title">{panelTitle}</span>
-              <button className="panel-close" onClick={() => setPanelOpenDesktop(false)} aria-label="Close panel" title="Close panel">✕</button>
+              <span className="head-actions">
+                {fullButton}
+                <button className="panel-close" onClick={() => setPanelOpenDesktop(false)} aria-label="Close panel" title="Close panel">✕</button>
+              </span>
             </div>
           )
         )}
@@ -1350,11 +1459,11 @@ export default function App() {
               backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]}
               onClose={() => goBack(() => setSelectedId(null))}
               onPickSite={(id) => pick(id)}
-              onFly={(lon, lat) => { limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
-              star={vesselStar(vesselMmsi)}
+              onFly={(lon, lat) => { if (full) closeFull(); limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
+              star={<span className="head-actions">{vesselStar(vesselMmsi)}{fullButton}</span>}
             />
           ) : selected ? (
-            <FeatureDetail star={featureStar(selected)} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
+            <FeatureDetail wide={wide} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
               <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} />
@@ -1394,7 +1503,7 @@ export default function App() {
               onSelect={(code) => (code ? pickCountry(code, true) : goBack(() => pickCountry(null)))}
               world={mapLayers.world}
               onWorldChange={setWorld}
-              onShowWorld={showWorld}
+              onShowWorld={() => { if (full) closeFull(); showWorld(); }}
             />
           ) : tab === 'explore' && lens === 'emissions' ? (
             <Emissions
@@ -1405,7 +1514,7 @@ export default function App() {
             />
           ) : tab === 'companies' ? (
             company ? (
-              <CompanyDetail star={saveShare(star({ kind: 'company', id: company.id, name: company.name, sub: `${company.fields.length} field${company.fields.length === 1 ? '' : 's'}`, snap: company.equity12 }, 'company'), { company: company.id }, company.name, 'company', 'Company')} company={company} rank={rankById.get(company.id) ?? 99} onBack={() => goBack(() => setCompanyId(null))} onPickField={pick} />
+              <CompanyDetail star={saveShare(star({ kind: 'company', id: company.id, name: company.name, sub: `${company.fields.length} field${company.fields.length === 1 ? '' : 's'}`, snap: company.equity12 }, 'company'), { company: company.id }, company.name, 'company', 'Company')} company={company} wide={wide} countries={wide ? companyCountries(company, fieldCountry).map((x) => ({ ...x, name: countryName(x.code) })) : []} rank={rankById.get(company.id) ?? 99} onBack={() => goBack(() => setCompanyId(null))} onPickField={pick} />
             ) : (
               <>
               {placeBar}
@@ -1425,7 +1534,7 @@ export default function App() {
             <>
               {placeBar}
               {overviewRegion ? (
-                <Overview summary={summaries[overviewRegion] ?? null} onPick={pick} onBack={() => goBack(() => setOverviewRegion(null))} backLabel={placeName} onShowOnMap={() => flyRegion(overviewRegion)} />
+                <Overview summary={summaries[overviewRegion] ?? null} onPick={pick} onBack={() => goBack(() => setOverviewRegion(null))} backLabel={placeName} onShowOnMap={() => { if (full) closeFull(); flyRegion(overviewRegion); }} />
               ) : browseList ? (
                 <Browse
                   query={browseList}
@@ -1448,6 +1557,7 @@ export default function App() {
                   fields={browseFile === 'missing' ? 'missing' : placeFields}
                   worldTotal={worldTotal}
                   energy={placeEnergy}
+                  check={place.where.startsWith('c:') ? '' : checkOf(placeFields)}
                   official={official ? { label: official.label, onOpen: () => setOverviewRegion(official.region) } : null}
                   onReport={place.where.startsWith('c:') ? () => openReport(place.where.slice(2)) : place.where.startsWith('b:') ? () => openReport(place.where) : undefined}
                   onPickField={(r) => onPickRow('field', r)}
@@ -1473,6 +1583,7 @@ export default function App() {
             </>
           ) : null}
         </div>
+        {!mobile && panelOpen && !full && <PanelResizer width={panelW} rootRef={sheet.rootRef} onWidth={setPanelW} onFull={() => { if (canFull) openFull(); }} />}
       </aside>
 
       {reportKey && (
@@ -1484,6 +1595,8 @@ export default function App() {
           fields={browseFile === 'missing' ? 'missing' : reportFields}
           discoveries={reportDiscoveries}
           history={reportHistory}
+          official={reportOfficial}
+          check={reportKey.kind === 'basin' ? checkOf(reportFields) : ''}
           historySource={historyData ? historyData.source : ''}
           basinName={(id) => basins?.basins.find((b) => b.id === id)?.name ?? id}
           countryName={countryName}
@@ -1511,9 +1624,10 @@ export default function App() {
       <MapLegend layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />
       {!touring && !historyOn && view && !(mobile && sheet.snap === 'full') && (
         <StatusLine
-          compact={mobile}
-          producing={view.producing}
-          kboed={msm3ToKboed(view.oe12, 365)}
+          compact={mobile || winW - leftInset < 760}
+          producing={inView ? inView.producing : null}
+          kboed={inView ? msm3ToKboed(inView.oe12, 365) : 0}
+          official={viewOfficial}
           tankers={mapLayers.tankers.on && ais.data ? ais.data.vessels.length : null}
           aisAt={mapLayers.tankers.on && ais.data ? ais.data.generatedAt : null}
           onOpen={() => { setPlace('view'); setBrowse(null); openTab('explore'); }}

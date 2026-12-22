@@ -8,6 +8,7 @@ test('one key per action', () => {
   assert.equal(shortcutAction({ key: 'E' }), 'explore');
   assert.equal(shortcutAction({ key: 'c' }), 'companies');
   assert.equal(shortcutAction({ key: 'm' }), 'mine');
+  assert.equal(shortcutAction({ key: 'f' }), 'full');
   assert.equal(shortcutAction({ key: 'l' }), 'layers');
   assert.equal(shortcutAction({ key: 't' }), 'tour');
   assert.equal(shortcutAction({ key: '?' }), 'help');
@@ -24,6 +25,6 @@ test('nothing while typing, with a modifier, or for other keys', () => {
 
 test('the list names every action once', () => {
   const actions = SHORTCUTS.map((s) => s.action);
-  assert.deepEqual([...new Set(actions)].sort(), ['companies', 'explore', 'help', 'layers', 'mine', 'search', 'tour']);
-  assert.equal(actions.length, 7);
+  assert.deepEqual([...new Set(actions)].sort(), ['companies', 'explore', 'full', 'help', 'layers', 'mine', 'search', 'tour']);
+  assert.equal(actions.length, 8);
 });

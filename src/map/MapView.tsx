@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { withFocus, type MapFocus } from './focus';
-import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
+import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
 import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, TERMINAL_LAYER_IDS, TERMINAL_SOURCE, basinFeatures, basinLayers, terminalFeatures, terminalLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
 import type { ExtraSource } from '../lib/extras';
@@ -408,7 +408,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     // world layers go underneath the regional data, the timeline on top
     const allSpecs = [
       ...worldSpecs.map((layer) => ({ group: 'world' as const, layer })),
-      ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(withFocus(overview ? withOverview(layer) : layer, focusRef.current)) })) : []),
+      ...(showRegions ? specs.map(({ group, layer }) => ({ group, layer: toAtlas(PIPE_HIGHLIGHT_IDS.includes(layer.id) ? layer : withFocus(overview ? withOverview(layer) : layer, focusRef.current)) })) : []),
       ...(overview ? basinLayers(darkMap(state)).map((layer) => ({ group: 'bubbles' as const, layer })) : []),
       // where the oil and gas leave by sea – with the basins, when platforms and plants are on
       ...(overview && state.visible.facilities ? terminalLayers(darkMap(state)).map((layer) => ({ group: 'facilities' as const, layer })) : []),
@@ -424,6 +424,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       map.addLayer(layer, layer.type === 'symbol' ? undefined : before);
       ownLayers.current.push(layer.id);
     }
+    pipeOpacity.current = map.getLayer('pipelines-line') ? map.getPaintProperty('pipelines-line', 'line-opacity') : null;
     applyCircle(map);
     if (showWorld && state.world.flows) startDashAnimation(map);
     else stopDashAnimation();
@@ -532,6 +533,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     syncHistorySources(map, history);
     const specs = buildLayers(layersRef.current, focusRef.current, { year: history.year, present: history.data.to });
     for (const { layer } of specs) {
+      if (PIPE_HIGHLIGHT_IDS.includes(layer.id)) continue; // the selected one stays
       const l = toAtlas(withFocus(layer, focusRef.current));
       if (map.getLayer(l.id) && 'filter' in l) map.setFilter(l.id, l.filter as FilterSpecification);
     }
@@ -612,7 +614,19 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     appliedShares.current = next;
   }
 
+  /** the pipelines' own opacity (with a focus: dimmed outside it), while none is selected */
+  const pipeOpacity = useRef<unknown>(null);
+  /** The selected pipeline thick and on top, the others fainter; with none selected everything as before. */
+  function applyPipeline(map: MLMap) {
+    const id = selIdRef.current;
+    const pipe = id && id.split('-')[1] === 'pipeline' ? id : null;
+    for (const layer of PIPE_HIGHLIGHT_IDS) if (map.getLayer(layer)) map.setFilter(layer, ['==', ['get', 'id'], pipe ?? '']);
+    if (!map.getLayer('pipelines-line') || pipeOpacity.current == null) return;
+    map.setPaintProperty('pipelines-line', 'line-opacity', pipe ? ['*', PIPE_DIM, pipeOpacity.current] : pipeOpacity.current);
+  }
+
   function applySelected(map: MLMap) {
+    applyPipeline(map);
     if (map.getSource(WORLD_SOURCES.countries)) {
       if (appliedCountry.current) map.setFeatureState({ source: WORLD_SOURCES.countries, id: appliedCountry.current }, { selected: false });
       if (selCountryRef.current) map.setFeatureState({ source: WORLD_SOURCES.countries, id: selCountryRef.current }, { selected: true });
