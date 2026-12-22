@@ -698,6 +698,12 @@ export default function App() {
     setLayersOpenDesktop(false);
     setMenuOpen(false);
     setHover(null);
+    // the tour is about the basins: Oil & gas with the fields on, and no company, country or selection in the way
+    setLayers((l) => ({ ...l, lens: 'oilgas', extra: setToggle('oilgas', l.extra, 'fields', true) }));
+    setHist((h) => (h.playing ? { ...h, playing: false } : h));
+    setSelectedId(null);
+    setCompanyId(null);
+    setPlaceState({ where: 'world' });
     setTour({ i: 0, playing: true });
   }, [stops.length]);
   const endTour = useCallback(() => {
