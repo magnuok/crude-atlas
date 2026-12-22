@@ -295,7 +295,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
-  const sheet = useSheet(mobile, deepLink ? 'half' : 'peek');
+  const sheet = useSheet(mobile, deepLink && !(historyOn && !params.get('id')) ? 'half' : 'peek');
   const { ensure: ensureSheet, limit: limitSheet } = sheet;
   /** Desktop: open the side panel. Phone: make sure at least half of the bottom sheet is showing. */
   const setPanelOpen = useCallback((open: boolean) => {
@@ -809,7 +809,8 @@ export default function App() {
       return;
     }
     setLens('history');
-    ensureSheet('half');
+    // phones: History is watched on the map – its panel is a pull on the sheet away
+    limitSheet('peek');
   };
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {
@@ -1470,16 +1471,17 @@ export default function App() {
         )}
         {!company && focusCountry && (
           <div className="focus-chip">
-            <b>{countryName(focusCountry)}</b>
+            <b className="chip-name">{countryName(focusCountry)}</b>
             <span className="chip-more"> · infrastructure in the country</span>{' '}
             {star({ kind: 'country', id: focusCountry, name: countryName(focusCountry), sub: 'Oil & gas infrastructure' }, 'country')}
             <ShareButton target={{ where: `c:${focusCountry}` }} name={countryName(focusCountry)} sub="Oil & gas infrastructure" what="country" />
             <button className="chip-link" onClick={() => openReport(focusCountry)}>Report ›</button>
-            {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)}>Energy &amp; trade ›</button>}
+            {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)} aria-label="Energy and trade">Energy<span className="chip-more"> &amp; trade</span> ›</button>}
             <button onClick={() => setPlace('world')} aria-label="Clear country focus" title="Show everything again">✕</button>
           </div>
         )}
-        {!focus && historyOn && (
+        {/* phones: the year and the way back are in the timeline */}
+        {!focus && historyOn && !mobile && (
           <div className="focus-chip">
             <b>History · {hist.year}</b>{' '}
             <span className="chip-more">{hist.year < timelineTo ? '· only infrastructure dated to this year or earlier is shown' : '· present day'}</span>
