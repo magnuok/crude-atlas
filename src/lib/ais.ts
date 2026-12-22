@@ -85,7 +85,8 @@ export interface TracksFile {
   tracks: Record<string, [number, number, number][]>;
 }
 
-const BASE = DATA_URL ? `${DATA_URL}/live/ais` : `${import.meta.env.BASE_URL}data/ais`;
+/** read when used: the data's address is only known once the app has started */
+const base = () => (DATA_URL ? `${DATA_URL}/live/ais` : `${import.meta.env.BASE_URL}data/ais`);
 /** The files change at most hourly (.github/workflows/ais.yml) – checking every 15 minutes is plenty. */
 const RELOAD_MS = 15 * 60_000;
 
@@ -107,7 +108,7 @@ export function useVessels(on: boolean): { data: VesselsFile | null; status: Ais
     }
     let alive = true;
     const load = () =>
-      fetch(`${BASE}/vessels.json`, { cache: 'no-cache' })
+      fetch(`${base()}/vessels.json`, { cache: 'no-cache' })
         .then((r) => (r.ok ? (r.json() as Promise<VesselsFile>) : Promise.reject(new Error(String(r.status)))))
         .then((d) => {
           if (!alive) return;
@@ -132,7 +133,7 @@ export function loadTracks(): Promise<TracksFile | null> {
   if (!tracksPromise || Date.now() - tracksPromise.at > RELOAD_MS) {
     tracksPromise = {
       at: Date.now(),
-      p: fetch(`${BASE}/tracks.json`, { cache: 'no-cache' }).then((r) => (r.ok ? (r.json() as Promise<TracksFile>) : null)).catch(() => null),
+      p: fetch(`${base()}/tracks.json`, { cache: 'no-cache' }).then((r) => (r.ok ? (r.json() as Promise<TracksFile>) : null)).catch(() => null),
     };
   }
   return tracksPromise.p;

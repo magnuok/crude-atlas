@@ -150,6 +150,12 @@ to the served pages (it can take a little while after the next deploy). Fallback
 copy the token from *Web Analytics → Manage site → JS snippet* into the variable `CF_BEACON_TOKEN` and turn the
 automatic injection off – never both, or every visit is counted twice.
 
+**When a browser cannot reach the data's address.** The app then reads the same files through the site's own
+address: `functions/mirror/data/[[path]].js` passes `/mirror/data/…` on to `DATA_URL` (Cloudflare Pages only; it
+is deployed with the site, nothing to set up). It is used only when `data.crudeatlas.app/current.json` fails or
+gives no answer within 4 s, so normal visits cost no function calls. If neither address answers, a message at the
+bottom of the map says so and the app looks again every 15 s and when the connection is back.
+
 **e. Link previews for shared links**
 `functions/index.js` is a Cloudflare Pages Function on `/`; `wrangler pages deploy dist` (the workflow) bundles the
 `functions/` folder with the site, so there is nothing to set up. When a link-preview fetcher (Slack, Teams,

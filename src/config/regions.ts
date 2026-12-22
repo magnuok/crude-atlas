@@ -7,7 +7,7 @@
  * Regions are grouped by continent in the picker; several regions can be shown
  * together. The GEM-backed regions are defined by country lists in scripts/gem-regions.mjs.
  */
-import { fetchRetry } from '../lib/fetchRetry';
+import { findDataRoot } from '../lib/dataRoot.mjs';
 
 export type RegionGroup = 'Europe' | 'Middle East' | 'Russia & Caspian' | 'Africa' | 'Americas' | 'Asia-Pacific';
 
@@ -159,16 +159,22 @@ export const regionsInGroup = (group: RegionGroup) => REGIONS.filter((r) => r.gr
  * (scripts/r2.mjs) – call resolveDataBase() before anything loads data.
  */
 export let DATA_BASE = `${import.meta.env.BASE_URL}data`;
-export const DATA_URL: string | undefined = import.meta.env.VITE_DATA_URL?.replace(/\/$/, '') || undefined;
+/** The data's own address, as the app was built with. */
+export const DATA_HOST: string | undefined = import.meta.env.VITE_DATA_URL?.replace(/\/$/, '') || undefined;
+/** The address in use: DATA_HOST, or the mirror on the site's own address when that one gives no answer. */
+export let DATA_URL: string | undefined = DATA_HOST;
 
-export async function resolveDataBase(): Promise<void> {
-  if (!DATA_URL) return;
+/** True when the data's version is known (or the data comes with the app). */
+export async function resolveDataBase(): Promise<boolean> {
+  if (!DATA_HOST) return true;
   try {
-    const r = await fetchRetry(`${DATA_URL}/current.json`, { cache: 'no-cache' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const current = (await r.json()) as { base: string };
-    DATA_BASE = `${DATA_URL}/${current.base}`;
+    const { root, base } = await findDataRoot([DATA_HOST, `${location.origin}/mirror/data`]);
+    if (root !== DATA_HOST) console.warn(`No answer from ${DATA_HOST} – reading the data through ${root}`);
+    DATA_URL = root;
+    DATA_BASE = `${root}/${base}`;
+    return true;
   } catch (e) {
-    console.error(`Could not read ${DATA_URL}/current.json – falling back to bundled data`, e);
+    console.error(`Could not read ${DATA_HOST}/current.json`, e);
+    return false;
   }
 }

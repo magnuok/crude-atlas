@@ -50,7 +50,7 @@ import { compass as compassPoint, formatKm, useGeolocation, type NearbyItem } fr
 import { useCompass } from './lib/compass';
 import { requestNotifications, useProximityAlerts } from './lib/proximity';
 import { CompanyDetail, CompanyList } from './components/Companies';
-import { REGIONS, regionById } from './config/regions';
+import { REGIONS, regionById, resolveDataBase } from './config/regions';
 import { HISTORY_EVENTS, HISTORY_EVENTS_BY_ID } from './config/historyEvents';
 import { FIRST_EVENT_YEAR, latestEventUpTo } from './lib/history';
 import { useIsMobile } from './lib/useMobile';
@@ -361,6 +361,20 @@ export default function App() {
       setTileProblem(ok ? null : t);
     });
   }, [dataVersion]);
+  // no data: look again now and then, and as soon as the connection is back
+  useEffect(() => {
+    if (tileProblem !== 'unreachable') return;
+    let busy = false;
+    const again = async () => {
+      if (busy) return;
+      busy = true;
+      if (await resolveDataBase() && typeof (await loadTileIndex()) !== 'string') window.location.reload();
+      busy = false;
+    };
+    const t = window.setInterval(again, 15000);
+    window.addEventListener('online', again);
+    return () => { window.clearInterval(t); window.removeEventListener('online', again); };
+  }, [tileProblem]);
   const index = useRef(new Map<string, GeoJSON.Feature>());
   const [indexVersion, setIndexVersion] = useState(0);
   const pendingFly = useRef<string | null>(selectedId);
@@ -1357,7 +1371,7 @@ export default function App() {
             <>Map data not built yet – run <code>npm run data:tiles</code> (the deploy workflow does this automatically).</>
           ) : (
             <>
-              Could not load the map data. Check your connection and try again.{' '}
+              <span>Could not load the map data. Trying again …</span>
               <button className="btn" onClick={() => window.location.reload()}>Try again</button>
             </>
           )}
@@ -1638,8 +1652,8 @@ export default function App() {
       )}
 
       <LayerControl state={layers} resolved={mapLayers} onChange={setLayers} open={layersOpen} onToggle={toggleLayers} inline={mobile} zoom={view?.zoom ?? null} countryOptions={countryOptions} ais={ais} counts={tileIndex?.counts} />
-      <MapLegend layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />
-      {!touring && !historyOn && view && !(mobile && sheet.snap === 'full') && (
+      {!tileProblem && <MapLegend layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />}
+      {!tileProblem && !touring && !historyOn && view && !(mobile && sheet.snap === 'full') && (
         <StatusLine
           compact={mobile || winW - leftInset < 760}
           producing={inView ? inView.producing : null}
