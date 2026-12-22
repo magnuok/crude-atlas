@@ -149,6 +149,23 @@ function pprsFieldName(raw, known) {
 
 const yearOf = (s) => (s && /^\d{4}/.test(s) ? Number(s.slice(0, 4)) : null);
 
+/**
+ * The last month (monthIndex) with near complete reporting: at least 80 % as many offshore units as three months earlier
+ * (operators report with a lag, so the newest month is usually incomplete). Onshore units (small fields and mine vents,
+ * under 2 % of production, not on the map) come in later than the offshore ones and are not counted: without them a
+ * complete month fell just short.
+ */
+export function lastCompleteMonth(rows) {
+  const units = new Map();
+  for (const r of rows) {
+    const y = Number(r.PERIODYR), m = Number(r.PERIODMNTH);
+    if (!y || !m || r.LOCATION === 'Onshore') continue;
+    units.set(monthIndex(y, m), (units.get(monthIndex(y, m)) ?? 0) + 1);
+  }
+  const months = [...units.keys()].sort((a, b) => b - a);
+  return months.find((i) => units.get(i) >= 0.8 * (units.get(i - 3) ?? Infinity)) ?? months[0];
+}
+
 // ---------------------------------------------------------------------------
 
 export async function build() {
@@ -174,8 +191,6 @@ export async function build() {
     geometry: false,
     outFields: 'FIELDNAME,FIELDAREA,LOCATION,PERIODYR,PERIODMNTH,OILPRODM3,AGASPROKSM,DGASPROKSM,GASINJVOL,GCONDVOL,WATPRODVOL',
   });
-  /** Rows per calendar month – used to detect the last month with (near) complete reporting. */
-  const rowsPerMonth = new Map();
   /** field name -> month index -> row */
   const prodByName = new Map();
   const areaByName = new Map();
@@ -184,7 +199,6 @@ export async function build() {
     if (!y || !m) continue;
     const name = pprsFieldName(r.FIELDNAME, fieldNames);
     const idx = monthIndex(y, m);
-    rowsPerMonth.set(idx, (rowsPerMonth.get(idx) ?? 0) + 1);
     if (!prodByName.has(name)) prodByName.set(name, new Map());
     if (r.FIELDAREA && !areaByName.has(name)) areaByName.set(name, r.FIELDAREA);
     const byMonth = prodByName.get(name);
@@ -208,10 +222,7 @@ export async function build() {
     prodById.set(name, arr);
   }
 
-  // Cut-off = latest month whose row count is ≥ 80 % of the month three months earlier
-  // (operators report with a lag, so the most recent month is usually incomplete).
-  const months = [...rowsPerMonth.keys()].sort((a, b) => b - a);
-  const latestIdx = months.find((i) => (rowsPerMonth.get(i) ?? 0) >= 0.8 * (rowsPerMonth.get(i - 3) ?? Infinity)) ?? months[0];
+  const latestIdx = lastCompleteMonth(pprsRows);
   const latest = { y: Math.floor(latestIdx / 12), m: (latestIdx % 12) + 1 };
   const cutoff = `${latest.y}-${String(latest.m).padStart(2, '0')}`;
   log(`production cut-off ${cutoff} (${pprsRows.length} PPRS rows, ${prodById.size} units)`);
