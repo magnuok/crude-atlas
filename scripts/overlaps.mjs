@@ -10,6 +10,10 @@
  */
 import { subunitIds } from './basins.mjs';
 
+/** Several parts of one field, for one reason. */
+const partsOf = (of, why, parts) => parts.map((part) => ({ part, of, why }));
+const CA_2023 = 'GEM lists California\'s 2023 output by operator and formation, and the 2024 output of the same operator\'s field as one unit';
+
 export const OVERLAPS = [
   // Oman – Block 61 (BP 60 %): ~1.5 bcf/d with condensate, about 300 kboe/d in all
   { part: 'me-field-khazzan', of: 'me-field-khazzan-phase-1', why: 'Khazzan project, concession and phases are the same Block 61 output' },
@@ -45,6 +49,90 @@ export const OVERLAPS = [
   { part: 'cis-field-chirag', of: 'cis-field-azeri-chirag-gunashli', why: 'Chirag is part of the Azeri-Chirag-Gunashli (ACG) project' },
   { part: 'asia-field-kebabangan', of: 'asia-field-kebabangan-cluster', why: 'the Kebabangan field is the Kebabangan cluster development' },
   { part: 'sa-field-castilla-castilla-nueva', of: 'sa-field-castilla', why: 'Castilla Nueva is GEM\'s second entry for the Castilla field' },
+  // Egypt: Eni counts the Nidoco wells in the output of the Nooros field (Nidoco NW2 found it in 2015; Nidoco North 1X was
+  // drilled in the Nooros East prospect and tied in to it in 2016)
+  { part: 'af-field-nooros-east', of: 'af-field-nooros', why: 'the Nooros East well (Nidoco North 1X) is part of the Nooros field\'s output' },
+  { part: 'af-field-nidoco-nw', of: 'af-field-nooros', why: 'Nidoco NW is the discovery well of the Nooros field' },
+  // Nigeria: phase 2 (864 MMscf/d and 26 kb/d at its peak) produces from these fields through the same plant
+  ...partsOf('af-field-gbaran-ubie-phase-2-gas-phase', 'the Gbaran-Ubie project produces from the Gbaran, Koroama and Kolo Creek fields', [
+    'af-field-gbaran', 'af-field-koroama', 'af-field-kolo-creek',
+  ]),
+  { part: 'asia-field-suizhong-36-1-luda-5-2-adjustment', of: 'asia-field-suizhong-36-1', why: 'the adjustment project is new wells in the producing Suizhong 36-1 field' },
+  // Australia: 693.7 PJ in 2023-24 (Origin) = the 18.7 bcm of the project entry; its fields add up to more, some being
+  // listed both whole (2025) and in parts (2019–2022)
+  ...partsOf('au-field-aplng', 'the field is part of the Australia Pacific LNG project, which GEM also lists whole', [
+    'au-field-alfredson', 'au-field-clifford-east', 'au-field-combabula', 'au-field-combabula-north',
+    'au-field-condabri', 'au-field-condabri-north', 'au-field-condabri-south', 'au-field-durham-ranch',
+    'au-field-lucky-gully', 'au-field-muggleton', 'au-field-murrungama', 'au-field-orana', 'au-field-orana-north',
+    'au-field-peat', 'au-field-pine-hills', 'au-field-reedy-creek', 'au-field-riley', 'au-field-scott-creek',
+    'au-field-spring-gully', 'au-field-spring-gully-east', 'au-field-talinga-orana', 'au-field-talinga-orana-north',
+  ]),
+  // California: the 2024 units alone come to 303 kboe/d, the state's whole output (EIA: 104 million barrels of crude)
+  ...partsOf('us-field-belridge-south-aera-energy-oil-and-gas-asset', CA_2023, [
+    'us-field-belridge-south-aera-energy-conventional-diatomite-oil-and-gas-asset',
+    'us-field-belridge-south-aera-energy-unconventional-diatomite-oil-and-gas-asset',
+    'us-field-belridge-south-aera-energy-unconventional-tulare-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-coalinga-aera-energy-oil-and-gas-asset', CA_2023, [
+    'us-field-coalinga-aera-energy-unconventional-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-coalinga-chevron-u-s-a-oil-and-gas-asset', CA_2023, [
+    'us-field-coalinga-chevron-u-s-a-temblor-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-cymric-chevron-u-s-a-oil-and-gas-asset', CA_2023, [
+    'us-field-cymric-chevron-u-s-a-unconventional-reef-ridge-antelope-oil-and-gas-asset',
+    'us-field-cymric-chevron-u-s-a-unconventional-tulare-antelope-oil-and-gas-asset',
+    'us-field-cymric-chevron-u-s-a-unconventional-tulare-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-cymric-sentinel-peak-resources-california-oil-and-gas-asset', CA_2023, [
+    'us-field-cymric-sentinel-peak-resources-california-reef-ridge-antelope-oil-and-gas-asset',
+    'us-field-cymric-sentinel-peak-resources-california-tulare-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-elk-hills-california-resources-elk-hills-oil-and-gas-asset', CA_2023, [
+    'us-field-elk-hills-california-resources-elk-hills-conventional-upper-undifferentiated-oil-and-gas-asset',
+    'us-field-elk-hills-california-resources-elk-hills-unconventional-stevens-29r-oil-and-gas-asset',
+    'us-field-elk-hills-california-resources-elk-hills-unconventional-upper-undifferentiated-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-inglewood-sentinel-peak-resources-california-oil-and-gas-asset', CA_2023, [
+    'us-field-inglewood-sentinel-peak-resources-california-conventional-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-kern-front-california-resources-production-oil-asset', CA_2023, [
+    'us-field-kern-front-california-resources-productionoration-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-kern-river-chevron-u-s-a-oil-and-gas-asset', CA_2023, [
+    'us-field-kern-river-chevron-u-s-a-kern-river-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-mckittrick-chevron-u-s-a-oil-and-gas-asset', CA_2023, [
+    'us-field-mckittrick-chevron-u-s-a-tulare-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-midway-sunset-aera-energy-oil-and-gas-asset', CA_2023, [
+    'us-field-midway-sunset-aera-energy-unconventional-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-midway-sunset-berry-petroleum-oil-and-gas-asset', CA_2023, [
+    'us-field-midway-sunset-berry-petroleum-unconventional-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-midway-sunset-chevron-u-s-a-oil-and-gas-asset', CA_2023, [
+    'us-field-midway-sunset-chevron-u-s-a-unconventional-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-midway-sunset-sentinel-peak-resources-california-oil-and-gas-asset-l100001082402', CA_2023, [
+    'us-field-midway-sunset-sentinel-peak-resources-california-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-poso-creek-e-b-natural-resources-management-oil-and-gas-asset', CA_2023, [
+    'us-field-poso-creek-e-b-natural-resources-managementoration-etchegoin-chanac-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-san-ardo-aera-energy-oil-and-gas-asset', CA_2023, [
+    'us-field-san-ardo-aera-energy-lombardi-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-san-ardo-chevron-u-s-a-oil-and-gas-asset', CA_2023, [
+    'us-field-san-ardo-chevron-u-s-a-lombardi-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-ventura-aera-energy-oil-and-gas-asset', CA_2023, [
+    'us-field-ventura-aera-energy-conventional-oil-and-gas-asset',
+  ]),
+  ...partsOf('us-field-wilmington-thums-long-beach-co-offshore-conventional-ford-oil-and-gas-asset', CA_2023, [
+    'us-field-wilmington-thums-long-beach-co-offshore-conventional-ranger-oil-and-gas-asset',
+    'us-field-wilmington-thums-long-beach-co-offshore-unconventional-ranger-oil-and-gas-asset',
+  ]),
   // Canada – in-situ oil sands: two GEM units under one AER approval (scheme); the AER's reported production goes to
   // the unit with the larger estimate (aerFields in aer.mjs), the other is the same scheme
   { part: 'ca-field-10419yy-athabasca-oil-asset', of: 'ca-field-10419hh-athabasca-oil-and-gas-asset', why: 'both are AER approval 10419, the Sunrise scheme' },
