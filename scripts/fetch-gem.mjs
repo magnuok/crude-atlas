@@ -54,6 +54,7 @@ import {
 import { zipEntries } from './xlsx.mjs';
 import { GEM_REGIONS } from './gem-regions.mjs';
 import { areaOf, nationalCountryNames } from './sources.mjs';
+import { idAllocator } from './gemIds.mjs';
 import { fieldParts, overlapOf } from './overlaps.mjs';
 import { aerFields, approvalOf, oilSands, operatorName } from './aer.mjs';
 import { anhFields, anhProduction, operatorName as anhOperatorName } from './anh.mjs';
@@ -306,7 +307,7 @@ async function buildRegion(regionId) {
   let withReserves = 0;
   // the areas feed and the points feed are disjoint (points only for units without an outline), but be safe
   const seenProject = new Set();
-  const seenId = new Map();
+  const nextId = idAllocator(units.map((f) => f.properties.ProjectID));
   const fieldFeatures = [];
   const fieldInfo = [];
   const prodById = new Map();
@@ -332,10 +333,7 @@ async function buildRegion(regionId) {
     // ids follow GEM's names (overlaps.mjs and links use them); an AER scheme is shown under its own name
     const gemName = fieldName(p.PipelineName);
     const name = reported?.scheme.name || (anhRep?.name && titleCase(anhRep.name)) || gemName;
-    let id = slug(gemName) || slug(p.ProjectID);
-    const n = (seenId.get(id) ?? 0) + 1;
-    seenId.set(id, n);
-    if (n > 1) id += `-${slug(p.ProjectID ?? String(n))}`;
+    const id = nextId(p.ProjectID, gemName);
 
     const oilYear = Number(p.ProdOilYear) || null, gasYear = Number(p.ProdGasYear) || null;
     const oilOk = p.ProdOil > 0 && oilYear && oilYear <= THIS_YEAR;

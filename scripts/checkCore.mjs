@@ -4,7 +4,7 @@
  * look-alike producing fields that may be the same production listed twice. Known deviations are accepted in
  * scripts/data-check-baseline.json, each with its reason, so a check fails only on something new.
  *
- * Findings: { level: 'error' | 'warning' | 'known', code, country?, text }.
+ * Findings: { level: 'error' | 'review' | 'warning' | 'known', code, country?, text }.
  */
 import { iso3Of } from './iso3166.mjs';
 
@@ -204,14 +204,56 @@ export function checkDuplicates(candidates, { errorKboed }) {
   }));
 }
 
+/** GEM's units made of several fields: a project, a complex, a licence block … (the words in brackets are the place). */
+const WHOLE = /\b(projects?|complex|block|concession|permit)\b/i;
+const isWhole = (r) => WHOLE.test(String(r.fullName ?? '').replace(/\(.*?\)/g, ' '));
+const shareProduct = (a, b) => !('oil12' in a && 'oil12' in b) || (a.oil12 > 0 && b.oil12 > 0) || (a.gas12 > 0 && b.gas12 > 0);
+
+/**
+ * Producing fields that may be counted inside a project, complex or block GEM lists with a production of its own –
+ * under any name: the same operator and country, a product in common, within `maxKm`. GEM's feeds do not say which
+ * fields a project consists of, its wiki does. `separate`: { id of the project: { why, fields: [ids] } }, looked at
+ * and found not to be in its figure; `reviewed`: the pairs of duplicateCandidates; `allocated`: countries whose official
+ * total is spread over the fields, projects included – their sum is right by construction. Rows need fullName, operator, oil12 and gas12 besides the browse columns.
+ * Sorted by the smaller one's production; of two projects the larger is the whole.
+ */
+export function wholeCandidates(rows, { separate = {}, reviewed = [], allocated = [], maxKm = 120, minKboed = 20 } = {}) {
+  const seen = [...reviewed, ...Object.entries(separate).flatMap(([id, s]) => s.fields.map((f) => [id, f]))];
+  const ok = new Set(seen.map((pair) => [...pair].sort().join('|')));
+  const big = rows.filter((r) => r.operator && !allocated.includes(r.country) && mboed(Number(r.oe12) || 0) * 1000 >= minKboed);
+  const out = [];
+  for (const whole of big.filter(isWhole)) {
+    for (const part of big) {
+      if (part.id === whole.id || part.operator !== whole.operator || part.country !== whole.country) continue;
+      if (isWhole(part) && (Number(part.oe12) > Number(whole.oe12) || (Number(part.oe12) === Number(whole.oe12) && part.id < whole.id))) continue;
+      if (!shareProduct(whole, part) || km(whole, part) > maxKm || ok.has([whole.id, part.id].sort().join('|'))) continue;
+      out.push({ whole, part, kboed: Math.min(mboed(whole.oe12), mboed(part.oe12)) * 1000, km: km(whole, part) });
+    }
+  }
+  return out.sort((p, q) => q.kboed - p.kboed);
+}
+
+/**
+ * Unreviewed fields near a project. Most turn out to be fields of their own, so they never stop the publish: from
+ * `reviewKboed` the new version goes out and the refresh then ends red asking for a review; below it, a warning.
+ */
+export function checkWholes(candidates, { reviewKboed }) {
+  return candidates.map(({ whole: w, part: p, kboed, km: d }) => ({
+    level: kboed >= reviewKboed ? 'review' : 'warning',
+    code: 'whole-candidate',
+    country: w.country,
+    text: `${p.name} (${p.id}, ${Math.round(mboed(p.oe12) * 1000)} kboe/d) lies ${Math.round(d)} km from ${w.name} (${w.id}, ${Math.round(mboed(w.oe12) * 1000)} kboe/d), a project of the same operator (${w.operator}): is it in the project's figure? If so add it to scripts/overlaps.mjs, else to "separate" in the baseline`,
+  }));
+}
+
 export const errorsIn = (findings) => findings.filter((f) => f.level === 'error').length;
 
-const HEAD = { error: 'Errors – the data version is not published', warning: 'Warnings', known: 'Known deviations (scripts/data-check-baseline.json)' };
+const HEAD = { error: 'Errors – the data version is not published', review: 'To review – published, but the refresh ends red until someone has looked', warning: 'Warnings', known: 'Known deviations (scripts/data-check-baseline.json)' };
 
-/** Markdown for the workflow summary: the totals, then errors, warnings and the known deviations. */
+/** Markdown for the workflow summary: the totals, then errors, reviews, warnings and the known deviations. */
 export function report(findings, totals) {
   const lines = ['## Data check', '', ...Object.values(totals).map((t) => `- ${t}`), ''];
-  for (const level of ['error', 'warning', 'known']) {
+  for (const level of ['error', 'review', 'warning', 'known']) {
     const f = findings.filter((x) => x.level === level);
     if (!f.length) continue;
     lines.push(`### ${HEAD[level]} (${f.length})`, '', ...f.map((x) => `- ${x.text}`), '');
