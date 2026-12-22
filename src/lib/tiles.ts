@@ -10,7 +10,8 @@
  */
 import maplibregl from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
-import { DATA_BASE } from '../config/regions';
+import { DATA_BASE, DATA_URL } from '../config/regions';
+import { fetchRetry } from './fetchRetry';
 import type { BasinsFile } from '../map/basins';
 
 export interface TileIndex {
@@ -34,10 +35,23 @@ export function registerPmtiles() {
   maplibregl.addProtocol('pmtiles', protocol.tile);
 }
 
-export const loadTileIndex = (): Promise<TileIndex | null> =>
-  fetch(`${DATA_BASE}/tiles/index.json`, { cache: 'no-store' })
-    .then((r) => (r.ok ? (r.json() as Promise<TileIndex>) : null))
-    .catch(() => null);
+/** Why there is no tile index: `not-built` = local data without tiles, `unreachable` = the data could not be downloaded. */
+export type TileProblem = 'not-built' | 'unreachable';
+
+export async function loadTileIndex(): Promise<TileIndex | TileProblem> {
+  let r: Response;
+  try {
+    r = await fetchRetry(`${DATA_BASE}/tiles/index.json`, { cache: 'no-store' });
+  } catch {
+    return 'unreachable';
+  }
+  try {
+    if (r.ok) return (await r.json()) as TileIndex;
+  } catch {
+    // a missing file can come back as the app's own index.html (dev server, Cloudflare Pages)
+  }
+  return DATA_URL || r.status >= 500 ? 'unreachable' : 'not-built';
+}
 
 export const tilesUrl = (index: TileIndex, archive: 'atlas' | 'wells' = 'atlas') =>
   archive in (index.archives ?? {}) ? `pmtiles://${new URL(`${DATA_BASE}/tiles/${archive}.pmtiles?v=${index.version}`, location.href).href}` : null;

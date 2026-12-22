@@ -7,6 +7,8 @@
  * Regions are grouped by continent in the picker; several regions can be shown
  * together. The GEM-backed regions are defined by country lists in scripts/gem-regions.mjs.
  */
+import { fetchRetry } from '../lib/fetchRetry';
+
 export type RegionGroup = 'Europe' | 'Middle East' | 'Russia & Caspian' | 'Africa' | 'Americas' | 'Asia-Pacific';
 
 export interface Region {
@@ -162,7 +164,7 @@ export const DATA_URL: string | undefined = import.meta.env.VITE_DATA_URL?.repla
 export async function resolveDataBase(): Promise<void> {
   if (!DATA_URL) return;
   try {
-    const r = await fetch(`${DATA_URL}/current.json`, { cache: 'no-cache' });
+    const r = await fetchRetry(`${DATA_URL}/current.json`, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const current = (await r.json()) as { base: string };
     DATA_BASE = `${DATA_URL}/${current.base}`;

@@ -220,7 +220,7 @@ function describe(p: BaseProps): string {
 let archive: { url: string; pm: PMTiles } | null = null;
 async function atlas(): Promise<PMTiles | null> {
   const index = await loadTileIndex();
-  const url = index ? tilesUrl(index)?.replace(/^pmtiles:\/\//, '') : null;
+  const url = typeof index !== 'string' ? tilesUrl(index)?.replace(/^pmtiles:\/\//, '') : null;
   if (!url) return null;
   if (archive?.url !== url) archive = { url, pm: new PMTiles(url) };
   return archive.pm;
