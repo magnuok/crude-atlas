@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Crude Atlas – the world's oil & gas, on one map: fields, facilities, pipelines and production for Norway, the UK and GEM-backed regions worldwide, plus country production/consumption and trade flows.",
   "scripts": {
+    "test": "node --test \"scripts/*.test.mjs\"",
+    "typecheck": "tsc --noEmit",
     "predev": "node scripts/build-tiles.mjs --if-missing",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/strip-data.mjs",
