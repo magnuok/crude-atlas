@@ -156,6 +156,11 @@ is deployed with the site, nothing to set up). It is used only when `data.crudea
 gives no answer within 4 s, so normal visits cost no function calls. If neither address answers, a message at the
 bottom of the map says so and the app looks again every 15 s and when the connection is back.
 
+**A visit in the middle of a deploy.** The page can then name a style sheet or script that the nearest Cloudflare
+location does not have yet. `public/assets/404.html` makes Pages answer 404 (not stored by browsers) for a missing
+file under `/assets/`; without it the answer is the app's `index.html` with status 200, which browsers keep for hours.
+The small script in `index.html` asks for the file again up to four times, then loads the page anew once.
+
 **e. Link previews for shared links**
 `functions/index.js` is a Cloudflare Pages Function on `/`; `wrangler pages deploy dist` (the workflow) bundles the
 `functions/` folder with the site, so there is nothing to set up. When a link-preview fetcher (Slack, Teams,

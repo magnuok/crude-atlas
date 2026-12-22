@@ -22,6 +22,31 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/icons/mark.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <script>
+      // The style sheet or the app itself did not arrive (e.g. a visit in the middle of a deploy): ask again, under an
+      // address no cache has an answer for. Still nothing after four tries: load the page anew, at most once a minute.
+      addEventListener('error', function (e) {
+        var el = e.target, css = el.tagName === 'LINK' && el.rel === 'stylesheet';
+        var url = css ? el.href : el.tagName === 'SCRIPT' ? el.src : '';
+        if (url.indexOf(location.origin + '/') || url.indexOf('/assets/') < 0) return;
+        var n = Number(el.dataset.tries || 0) + 1;
+        if (n > 4) {
+          try {
+            if (Date.now() - Number(sessionStorage.getItem('reloaded') || 0) < 60000) return;
+            sessionStorage.setItem('reloaded', Date.now());
+          } catch (_) { return; }
+          return location.reload();
+        }
+        setTimeout(function () {
+          var again = document.createElement(el.tagName);
+          if (css) again.rel = 'stylesheet'; else again.type = 'module';
+          again.crossOrigin = '';
+          again.dataset.tries = n;
+          again[css ? 'href' : 'src'] = url.split('?')[0] + '?try=' + Date.now();
+          el.replaceWith(again);
+        }, 250 * Math.pow(2, n));
+      }, true);
+    </script>
   </head>
   <body>
     <div id="root"></div>
