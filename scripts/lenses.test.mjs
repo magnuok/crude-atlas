@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LENS_DEFAULTS, changedCount, isOn, layerCount, resolveLayers, setToggle, normalizeLens } from '../src/lib/lensCore.mjs';
+import { LENSES, LENS_CHIPS, LENS_DEFAULTS, changedCount, isOn, layerCount, resolveLayers, setToggle, normalizeLens } from '../src/lib/lensCore.mjs';
 
 const base = {
   lens: 'oilgas',
@@ -18,6 +18,11 @@ test('lens defaults', () => {
   assert.deepEqual(LENS_DEFAULTS.emissions, ['flaring', 'emissions', 'fields']);
   assert.ok(isOn('oilgas', {}, 'pipelines'));
   assert.ok(!isOn('oilgas', {}, 'ships'));
+});
+
+test('History is a view of its own in the rail, not a chip', () => {
+  assert.deepEqual(LENS_CHIPS.map((l) => l.id), ['oilgas', 'energy', 'emissions']);
+  assert.ok(LENSES.some((l) => l.id === 'history'), 'still a lens: Layers names it');
 });
 
 test('an addition survives a lens switch', () => {

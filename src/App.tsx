@@ -126,7 +126,7 @@ const TAB_HINTS: Record<Tab, string> = {
   companies: 'Who produces: companies ranked by production and reserves',
   mine: 'Saved fields, companies, countries, tankers and places – and what is near you',
   nearby: 'What is near your current location',
-  more: 'Theme, about the data, feedback',
+  more: 'Tour, history, theme, about the data, feedback',
 };
 /** Panel title of the Explore tab per lens */
 const LENS_TITLES: Record<Lens, string> = { oilgas: 'Explore', energy: 'Energy & trade', emissions: 'Emissions', history: 'History' };
@@ -145,6 +145,7 @@ const TAB_ICONS: Record<Tab, React.ReactNode> = {
   more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
 };
 const TourIcon = () => svg(<><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" /></>);
+const HistoryIcon = () => svg(<><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.3" /><path d="M3.5 3.8v4.5H8M12 7.5V12l3.2 2" /></>);
 /** room the Tour's caption takes at the bottom of a phone's screen (px) */
 const TOUR_CAPTION_H = 200;
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -760,13 +761,15 @@ export default function App() {
   }, [touring, endTour, stops.length]);
 
   const openTab = (next: Tab) => {
+    // Explore is about today: it leaves the timeline, which has a button of its own
+    if (next === 'explore' && historyOn) setLens('oilgas');
     setTab(next);
     setOverlay(null);
     setSelectedId(null);
     setPanelOpen(true);
   };
   /**
-   * A lens chip: the map's layers and the Explore panel switch together. A company or country in focus stays –
+   * A lens chip, or History in the rail: the map's layers and the Explore panel switch together. A company or country in focus stays –
    * the timeline shows the past instead. Energy & trade and History are about countries: they start from the world.
    */
   const setLens = useCallback((next: Lens) => {
@@ -781,10 +784,23 @@ export default function App() {
     } else setHist((h) => (h.playing ? { ...h, playing: false } : h));
     if (next !== lens && ((next === 'history' && historyData) || next === 'energy')) setFlyTo(worldFly());
   }, [lens, historyData]);
+  /** History shows in the Explore panel but has its own button in the rail; on phones it is under More. */
+  const historyShown = historyOn && tab === 'explore';
+  const tabShown = (t: Tab) => (historyShown ? mobile && t === 'more' : tab === t || (t === 'mine' && tab === 'nearby'));
+  /** History in the rail (phones: More): opens the timeline, or closes its panel when it is already showing. */
+  const openHistory = () => {
+    setLayersOpenDesktop(false);
+    if (!mobile && historyShown && panelOpenDesktop && !selectedId && !overlay) {
+      setPanelOpenDesktop(false);
+      return;
+    }
+    setLens('history');
+    ensureSheet('half');
+  };
   /** Rail button: opens that tab, or closes the panel when it is already showing it. */
   const railTab = (next: Tab) => {
     setLayersOpenDesktop(false);
-    const showing = tab === next || (next === 'mine' && tab === 'nearby');
+    const showing = tabShown(next);
     if (panelOpenDesktop && showing && !selectedId && !overlay) {
       setPanelOpenDesktop(false);
       return;
@@ -1384,7 +1400,7 @@ export default function App() {
             <Logo size={30} />
           </button>
           {TABS.map((t) => {
-            const here = tab === t || (t === 'mine' && tab === 'nearby');
+            const here = tabShown(t);
             const on = panelOpen && here && !overlayShown && !selected;
             return (
               <button key={t} className={`rail-btn${on ? ' on' : ''}${here && panelOpen ? ' current' : ''}`} onClick={() => railTab(t)} title={TAB_HINTS[t]} aria-pressed={on}>
@@ -1397,6 +1413,10 @@ export default function App() {
           <button className="rail-btn" onClick={startTour} disabled={stops.length < 2} title="Tour: the world's largest oil & gas basins, one after another (T)">
             <TourIcon />
             <span>Tour</span>
+          </button>
+          <button className={`rail-btn${historyShown && panelOpen && !overlayShown && !selected ? ' on' : ''}`} onClick={openHistory} title="History: a century and a half of oil and gas, year by year" aria-pressed={historyShown && panelOpen && !overlayShown && !selected}>
+            <HistoryIcon />
+            <span>History</span>
           </button>
           <button className={`rail-btn rail-bottom${menuOpen ? ' on' : ''}`} onClick={toggleSettings} title="Settings, feedback and about the data" aria-expanded={menuOpen}>
             <GearIcon />
@@ -1463,7 +1483,7 @@ export default function App() {
             <div className="toolbar">
               <div className="tabs" role="tablist">
                 {MOBILE_TABS.map((t) => (
-                  <button key={t} role="tab" aria-selected={(tab === t || (t === 'mine' && tab === 'nearby')) && !overlayShown} className={(tab === t || (t === 'mine' && tab === 'nearby')) && !overlayShown ? 'on' : ''} onClick={() => openTab(t)} title={TAB_HINTS[t]}>
+                  <button key={t} role="tab" aria-selected={tabShown(t) && !overlayShown} className={tabShown(t) && !overlayShown ? 'on' : ''} onClick={() => openTab(t)} title={TAB_HINTS[t]}>
                     {TAB_ICONS[t]}
                     <span>{TAB_LABELS[t]}</span>
                   </button>
@@ -1497,7 +1517,7 @@ export default function App() {
             <FeatureDetail wide={wide} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
-              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} />
+              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} />
             </div>
           ) : tab === 'explore' && lens === 'history' ? (
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />

@@ -7,12 +7,14 @@ interface Props {
   onAboutData: () => void;
   /** start the Tour (phones: the More tab) */
   onTour?: () => void;
+  /** open History (phones: the More tab) */
+  onHistory?: () => void;
   /** the keyboard shortcuts (desktop) */
   onShortcuts?: () => void;
 }
 
 /** Theme, about the data, feedback, legal – the gear menu on desktop, the More tab on phones. */
-export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onShortcuts }: Props) {
+export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHistory, onShortcuts }: Props) {
   const base = import.meta.env.BASE_URL;
   return (
     <>
@@ -25,6 +27,11 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onSh
         {onTour && (
           <button role="menuitem" onClick={onTour}>
             ▶ Tour the largest basins <span aria-hidden>›</span>
+          </button>
+        )}
+        {onHistory && (
+          <button role="menuitem" onClick={onHistory}>
+            ↺ History, year by year <span aria-hidden>›</span>
           </button>
         )}
         <button role="menuitem" onClick={onAboutData}>

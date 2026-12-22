@@ -1,18 +1,17 @@
-import { LENSES, changedCount } from '../lib/lensCore.mjs';
+import { LENS_CHIPS, changedCount } from '../lib/lensCore.mjs';
 import type { Lens, LayerState } from '../types';
 
-const HINTS: Record<Lens, string> = {
+const HINTS: Partial<Record<Lens, string>> = {
   oilgas: 'Fields, production, platforms, pipelines and wells',
   energy: 'Country production and consumption, trade flows and live ships',
   emissions: 'Gas flaring and greenhouse-gas emissions',
-  history: 'A century of oil and gas, year by year',
 };
 
-/** The app's main views under the search box: each sets the map's layers and the Explore panel. */
+/** The app's views of today under the search box: each sets the map's layers and the Explore panel. */
 export default function LensChips({ state, onLens }: { state: LayerState; onLens: (lens: Lens) => void }) {
   return (
     <div className="quick-filters lens-chips" role="tablist" aria-label="What the map is about">
-      {LENSES.map((l) => {
+      {LENS_CHIPS.map((l) => {
         const on = state.lens === l.id;
         const n = on ? changedCount(state.lens, state.extra) : 0;
         return (
