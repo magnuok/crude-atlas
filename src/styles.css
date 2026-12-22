@@ -499,17 +499,27 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 /* shown when the map data cannot be downloaded, or public/data/tiles/ has not been built (fresh clone) */
 .tiles-missing {
   position: absolute;
-  top: 12px;
-  left: 50%;
+  bottom: 28px;
+  left: calc((100vw + var(--map-left, 72px)) / 2);
   transform: translateX(-50%);
   z-index: 5;
-  max-width: min(520px, calc(100% - 32px));
-  padding: 8px 12px;
-  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - var(--map-left, 72px) - 32px));
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--panel, #fff);
   color: var(--text, #111);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   font-size: 13px;
+}
+.tiles-missing .btn { flex: none; white-space: nowrap; }
+@media (max-width: 800px) {
+  /* above the bottom sheet, clear of the map buttons on the right */
+  .tiles-missing { left: 10px; transform: none; bottom: calc(var(--sheet-h, 0px) + 10px); max-width: calc(100vw - 92px); }
 }
 
 /* --- Near me ---------------------------------------------------------------- */
