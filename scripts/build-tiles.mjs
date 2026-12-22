@@ -35,6 +35,7 @@ import { SOURCES } from './sources.mjs';
 import { basinOf } from './basins.mjs';
 import { fieldParts } from './overlaps.mjs';
 import { fixFacility } from './facilityFixes.mjs';
+import { fitZoom } from './fitZoom.mjs';
 import { browseRecord, buildBrowse } from './browse.mjs';
 import { groupOf } from '../src/lib/companyGroups.mjs';
 import { niceName, sameName } from '../src/lib/names.mjs';
@@ -503,8 +504,10 @@ export async function build({ ifMissing = false } = {}) {
       const z = inactive
         ? minzoomOf(LAYERS[layer], p)
         : zoomOf.get(i) ?? Math.max(spec.minZoom ?? 0, spec.unranked?.(p) ? spec.unrankedMinzoom ?? 0 : 0, LAYERS[layer].minzoom(p));
-      hist[z] = (hist[z] ?? 0) + 1;
-      add(layer, feature, z);
+      // a long pipeline is in the tiles from the zoom that shows all of it: opened from a list, the map flies there
+      const from = layer === 'pipelines' ? Math.min(z, Math.max(3, fitZoom(bboxOf(feature.geometry)))) : z;
+      hist[from] = (hist[from] ?? 0) + 1;
+      add(layer, feature, from);
     });
     log(`${layer} by minzoom: ${Object.entries(hist).map(([z, n]) => `z${z} ${n}`).join(', ')}`);
   }

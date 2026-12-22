@@ -14,14 +14,15 @@ export function placeRows(rows, place) {
   return rows.filter((r) => inWhere(r, place.where, place.viewBox));
 }
 
-/** Countries of a map area, by production of its fields: the top three by code, and how many more. */
+/** Countries of a map area, by production of its fields: the top three by code, and how many more. Only where nothing produces are the others named. */
 export function areaCountries(fields, box) {
   const by = new Map();
   for (const f of placeRows(fields, { where: 'view', viewBox: box })) {
     if (!f.country) continue;
     by.set(f.country, (by.get(f.country) ?? 0) + (Number(f.oe12) || 0));
   }
-  const codes = [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c);
+  const producing = [...by].filter(([, v]) => v > 0);
+  const codes = (producing.length ? producing : [...by]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c);
   return { names: codes.slice(0, 3), more: Math.max(0, codes.length - 3) };
 }
 
@@ -126,4 +127,98 @@ export function fieldCoverage(fieldKboed, officialKboed) {
   if (!(officialKboed > 0)) return null;
   const r = fieldKboed / officialKboed;
   return { pct: Math.round(r * 100), above: r > 1.05 };
+}
+
+/** Every producing field in the data lies in here [w, s, e, n] (scripts/check-data.mjs checks it). */
+export const FIELD_EXTENT = [-170, -56, 180, 76];
+
+/** Does a map area hold every producing field – is "what the map shows" the whole world? */
+export function isWorldView(box) {
+  if (!box) return false;
+  const [w, s, e, n] = box;
+  const [fw, fs, fe, fn] = FIELD_EXTENT;
+  if (s > fs || n < fn) return false;
+  if (e - w >= 360) return true;
+  // the same area seen on another copy of the world
+  const turn = Math.floor((fw - w) / 360) * 360;
+  return w + turn <= fw && e + turn >= fe;
+}
+
+/**
+ * The place of a map area. A map that shows the whole world is the world, with its official figures: the sum of the
+ * fields must not stand as a second, different number for it. `filtered`: the map shows only some countries.
+ */
+export function viewPlace(box, filtered = false) {
+  return !filtered && isWorldView(box) ? { where: 'world' } : { where: 'view', viewBox: box };
+}
+
+/**
+ * The producing fields in a map area and their production, from the browse index: the same rows and the same sum as
+ * the panel's, at every zoom (the tiles hold only the larger fields when zoomed out). `countries`: the map is limited
+ * to them; `country`: the one in focus; `shares`: a company in focus, field id → its share (%).
+ */
+export function viewTotals(rows, box, { countries = [], country = null, shares = null } = {}) {
+  let producing = 0, oe12 = 0;
+  for (const r of placeRows(rows, { where: 'view', viewBox: box })) {
+    if (country && r.country !== country) continue;
+    if (countries.length && !countries.includes(r.country)) continue;
+    const v = (Number(r.oe12) || 0) * (shares ? (shares[r.id] ?? 0) / 100 : 1);
+    if (!(v > 0)) continue;
+    producing++;
+    oe12 += v;
+  }
+  return { producing, oe12 };
+}
+
+const num = (v, digits) => v.toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** "103.6 Mb/d", "620 kb/d" */
+export const oilText = (kbd) => (kbd >= 1000 ? `${num(kbd / 1000, 1)} Mb/d` : `${num(kbd, kbd < 10 ? 1 : 0)} kb/d`);
+/** "4,270 bcm/yr" */
+export const gasText = (bcm) => `${num(bcm, bcm < 10 ? 1 : 0)} bcm/yr`;
+/** "32 Mboe/d", "4.2 Mboe/d", "745 kboe/d" */
+export const oeText = (kboed) => (kboed >= 1000 ? `${num(kboed / 1000, kboed >= 10000 ? 0 : 1)} Mboe/d` : `${num(kboed, kboed < 10 ? 1 : 0)} kboe/d`);
+
+/** How the fields' sum compares with the official total: " – 97 % of the official 33 Mboe/d of crude, condensate and gas" */
+export function coverageText(fieldKboed, stats) {
+  const cover = stats && fieldCoverage(fieldKboed, stats.fieldBasisKboed);
+  if (!cover) return '';
+  const official = `the official ${oeText(stats.fieldBasisKboed)} of crude, condensate and gas`;
+  return cover.above ? ` – ${cover.pct} % of ${official}, so the field numbers are too high here (estimates from other years, gas before processing)` : ` – ${cover.pct} % of ${official}`;
+}
+
+/** Country code → its fields' sum as a ratio of the official production (`official`: code → kboe/d, like for like). */
+export function countryRatios(rows, official) {
+  const sum = new Map();
+  for (const r of rows) if (r.country && Number(r.oe12) > 0) sum.set(r.country, (sum.get(r.country) ?? 0) + Number(r.oe12) * KBOED_PER_BCM);
+  const out = new Map();
+  for (const [code, v] of sum) if (official.get(code) > 0) out.set(code, v / official.get(code));
+  return out;
+}
+
+/**
+ * The check on a place without official figures of its own (a map area, a basin): the countries behind at least
+ * `minShare` of its production whose fields add up to more than `tolerance` off the official national figure.
+ */
+export function deviatingCountries(fields, ratios, { minShare = 0.05, tolerance = 0.2, max = 4 } = {}) {
+  const by = new Map();
+  let total = 0;
+  for (const f of fields) {
+    const v = Number(f.oe12) || 0;
+    if (!(v > 0) || !f.country) continue;
+    by.set(f.country, (by.get(f.country) ?? 0) + v);
+    total += v;
+  }
+  return [...by]
+    .filter(([code, v]) => v / total >= minShare && ratios.has(code) && Math.abs(ratios.get(code) - 1) > tolerance)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, max)
+    .map(([code]) => ({ code, pct: Math.round((ratios.get(code) - 1) * 100) }));
+}
+
+/** "Against official national figures the field numbers are high for Iran (+29 %) and low for Canada (−38 %)." */
+export function deviationText(list, countryName) {
+  if (!list.length) return '';
+  const names = (l) => l.map((x) => `${countryName(x.code)} (${x.pct > 0 ? '+' : '−'}${Math.abs(x.pct)} %)`).join(', ');
+  const high = list.filter((x) => x.pct > 0), low = list.filter((x) => x.pct < 0);
+  return `Against official national figures the field numbers are ${[high.length && `high for ${names(high)}`, low.length && `low for ${names(low)}`].filter(Boolean).join(' and ')}.`;
 }

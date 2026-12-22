@@ -18,6 +18,8 @@ export interface NavState {
   stats?: string | null;
   /** the report open over the map: a country (ISO2) or a basin (b:<id>), or null */
   report?: string | null;
+  /** the panel fills the window */
+  full?: boolean;
 }
 
 export function pageKey(s: NavState): string;

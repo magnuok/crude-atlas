@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS } from '../src/lib/placeCore.mjs';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText } from '../src/lib/placeCore.mjs';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };
@@ -18,6 +18,12 @@ test('areaCountries names the top three by production and counts the rest', () =
   const a = areaCountries([...five, { ...five[4], id: 'x', oe12: 100 }], [-10, -10, 10, 10]);
   assert.deepEqual(a.names, ['BR', 'SA', 'US']);
   assert.equal(a.more, 2);
+});
+
+test('areaCountries leaves out countries without production, unless there are only those', () => {
+  const idle = { ...gb, id: 'idle', oe12: 0 };
+  assert.deepEqual(areaCountries([no, idle], [-10, 50, 10, 70]), { names: ['NO'], more: 0 });
+  assert.deepEqual(areaCountries([idle], [-10, 50, 10, 70]), { names: ['GB'], more: 0 });
 });
 
 test('areaCountries handles a whole-world box', () => {
@@ -108,4 +114,46 @@ test('fieldCoverage: share of the official total; above it beyond 5 %', () => {
   assert.deepEqual(fieldCoverage(1040, 1000), { pct: 104, above: false });
   assert.deepEqual(fieldCoverage(1200, 1000), { pct: 120, above: true });
   assert.equal(fieldCoverage(10, 0), null);
+});
+
+test('a map that shows every field is the whole world, not a map area', () => {
+  assert.equal(isWorldView([-200, -80, 200, 84]), true);
+  assert.equal(isWorldView([-175, -60, 180, 80]), true);
+  assert.equal(isWorldView([185, -60, 541, 80]), true); // another copy of the world
+  assert.equal(isWorldView([-200, -40, 200, 84]), false); // the south is cut off
+  assert.equal(isWorldView([-120, -80, 180, 84]), false); // Alaska is cut off
+  assert.equal(isWorldView(null), false);
+  assert.deepEqual(viewPlace([-200, -80, 200, 84]), { where: 'world' });
+  assert.deepEqual(viewPlace([-200, -80, 200, 84], true).where, 'view'); // only some countries are shown
+  assert.deepEqual(viewPlace([2, 59, 4, 61]), { where: 'view', viewBox: [2, 59, 4, 61] });
+});
+
+test('the status line counts the same fields and production as the panel for the same map area', () => {
+  const box = [-10, 50, 10, 70];
+  const rows = [no, gb, { ...gb, id: 'g2', oe12: 0.01 }, { ...gb, id: 'g3', oe12: 0 }, { ...no, id: 'far', lon: 100 }];
+  const panel = placeRows(rows, { where: 'view', viewBox: box }).filter((r) => r.oe12 > 0);
+  const t = viewTotals(rows, box);
+  assert.equal(t.producing, panel.length);
+  assert.equal(t.oe12, panel.reduce((s, r) => s + r.oe12, 0));
+  assert.deepEqual(viewTotals(rows, box, { country: 'NO' }), { producing: 1, oe12: 60 });
+  assert.deepEqual(viewTotals(rows, box, { countries: ['NO'] }), { producing: 1, oe12: 60 });
+  assert.deepEqual(viewTotals(rows, box, { shares: { n1: 50 } }), { producing: 1, oe12: 30 });
+});
+
+test('the check names the countries whose fields are far from the official figure', () => {
+  const k = 6289.8 / 365;
+  const rows = [{ country: 'IR', oe12: 130 }, { country: 'SA', oe12: 105 }, { country: 'CA', oe12: 60 }, { country: 'AO', oe12: 2 }];
+  const ratios = countryRatios(rows, new Map([['IR', 100 * k], ['SA', 100 * k], ['CA', 100 * k], ['AO', 1 * k]]));
+  const off = deviatingCountries(rows, ratios);
+  assert.deepEqual(off, [{ code: 'IR', pct: 30 }, { code: 'CA', pct: -40 }]); // Angola is under 5 % of the place
+  assert.equal(deviationText(off, (c) => c), 'Against official national figures the field numbers are high for IR (+30 %) and low for CA (−40 %).');
+  assert.equal(deviationText([], (c) => c), '');
+});
+
+test('coverage says when the fields add up to more than the official total', () => {
+  assert.match(coverageText(970, { fieldBasisKboed: 1000 }), /^ – 97 % of the official 1\.0 Mboe\/d of crude, condensate and gas$/);
+  assert.match(coverageText(2130, { fieldBasisKboed: 1000 }), /213 % .*too high/);
+  assert.equal(coverageText(5, null), '');
+  assert.equal(oilText(103620.9), '103.6 Mb/d');
+  assert.equal(gasText(4269.757), '4,270 bcm/yr');
 });

@@ -23,6 +23,13 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   desktop, *Tour* and *Settings* (phones: *More*). The lenses (Oil & gas, Energy & trade, Emissions, History) are chips
   under the search box. The panel opens only when there is something to show – a tab, a click on the map, a search
   result – and closes with ✕ or by pressing the same rail button again; the map comes first.
+* **Full page and panel width** (desktop): *Full page* at the top of every panel and fact box (or `F`) opens it across
+  the window – a company profile, a field, a pipeline, a list; for a country or basin it is their report. Two columns
+  where there is room; *Show map*, `F` or Esc goes back. `?full=1` keeps it in the link. The panel's right edge can
+  also be dragged wider or narrower (arrow keys work too, a double click resets it, the width is remembered); dragged
+  across the map it becomes the full page (`src/lib/panelCore.mjs`, `node --test scripts/panel.test.mjs`).
+* **Selected pipeline**: a pipeline clicked on the map or picked from a list is drawn thick with a contrasting edge and
+  a glow, the other pipelines fade, and from a list the map flies out to show the whole of it.
 * **Mine (★)**: a ☆ in every fact box, a tanker's, a company profile and the country chip keeps it on this device
   (`localStorage`, no account). *Mine → Saved* lists them by kind with their latest production (and the change since
   they were saved) or a tanker's AIS position and destination; *Mine → Near me* is the Near me list below. `?tab=mine`.
@@ -40,7 +47,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   Esc or a click ends it. `?tour` starts it – for a screen on a wall.
 * **Map menu**: right-click the map (long-press on a phone) for the coordinates, the five nearest fields, platforms,
   pipelines or discoveries within 50 km, *Save this spot* (Mine → Places) and a link to the spot.
-* **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `?` the list (also under
+* **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `F` full page · `?` the list (also under
   Settings). The empty search box offers *Jump to* the eight largest basins (the basin becomes Explore's place).
 * **Country and basin report**: a full-width page about one country (*Country report* in Explore when the place is a
   country, *Report ›* on the country chip, a saved country in Mine; `?report=NO`) or basin (*Basin report* in Explore
@@ -50,14 +57,17 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   share; *Fields & companies*: 15 largest fields, operators and basins by share; *Records*: oldest field still
   producing, newest field, most recent discovery, fields on stream in the last 5 years. Esc or ✕ closes it.
 * **Status line**: at the foot of the map, the producing fields and their production in view, and with the
-  Tankers layer on, the tankers and the age of the AIS file. A click opens Explore for the map area. On phones it
+  Tankers layer on, the tankers and the age of the AIS file. The fields are counted from the browse index, the same
+  rows as Explore's, never from the tiles (which hold only the larger fields zoomed out). With the whole world in view
+  it shows the official world production (EIA) instead of a sum of fields. A click opens Explore for the map area. On phones it
   is shorter (no AIS age), sits bottom left above the sheet and hides when the sheet is pulled up full.
 * **Counts in Layers**: each layer row shows how many items the data holds worldwide (fields, facilities,
   pipelines, wells, licences, flares, emitters, from `tiles/index.json`); Ships shows the tankers in the latest
   AIS file once it has loaded.
 * **Explore = what is in view**: production, producing fields and countries, the largest fields and operators
-  and the data regions behind the current map view, recomputed whenever the map comes to rest (from the
-  production bubbles in the loaded tiles). Open a data region for its full statistics (history, reserves).
+  and the data regions behind the current map view, recomputed whenever the map comes to rest.
+  The whole world and countries lead with the official figures (EIA), with how much of them the fields add up to and
+  which countries' field numbers are more than 20 % off; an area's figure is marked as a sum of its fields. Open a data region for its full statistics (history, reserves).
 
 ## Features
 * Vector map (MapLibre GL) in a **Paper** (default) or **Ink** theme, with toggleable layers: fields, **production bubbles**

@@ -31,3 +31,13 @@ test('the compact line (phones) keeps it short: no "in view", no AIS age', () =>
   assert.deepEqual(statusParts({ producing: 1525, kboed: 167012, tankers: 171, aisAt: '2026-12-17T15:00:00Z', now: NOW, compact: true }), ['1,525 fields', '167 Mboe/d', '171 tankers']);
   assert.deepEqual(statusParts({ producing: 0, kboed: 0, now: NOW, compact: true }), ['No producing fields here']);
 });
+
+test('the whole world in view: its official production, not the sum of the fields', () => {
+  const official = { oilKbd: 103620.9, gasBcm: 4269.757 };
+  assert.deepEqual(statusParts({ producing: 6810, kboed: 158306, now: NOW, official }), ['Whole world', '103.6 Mb/d oil', '4,270 bcm/yr gas']);
+  assert.deepEqual(statusParts({ producing: null, kboed: 0, now: NOW, official, compact: true }), ['103.6 Mb/d oil', '4,270 bcm/yr gas']);
+});
+
+test('no number until the fields in view are counted', () => {
+  assert.deepEqual(statusParts({ producing: null, kboed: 0, now: NOW }), ['Counting the fields in view…']);
+});

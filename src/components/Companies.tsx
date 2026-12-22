@@ -162,6 +162,8 @@ export function CompanyDetail({
   onBack,
   onPickField,
   star,
+  wide = false,
+  countries = [],
 }: {
   company: Company;
   rank: number;
@@ -169,6 +171,10 @@ export function CompanyDetail({
   onPickField: (id: string) => void;
   /** ☆ in the head (Mine) */
   star?: ReactNode;
+  /** a wide panel or a full page: larger chart, where the company produces */
+  wide?: boolean;
+  /** its equity production per country, largest first (names resolved) */
+  countries?: { name: string; v: number; share: number; fields: number }[];
 }) {
   const c = company;
   const color = companyColor(rank);
@@ -184,6 +190,8 @@ export function CompanyDetail({
       <div className="kicker"><i className="dot" style={{ background: color }} />Company · #{rank + 1} worldwide by equity production</div>
       <h2>{c.name}</h2>
 
+      <div className="cols">
+      <div>
       <div className="tiles">
         <div className="tile big">
           <div className="tile-v">{fmt(msm3ToKboed(c.equity12, 365), 1)}</div>
@@ -215,7 +223,7 @@ export function CompanyDetail({
         <>
           <h3>Equity production history <span className="muted small">(current ownership)</span></h3>
           <div className="chart">
-            <ResponsiveContainer width="100%" height={150}>
+            <ResponsiveContainer width="100%" height={wide ? 260 : 150}>
               <AreaChart data={history} margin={{ top: 6, right: 4, left: -6, bottom: 0 }}>
                 <CartesianGrid stroke="var(--grid)" vertical={false} />
                 <XAxis dataKey="t" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={24} />
@@ -230,6 +238,22 @@ export function CompanyDetail({
         </>
       )}
 
+      {wide && countries.length > 0 && (
+        <>
+          <h3>Where it produces <span className="muted small">(share of its equity production)</span></h3>
+          <ol className="rank static summary-rank company-countries">
+            {countries.slice(0, 12).map((x) => (
+              <li key={x.name}>
+                <span className="rank-name">{x.name}</span>
+                <span className="rank-bar"><span style={{ width: `${(x.v / countries[0].v) * 100}%`, background: color }} /></span>
+                <span className="rank-v">{fmt(x.share * 100, x.share < 0.01 ? 1 : 0)} % <span className="muted">· {x.fields} field{x.fields === 1 ? '' : 's'}</span></span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      </div>
+      <div>
       <h3>Field portfolio</h3>
       <ul className="portfolio">
         {c.fields.map((f) => {
@@ -238,7 +262,7 @@ export function CompanyDetail({
             <li key={f.id} onClick={() => onPickField(f.id)}>
               <span className="rank-name">
                 <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
-                {niceName(f.name)}
+                <span className="rank-text">{niceName(f.name)}</span>
                 {f.operator && <span className="op-badge" title="Operator">OP</span>}
               </span>
               <span className="muted small">{fmt(f.share, 1)} %</span>
@@ -249,6 +273,8 @@ export function CompanyDetail({
         })}
       </ul>
       <div className="small muted right">net kboe/d</div>
+      </div>
+      </div>
     </div>
   );
 }

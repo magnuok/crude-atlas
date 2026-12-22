@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { BrowseQuery, BrowseRow } from '../lib/browseCore.mjs';
-import { fieldCoverage, officialProduction, type Place } from '../lib/placeCore.mjs';
+import { coverageText, gasText, oeText as kboe, officialProduction, oilText, type Place } from '../lib/placeCore.mjs';
 import type { CountryEnergy } from '../types';
 import { BrowseShortcuts } from './Browse';
+import { FullIcon } from './FullButton';
 
 interface Props {
   place: Place;
@@ -14,6 +15,8 @@ interface Props {
   worldTotal: number;
   /** official statistics (EIA) of the place – the world or a country – and of the world; null elsewhere */
   energy: { place: CountryEnergy | null; world: CountryEnergy | null; source: string } | null;
+  /** how the field numbers compare with official national figures, where they are far off (placeCore deviationText) */
+  check?: string;
   /** the place's own statistics (a country or basin with its authority's data): opens Overview */
   official: { label: string; onOpen: () => void } | null;
   /** a country or basin: open its report */
@@ -27,12 +30,10 @@ interface Props {
   banner?: ReactNode;
 }
 
-const kbd = (v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)} Mb/d` : `${fmt(v, v < 10 ? 1 : 0)} kb/d`);
 const pct = (s: number) => `${fmt(s * 100, s < 0.01 ? 1 : 0)} %`;
-const kboe = (v: number) => (v >= 1000 ? `${fmt(v / 1000, v >= 10000 ? 0 : 1)} Mboe/d` : `${fmt(v, v < 10 ? 1 : 0)} kboe/d`);
 
 /** Explore's start page: the chosen place in numbers, its largest fields and operators, and ways into the lists. */
-export default function PlaceSummary({ place, fields, worldTotal, energy, official, onReport, onPickField, onAllFields, onAllCompanies, onQuery, nearMe, banner }: Props) {
+export default function PlaceSummary({ place, fields, worldTotal, energy, check, official, onReport, onPickField, onAllFields, onAllCompanies, onQuery, nearMe, banner }: Props) {
   const world = place.where === 'world';
   const rows = Array.isArray(fields) ? fields : [];
   const producing = rows.filter((f) => Number(f.oe12) > 0);
@@ -45,7 +46,6 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
   const share = worldTotal > 0 ? total / worldTotal : 0;
   const stats = energy ? officialProduction(energy.place, energy.world) : null;
   const totalKboed = msm3ToKboed(total, 365);
-  const cover = stats ? fieldCoverage(totalKboed, stats.fieldBasisKboed) : null;
 
   return (
     <div className="panel-body place-summary">
@@ -57,13 +57,14 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
       ) : stats ? (
         <>
           <div className="place-figures">
-            {stats.oilKbd != null && <div><b>{kbd(stats.oilKbd)}</b><span>oil{stats.oilShare != null && ` · ${pct(stats.oilShare)} of world`}</span></div>}
-            {stats.gasBcm != null && <div><b>{fmt(stats.gasBcm, stats.gasBcm < 10 ? 1 : 0)} bcm/yr</b><span>gas{stats.gasShare != null && ` · ${pct(stats.gasShare)} of world`}</span></div>}
+            {stats.oilKbd != null && <div><b>{oilText(stats.oilKbd)}</b><span>oil{stats.oilShare != null && ` · ${pct(stats.oilShare)} of world`}</span></div>}
+            {stats.gasBcm != null && <div><b>{gasText(stats.gasBcm)}</b><span>gas{stats.gasShare != null && ` · ${pct(stats.gasShare)} of world`}</span></div>}
             <div><b>{fmt(producing.length, 0)}</b><span>producing fields</span></div>
           </div>
           <p className="small muted">
             Official production ({energy!.source}): oil and other liquids, {stats.oilPeriod ?? '–'}; dry gas, {stats.gasPeriod ?? '–'}.{' '}
-            {producing.length > 0 && <>The fields in the data{world && ` (${fmt(countries, 0)} countries)`} produce {kboe(totalKboed)} of oil and gas{cover && (cover.above ? ' – more than the official total (estimates from other years, gas before processing)' : ` – ${cover.pct} % of the official ${kboe(stats.fieldBasisKboed)} of crude, condensate and gas`)}.</>}
+            {producing.length > 0 && <>The fields in the data{world && ` (${fmt(countries, 0)} countries)`} produce {kboe(totalKboed)} of oil and gas{coverageText(totalKboed, stats)}.</>}
+            {check && ` ${check}`}
           </p>
         </>
       ) : producing.length === 0 ? (
@@ -71,13 +72,18 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
       ) : (
         <>
           <div className="place-figures">
-            <div><b>{kboe(msm3ToKboed(total, 365))}</b><span>produced</span></div>
+            <div><b>{kboe(msm3ToKboed(total, 365))}</b><span>from the fields here</span></div>
             {!world && <div><b>{fmt(share * 100, share < 0.01 ? 1 : 0)} %</b><span>of the world</span></div>}
             <div><b>{fmt(producing.length, 0)}</b><span>producing fields</span></div>
             {!place.where.startsWith('c:') && <div><b>{fmt(countries, 0)}</b><span>{countries === 1 ? 'country' : 'countries'}</span></div>}
           </div>
-          <p className="small muted">Sum of the fields in the data: last 12 months of production, in barrels of oil equivalent a day.</p>
+          <p className="small muted">Sum of the fields in the data: last 12 months of production, in barrels of oil equivalent a day. No official total exists for {place.where === 'view' ? 'a map area' : 'a basin'}.{check && ` ${check}`}</p>
         </>
+      )}
+      {onReport && (
+        <button className="official-link report-link" onClick={onReport}>
+          <span><FullIcon /> {place.where.startsWith('b:') ? 'Full basin report: fields, companies, countries' : 'Full country report: history, fields, records'}</span> <span aria-hidden>›</span>
+        </button>
       )}
       {nearMe}
 
@@ -111,12 +117,6 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, offici
           </ol>
           <button className="link-btn small more-link" onClick={onAllCompanies}>All companies ›</button>
         </>
-      )}
-
-      {onReport && (
-        <button className="official-link report-link" onClick={onReport}>
-          {place.where.startsWith('b:') ? 'Basin report: fields, companies, countries' : 'Country report: history, fields, records'} <span aria-hidden>›</span>
-        </button>
       )}
 
       {official && (

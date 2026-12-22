@@ -146,6 +146,7 @@ select:focus, input[type='search']:focus { border-color: var(--accent); }
 .rank li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(40px, 1fr) 48px; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 7px; cursor: pointer; }
 .rank li:hover { background: var(--hover); }
 .rank-name { display: flex; gap: 7px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.rank-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rank-name i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .rank-bar { height: 8px; background: var(--hover); border-radius: 4px; overflow: hidden; }
 .rank-bar span { display: block; height: 100%; border-radius: 4px; opacity: 0.85; }
@@ -276,7 +277,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .legend-icon { display: inline-flex; align-items: center; gap: 5px; width: 100%; }
 .legend-icon img { width: 16px; height: 16px; }
 .legend i.ring { width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid; background: transparent; margin-left: 2px; }
-.op-badge { font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-left: 6px; padding: 1px 4px; border-radius: 4px; background: var(--accent); color: var(--on-accent); vertical-align: 1px; }
+.op-badge { flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-left: 6px; padding: 1px 4px; border-radius: 4px; background: var(--accent); color: var(--on-accent); vertical-align: 1px; }
 .shares li.clickable { cursor: pointer; border-radius: 6px; }
 .shares li.clickable:hover { background: var(--hover); }
 .treemap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 4px; }
@@ -845,8 +846,9 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .browse-links button, .browse-top button { padding: 12px; font-size: 15px; }
 }
 .rank.browse-rows li, .is-mobile .rank.browse-rows li, .rank.summary-rank li, .is-mobile .rank.summary-rank li { grid-template-columns: minmax(0, 2.2fr) minmax(24px, .8fr) auto; }
-.summary-rank .rank-v { white-space: nowrap; text-align: right; min-width: 48px; }
-.browse-rows .rank-v { white-space: nowrap; text-align: right; min-width: 48px; }
+.summary-rank .rank-v { white-space: nowrap; text-align: right; min-width: 68px; }
+.browse-rows .rank-v { white-space: nowrap; text-align: right; min-width: 68px; }
+.company-countries .rank-v { min-width: 104px; }
 
 /* --- The panel's place: bar at the top, summary as Explore's start page -------------------------- */
 .place-bar { position: sticky; top: 0; z-index: 2; background: var(--panel-solid); border-bottom: 1px solid var(--border); padding: 8px 16px 6px; }
@@ -862,7 +864,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .info-btn { background: none; border: 0; padding: 0 2px; color: var(--muted); font: inherit; cursor: pointer; }
 .info-btn:hover { color: var(--accent); }
 .place-bar .update-area { margin: 6px 0 2px; }
-.place-figures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 2px 0 4px; }
+.place-figures { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 2px 0 4px; }
 .place-figures div { display: flex; flex-direction: column; }
 .place-figures b { font-size: 20px; line-height: 1.15; }
 .place-figures div:first-child b { color: var(--accent); }
@@ -989,6 +991,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .report-tabs button:hover { color: var(--text); }
 .report-lead { font-size: 19px; line-height: 1.45; margin: 22px 0 16px; max-width: 760px; }
 .report-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.report-tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .report-tiles div { display: flex; flex-direction: column; gap: 2px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
 .report-tiles b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .report-tiles div:first-child b { color: var(--accent); }
@@ -1016,13 +1019,14 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .report-title-row h1 { font-size: 24px; }
   .report-lead { font-size: 16.5px; }
   .report-tiles { gap: 8px; }
+  .report-tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .report-tiles div { padding: 10px 10px; }
   .report-tiles b { font-size: 19px; }
   .report-columns, .report-records { grid-template-columns: 1fr; }
 }
 
 /* --- Status line: what is in view, at the foot of the map ------------------- */
-.status-line { position: absolute; z-index: 2; bottom: 28px; left: calc((100vw + var(--map-left, 72px)) / 2); transform: translateX(-50%); max-width: calc(100vw - var(--map-left, 72px) - 420px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 7px; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.2); color: var(--text); font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; padding: 6px 13px; cursor: pointer; }
+.status-line { position: absolute; z-index: 2; bottom: 28px; left: calc((100vw + var(--map-left, 72px)) / 2); transform: translateX(-50%); max-width: max(220px, calc(100vw - var(--map-left, 72px) - 420px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 7px; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.2); color: var(--text); font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; padding: 6px 13px; cursor: pointer; }
 .status-line:hover { border-color: var(--accent); }
 .status-live { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex: none; box-shadow: 0 0 0 3px rgba(34,197,94,.22); }
 @media (prefers-reduced-motion: no-preference) { .status-live { animation: status-pulse 2.4s ease-in-out infinite; } }
@@ -1049,3 +1053,32 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .share-btn.on { color: #16a34a; }
 .focus-chip .share-btn span { display: none; }
 .focus-chip .share-btn { display: inline-flex; width: auto; height: 22px; padding: 0 7px; }
+
+/* --- Panel width and full page ----------------------------------------------------------------------- */
+.panel-resizer { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; z-index: 5; cursor: col-resize; touch-action: none; outline: none; }
+.panel-resizer::before { content: ''; position: absolute; inset: 0 0 0 auto; width: 3px; background: transparent; transition: background .15s; }
+.panel-resizer::after { content: ''; position: absolute; right: 2px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 4px; background: var(--muted); opacity: .55; transition: opacity .15s, background .15s; }
+.panel-resizer:hover::before, .panel-resizer:focus-visible::before, .panel-dragging .panel-resizer::before { background: var(--accent); }
+.panel-resizer:hover::after, .panel-resizer:focus-visible::after, .panel-dragging .panel-resizer::after { background: var(--accent); opacity: 1; }
+.panel-dragging { cursor: col-resize; user-select: none; }
+.panel-dragging .sidebar { transition: none; }
+.panel-to-full .sidebar::after { content: 'Let go for a full page'; position: absolute; z-index: 4; top: 50%; right: 20px; padding: 8px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; pointer-events: none; }
+.full-icon { flex: none; }
+.report-link .full-icon { color: var(--accent); vertical-align: -1px; margin-right: 4px; }
+.official-link.report-link > span:first-child { color: var(--text); }
+.panel-head .head-actions { gap: 8px; }
+.panel-open .detail-head { flex-wrap: wrap; }
+.panel-open .detail-head > .head-actions { margin-left: auto; }
+
+/* room for two columns: the panel dragged wide, or a full page */
+.panel-wide .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+.panel-wide .cols > div:last-child > :first-child { margin-top: 0; }
+.panel-full .sidebar { z-index: 30; width: auto; right: 0; border-right: 0; box-shadow: none; transition: none; }
+.panel-full .panel-scroll > .panel-body, .panel-full .place-bar > * { width: 100%; max-width: 1104px; margin-inline: auto; }
+.panel-full .panel-body { padding: 24px 32px 48px; }
+.panel-full .place-bar { padding-inline: 32px; }
+.panel-full .place-bar > * { max-width: 1040px; }
+.panel-full .panel-head { width: 100%; max-width: 1104px; margin-inline: auto; padding: 18px 32px 8px; }
+.panel-full .panel-body h2 { font-size: 30px; line-height: 1.15; }
+.panel-full .panel-body .browse-title, .panel-full .panel-body .companies-title { font-size: 22px; }
+.panel-full .facts > div { grid-template-columns: 200px 1fr; }

@@ -4,6 +4,7 @@ import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { BrowseRow } from '../lib/browseCore.mjs';
 import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.mjs';
+import { coverageText, gasText, oeText as kboe, oilText, type OfficialProduction } from '../lib/placeCore.mjs';
 import type { HistorySeries } from '../types';
 
 type ReportTab = 'overview' | 'fields' | 'records';
@@ -25,6 +26,10 @@ interface Props {
   /** the country's production history; undefined while loading, null when the file has none (always for a basin) */
   history: HistorySeries | null | undefined;
   historySource: string;
+  /** the country's official production (EIA); null for a basin or a country EIA has no volumes for */
+  official: OfficialProduction | null;
+  /** a basin: the countries in it whose field numbers are far from official figures */
+  check?: string;
   basinName: (id: string) => string;
   countryName: (code: string) => string;
   onPickField: (row: BrowseRow) => void;
@@ -34,14 +39,13 @@ interface Props {
   star?: React.ReactNode;
 }
 
-const kboe = (v: number) => (v >= 1000 ? `${fmt(v / 1000, v >= 10000 ? 0 : 1)} Mboe/d` : `${fmt(v, v < 10 ? 1 : 0)} kboe/d`);
 const kboeOf = (msm3: number) => kboe(msm3ToKboed(msm3, 365));
 const pct = (s: number) => (s > 0 && s < 0.001 ? '< 0.1 %' : `${fmt(s * 100, s < 0.01 ? 1 : 0)} %`);
 const twh = (v: number) => `${fmt(v, v < 10 ? 1 : 0)} TWh`;
 const colorOf = (hc: unknown) => HC_COLORS[String(hc).toUpperCase()] ?? HC_FALLBACK;
 
 /** A country's or basin's oil and gas on one page over the map: the lead, its fields and operators, its history and records. */
-export default function PlaceReport({ kind, name, basis, fields, discoveries, history, historySource, basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
+export default function PlaceReport({ kind, name, basis, fields, discoveries, history, historySource, official, check = '', basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
   const basin = kind === 'basin';
   const [tab, setTab] = useState<ReportTab>('overview');
   useEffect(() => {
@@ -107,9 +111,16 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
           <p className="muted">Loading…</p>
         ) : tab === 'overview' ? (
           <>
-            <p className="report-lead">{reportLead(name, report, kboed)}</p>
+            <p className="report-lead">{reportLead(name, report, kboed, official)}</p>
             <div className="report-tiles">
-              <div><b>{report.producing ? kboe(kboed) : '–'}</b><span>oil &amp; gas, last 12 months</span></div>
+              {official ? (
+                <>
+                  {official.oilKbd != null && <div><b>{oilText(official.oilKbd)}</b><span>oil and other liquids{official.oilShare != null && ` · ${pct(official.oilShare)} of the world`}</span></div>}
+                  {official.gasBcm != null && <div><b>{gasText(official.gasBcm)}</b><span>dry gas{official.gasShare != null && ` · ${pct(official.gasShare)} of the world`}</span></div>}
+                </>
+              ) : (
+                <div><b>{report.producing ? kboe(kboed) : '–'}</b><span>oil &amp; gas from the fields, last 12 months</span></div>
+              )}
               <div><b>{fmt(report.producing, 0)}</b><span>producing fields</span></div>
               {basin ? (
                 <div><b>{fmt(report.countries.length, 0)}</b><span>{report.countries.length === 1 ? 'country' : 'countries'}{report.countries[0] ? ` · largest ${countryName(report.countries[0].code)}` : ''}</span></div>
@@ -117,6 +128,12 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
                 <div><b>{peak ? peak.year : '–'}</b><span>{peak ? `peak year · ${twh(peak.twh)} of oil & gas` : 'peak year'}</span></div>
               )}
             </div>
+            {official && report.producing > 0 && (
+              <p className="small muted">
+                Official production (EIA): oil {official.oilPeriod ?? '–'}, gas {official.gasPeriod ?? '–'}. The fields in the data add up to {kboe(kboed)}{coverageText(kboed, official)}.
+              </p>
+            )}
+            {check && <p className="small muted">{check}</p>}
             {basin ? (
               report.countries.length > 1 && (
                 <section className="report-section">
@@ -175,7 +192,7 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
             <Record label="Fields in the data" value={`${fmt(report.producing, 0)} producing · ${fmt(report.notProducing, 0)} not producing`} />
           </dl>
         )}
-        <p className="small muted report-foot">Field numbers are the fields in the data, last 12 months of production in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). {!basin && <>The history is national totals: {historySource || 'not loaded'}.</>}</p>
+        <p className="small muted report-foot">Field numbers are the fields in the data, last 12 months of production in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). {!basin && <>The history is national totals: {(historySource || 'not loaded').replace(/\.+$/, '')}.</>}</p>
       </div>
     </div>
   );
