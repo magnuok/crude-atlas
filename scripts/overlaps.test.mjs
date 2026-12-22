@@ -34,3 +34,17 @@ test('curated ids missing from the data are reported', () => {
   ids.delete('cis-field-kashagan');
   assert.deepEqual(missingOverlaps(ids).map((o) => o.part), ['cis-field-kashagan']);
 });
+
+test('a project and its fields, and two listings of one field, count once', () => {
+  const pts = [
+    pt('au-field-aplng', 'APLNG', 18.7, 148.3, -27), pt('au-field-combabula', 'Combabula', 5.4, 149.5, -26.3), pt('au-field-combabula-north', 'Combabula North', 1.3, 149.3, -26.1),
+    pt('us-field-kern-river-chevron-u-s-a-oil-and-gas-asset', 'Kern River - Chevron U.S.A. Oil and Gas Asset', 2.07, -119, 35.4),
+    pt('us-field-kern-river-chevron-u-s-a-kern-river-oil-and-gas-asset', 'Kern River - Chevron U.S.A. (Kern River) Oil and Gas Asset', 2.21, -119, 35.4),
+  ];
+  const parts = fieldParts(pts);
+  assert.deepEqual(pts.filter((p) => !parts.has(p.id)).map((p) => p.id), ['au-field-aplng', 'us-field-kern-river-chevron-u-s-a-oil-and-gas-asset']);
+});
+
+test('no field is a part twice', () => {
+  assert.equal(new Set(OVERLAPS.map((o) => o.part)).size, OVERLAPS.length);
+});
