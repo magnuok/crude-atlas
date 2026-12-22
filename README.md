@@ -21,8 +21,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Chips under the search box**: Oil / Gas / Producing filters and the most used layers (fields – outlines and
   production bubbles together –, platforms, pipelines, gas flaring, wells) one tap away; everything else is under **Layers** (top right).
 * **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *Mine* and, on
-  desktop, *Tour* and *Settings* (phones: *More*). The lenses (Oil & gas, Energy & trade, Emissions, History) are chips
-  under the search box. The panel opens only when there is something to show – a tab, a click on the map, a search
+  desktop, *Tour*, *History* and *Settings* (phones: under *More*). The lenses (Oil & gas, Energy & trade, Emissions)
+  are chips under the search box; one of them, *Explore* or ✕ leads back from History to today. The panel opens only when there is something to show – a tab, a click on the map, a search
   result – and closes with ✕ or by pressing the same rail button again; the map comes first.
 * **Full page and panel width** (desktop): *Full page* at the top of every panel and fact box (or `F`) opens it across
   the window – a company profile, a field, a pipeline, a list; for a country or basin it is their report. Two columns
@@ -113,7 +113,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   satellite imagery (Esri World Imagery) with place names on top – Google Earth style.
 * Map filters for minimum field production, minimum field-polygon area and minimum trade flow,
   useful when viewing several regions or the whole world.
-* **History** tab: a timeline from the first drilled wells (1846) to today. Drag the year slider or
+* **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. Drag the year slider or
   press play; country bubbles grow and shrink with annual oil/gas production, a curated storyline of
   ~50 events (Drake Well, Baku, Spindletop, Masjed Soleyman, Ghawar, OPEC, Ekofisk, 1973, shale …)
   appears as markers and story cards with "follow the story" fly-overs, and dated fields, platforms

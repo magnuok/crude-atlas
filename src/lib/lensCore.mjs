@@ -1,5 +1,5 @@
 /**
- * Lenses: the four main views of the app (the chips under the search box). A lens is a preset of map
+ * Lenses: the four main views of the app (three chips under the search box; History opens from the rail). A lens is a preset of map
  * layers, not a lock – the user can add or remove switches; those choices are kept as overrides (`extra`)
  * and survive a lens switch. `resolveLayers` turns lens + overrides into the layer state the map draws.
  * Plain JS so the node tests can import it.
@@ -11,6 +11,8 @@ export const LENSES = [
   { id: 'emissions', label: 'Emissions' },
   { id: 'history', label: 'History' },
 ];
+/** The chips under the search box: today's map. History, the timeline, sits with the Tour (rail; phones: More). */
+export const LENS_CHIPS = LENSES.filter((l) => l.id !== 'history');
 
 export const LENS_DEFAULTS = {
   oilgas: ['fields', 'discoveries', 'facilities', 'pipelines', 'wells'],

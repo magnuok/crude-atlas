@@ -1,6 +1,7 @@
 import type { LayerState, Lens, Toggle } from '../types';
 
 export const LENSES: { id: Lens; label: string }[];
+export const LENS_CHIPS: { id: Lens; label: string }[];
 export const LENS_DEFAULTS: Record<Lens, Toggle[]>;
 export const TOGGLES: Toggle[];
 export function normalizeLens(lens: unknown): Lens;
