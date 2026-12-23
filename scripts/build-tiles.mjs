@@ -42,6 +42,7 @@ import { groupOf } from '../shared/companyGroups.ts';
 import { niceName, sameName } from '../shared/names.ts';
 import { isMain, makeLog } from './lib.mjs';
 import { latestTotals } from '../shared/emissionsCore.ts';
+import { SITE_SOURCE, co2ByObject, co2Text, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
 import { storageAlso, storagePoint } from '../shared/storageCore.ts';
 
 const log = makeLog('tiles');
@@ -274,7 +275,7 @@ const DENSITY_SKIP = new Set(['landfall', 'wind', 'other']);
 /** Properties used by src/map/layers.ts (styles, filters) and MapView (hover) – everything else stays in the lookup. */
 const TILE_PROPS = new Set([
   'id', 'kind', 'name', 'region', 'src', 'sup', 'category', 'processing', 'active', 'startup', 'status', 'hc', 'oe12', 'areaKm2',
-  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid', 'same', 'stage', 'stored', 'since',
+  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'reported', 'year', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid', 'same', 'stage', 'stored', 'since',
 ]);
 
 /**
@@ -303,10 +304,17 @@ function searchRecord(p, b) {
         : p.kind === 'pipeline' ? [p.medium, p.dimension ? `${p.dimension}"` : ''].filter(Boolean).join(' ')
           : p.kind === 'discovery' ? String(p.hc ?? '')
             : p.kind === 'storage' ? String(p.stage ?? '')
+              : p.src === SITE_SOURCE ? siteFigure(p)
               : p.kind === 'emission' ? `${p.basin ? 'Basin emissions' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e`
                 : '';
   const weight = p.kind === 'field' ? round(p.oe12) : p.kind === 'facility' ? (p.processing ? 1 : 0) + (p.active === false ? -1 : 0) : p.active === false ? -1 : 0;
-  return [p.id, name, p.kind, p.region, searchBox(b), p.country ?? '', sub.toLowerCase().replace(/^./, (c) => c.toUpperCase()), weight, ...(p.src ? [p.src] : []), ...(p.kind === 'storage' ? [storageAlso(p)] : [])];
+  return [p.id, name, p.kind, p.region, searchBox(b), p.country ?? '', p.src === SITE_SOURCE ? sub : sub.toLowerCase().replace(/^./, (c) => c.toUpperCase()), weight, ...(p.src ? [p.src] : []), ...(p.kind === 'storage' ? [storageAlso(p)] : [])];
+}
+
+/** "Reported CO₂ · 552 kt in 2025", with the last year that has a figure */
+function siteFigure(p) {
+  const { value, year } = lastFigure(p);
+  return `${p.modelled?.includes(year) ? 'Estimated' : 'Reported'} CO₂ · ${co2Text(value)} in ${year}`;
 }
 
 /** bbox at ~100 m precision; a point is stored as [lon, lat] */
@@ -317,6 +325,30 @@ const searchBox = (b) => {
 
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
 const tileValue = (v) => (v != null && typeof v === 'object' ? JSON.stringify(v) : v);
+
+/**
+ * Climate TRACE's estimates and the sites with reported CO₂, read for all regions before the tiles are built: a site can
+ * belong to an object of another region (the Kinneil terminal in Scotland is in the Norwegian register).
+ */
+async function emissionLayers(layerSources, regions) {
+  const readFeatures = async (...file) => (existsSync(path.join(DATA, ...file)) ? (await readJson(path.join(DATA, ...file))).features : []);
+  const sources = layerSources.filter((s) => s.target === 'emissions');
+  const emissionsOf = new Map(), aliasesOf = new Map(), sites = [], facilities = [];
+  for (const region of regions) {
+    const lists = await Promise.all(sources.map(async (src) => (await readFeatures(src.outputs[0], `${region}.geojson`)).map((f) => ({ ...f, properties: { ...f.properties, src: src.id } }))));
+    const all = lists.flat();
+    const reported = all.filter((f) => f.properties.src === SITE_SOURCE);
+    const { features, aliases } = mergeEmissions(all.filter((f) => f.properties.src !== SITE_SOURCE), reported);
+    emissionsOf.set(region, features);
+    for (const [old, id] of aliases) aliasesOf.set(id, [...(aliasesOf.get(id) ?? []), old]);
+    if (!reported.length) continue;
+    sites.push(...features.map((f) => f.properties).filter((p) => p.src === SITE_SOURCE));
+    for (const { properties: p } of await readFeatures(region, 'facilities.geojson')) {
+      facilities.push({ id: p.id, active: p.active !== false, surface: p.surface === true, field: p.belongsToKind === 'FIELD' && p.belongsToNpdid != null ? `${region}-field-${p.belongsToNpdid}` : null });
+    }
+  }
+  return { emissionsOf, aliasesOf, co2Of: co2ByObject(sites, facilities) };
+}
 
 export async function build({ ifMissing = false } = {}) {
   // without snapshots here the app reads the published data (vite.config.ts)
@@ -350,6 +382,7 @@ export async function build({ ifMissing = false } = {}) {
   /** rows of the Explore lists (scripts/browse.mjs) */
   const browse = [];
   const companies = new Map();
+  const { emissionsOf, aliasesOf, co2Of } = await emissionLayers(layerSources, regions);
   for (const region of regions) {
     const lookup = { main: [], wells: [] };
     const countryOfField = new Map();
@@ -358,11 +391,12 @@ export async function build({ ifMissing = false } = {}) {
     const supersededBy = new Map();
     for (const src of layerSources) {
       const file = path.join(DATA, src.outputs[0], `${region}.geojson`);
-      if (!existsSync(file)) continue;
+      if (src.target === 'emissions' || !existsSync(file)) continue;
       const fc = await readJson(file);
       extra[src.target] = [...(extra[src.target] ?? []), ...fc.features.map((f) => ({ ...f, properties: { ...f.properties, src: src.id } }))];
       for (const f of fc.features) for (const id of f.properties.supersedes ?? []) supersededBy.set(id, src.id);
     }
+    extra.emissions = emissionsOf.get(region);
     const readBase = async (name) => (existsSync(path.join(DATA, region, `${name}.geojson`)) ? (await readJson(path.join(DATA, region, `${name}.geojson`))).features : []);
     const hosts = fieldHosts(await readBase('fields'), await readBase('facilities'));
     for (const [layer, spec] of Object.entries(LAYERS)) {
@@ -391,6 +425,8 @@ export async function build({ ifMissing = false } = {}) {
           const cap = capacityKboed(p.capacity);
           if (cap) p.cap = cap;
         }
+        // CO₂ reported for a field, platform or plant: in its fact box
+        if ((layer === 'fields' || layer === 'facilities') && co2Of.has(p.id)) p.co2 = co2Of.get(p.id);
         const props = {};
         for (const [k, v] of Object.entries(p)) if (v != null && TILE_PROPS.has(k)) props[k] = tileValue(v);
         // company focus (src/map/layers.ts): the operator's group, and for facilities the field they serve
@@ -409,7 +445,9 @@ export async function build({ ifMissing = false } = {}) {
           const point = storagePoint(p);
           if (point) add('storagepoints', { type: 'Feature', geometry: point, properties: props }, 0);
         }
-        if (RANKED[layer]) ranked[layer].push({ feature, p, inactive: isInactive(p) });
+        const drawn = layer !== 'emissions' || onTheMap(p);
+        if (!drawn) { /* its last figures are in the fact boxes only */ }
+        else if (RANKED[layer]) ranked[layer].push({ feature, p, inactive: isInactive(p) });
         // a CO₂ storage site without an area (Sleipner) is only its marker
         else if (!(layer === 'storage' && f.geometry.type === 'Point')) add(layer, feature, minzoomOf(spec, p));
         if (layer === 'facilities' && !isInactive(p) && !p.sup && !DENSITY_SKIP.has(p.category) && f.geometry.type === 'Point') {
@@ -417,7 +455,7 @@ export async function build({ ifMissing = false } = {}) {
           const k = `${Math.floor(lon / DENSITY_CELL)}|${Math.floor(lat / DENSITY_CELL)}`;
           density.set(k, (density.get(k) ?? 0) + 1);
         }
-        counts[layer] = (counts[layer] ?? 0) + 1;
+        if (drawn) counts[layer] = (counts[layer] ?? 0) + 1;
         totals.add(layer, p);
         if (layer === 'fieldpoints' && Number(p.oe12) > 0 && !p.sup && f.geometry.type === 'Point') {
           const [lon, lat] = f.geometry.coordinates;
@@ -432,6 +470,11 @@ export async function build({ ifMissing = false } = {}) {
             if (rec) search.push(rec);
             const row = browseRecord(lp, b);
             if (row) browse.push(row);
+            // a refinery's former id (Climate TRACE's), for saved and shared links: the app goes on to the site
+            for (const old of aliasesOf.get(p.id) ?? []) {
+              lookup.main.push({ p: { ...lp, id: old, movedTo: p.id }, b });
+              search.push(searchRecord({ ...lp, id: old }, b));
+            }
           }
         }
       }

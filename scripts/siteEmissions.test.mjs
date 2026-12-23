@@ -4,6 +4,8 @@ import { againstOspar, combineSites, latestYear, readInventory, readRegister, si
 import { IGNORE, SITES } from './siteEmissionsList.mjs';
 import { britishGrid } from './shapefile.mjs';
 import { distKm } from './lib.mjs';
+import { co2ByObject, co2Text, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
+import { describeFeature } from '../shared/previewCore.mjs';
 
 const near = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`);
 
@@ -224,4 +226,77 @@ test('the list: every number once per country, never both listed and ignored, ev
   }
   const replaced = SITES.flatMap((s) => s.replaces ?? []);
   assert.equal(new Set(replaced).size, replaced.length);
+});
+
+// ---- on the map, in place of the estimates ---------------------------------------------------------
+const estimate = (id, country, more = {}) => ({ geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id, kind: 'emission', country, name: id, from: 2021, vols: [3, 3.1], latest: 3.1, ...more } });
+const reportedSite = (id, country, more = {}) => ({ geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id, kind: 'emission', reported: true, country, name: id, from: 2023, vols: [0.5, 0.6, 0.55], year: 2025, latest: 0.55, credit: 'c', url: 'u', ...more } });
+const ids = (features) => features.map((f) => f.properties.id);
+
+test('reported sites take the place of the basins of their country and of the refineries they name', () => {
+  const estimates = [estimate('ctrace-basin-no', 'NO', { basin: 'North Sea' }), estimate('ctrace-mongstad', 'NO'), estimate('ctrace-slagen', 'NO'), estimate('ctrace-basin-dk', 'DK', { basin: 'North Sea' }), estimate('ctrace-kalundborg', 'DK')];
+  const { features, aliases } = mergeEmissions(estimates, [reportedSite('no-emission-92', 'NO', { replaces: ['ctrace-mongstad'] })]);
+  assert.deepEqual(ids(features), ['ctrace-slagen', 'ctrace-basin-dk', 'ctrace-kalundborg', 'no-emission-92'], 'Denmark has no reported sites: its estimates stay');
+  assert.deepEqual([...aliases], [['ctrace-mongstad', 'no-emission-92']]);
+  assert.deepEqual(features.at(-1).properties.estimate, { mt: 3.1, year: 2022 });
+  assert.equal(features.at(-1).properties.replaces, undefined);
+  assert.deepEqual(ids(mergeEmissions(estimates, []).features), ids(estimates));
+});
+
+test('a site is on the map while it has a figure above 0 for its latest year; the estimates always are', () => {
+  assert.equal(onTheMap(reportedSite('a', 'NO').properties), true);
+  assert.equal(onTheMap(reportedSite('a', 'NO', { latest: 0 }).properties), false);
+  assert.equal(onTheMap(estimate('ctrace-slagen', 'NO', { latest: 0 }).properties), true);
+});
+
+const FACILITIES = [
+  { id: 'no-facility-1', field: 'no-field-1', active: true, surface: true },
+  { id: 'no-facility-2', field: 'no-field-1', active: true, surface: false },
+  { id: 'no-facility-3', field: 'no-field-1', active: false, surface: true },
+  { id: 'no-facility-4', field: 'no-field-2', active: true, surface: true },
+  { id: 'uk-facility-a', field: 'uk-field-forties', active: true, surface: true },
+  { id: 'uk-facility-b', field: 'uk-field-forties', active: true, surface: true },
+  { id: 'uk-facility-c', field: 'uk-field-forties', active: true, surface: true },
+];
+const co2 = (sites) => co2ByObject(sites.map((f) => f.properties), FACILITIES);
+const short = (list) => list?.map((c) => `${c.id}${c.main ? ' main' : ''}`);
+
+test('a figure per field: in full on the field, a line on its platforms and on the other fields it covers', () => {
+  const m = co2([reportedSite('no-emission-86', 'NO', { on: 'no-field-1', also: ['no-field-2'], covers: 'the whole area' })]);
+  assert.deepEqual(short(m.get('no-field-1')), ['no-emission-86 main']);
+  assert.equal(m.get('no-field-1')[0].covers, 'the whole area');
+  assert.deepEqual(m.get('no-facility-1'), [{ id: 'no-emission-86', name: 'no-emission-86', on: 'no-field-1', value: 0.55, year: 2025 }]);
+  assert.equal(m.has('no-facility-2'), false, 'a subsea template emits nothing');
+  assert.equal(m.has('no-facility-3'), false);
+  assert.deepEqual(short(m.get('no-field-2')), ['no-emission-86']);
+  assert.deepEqual(short(m.get('no-facility-4')), ['no-emission-86']);
+});
+
+test('a figure for some platforms of a field is not shown on the others', () => {
+  const m = co2([reportedSite('no-emission-89', 'NO', { on: 'no-field-1', platforms: ['no-facility-3'] })]);
+  assert.deepEqual([m.has('no-facility-1'), m.has('no-facility-3')], [false, true]);
+});
+
+test('a figure per platform: in full on the main one, a line on the others and one per site on the field', () => {
+  const m = co2([reportedSite('uk-emission-1', 'UK', { on: 'uk-facility-a', also: ['uk-facility-b'] }), reportedSite('uk-emission-2', 'UK', { on: 'uk-facility-c', reported: false, modelled: [2025] })]);
+  assert.deepEqual(short(m.get('uk-facility-a')), ['uk-emission-1 main']);
+  assert.deepEqual(short(m.get('uk-facility-b')), ['uk-emission-1']);
+  assert.deepEqual(short(m.get('uk-field-forties')), ['uk-emission-1', 'uk-emission-2']);
+  assert.equal(m.get('uk-field-forties')[1].estimated, true);
+});
+
+test('the last figure of a site, with its own year', () => {
+  assert.deepEqual(lastFigure({ from: 2020, vols: [0.1, 0.03, null] }), { value: 0.03, year: 2021 });
+  assert.deepEqual(lastFigure({ from: 2020, vols: [0.1, 0] }), { value: 0, year: 2021 });
+});
+
+test('CO₂ in words: Mt from a million tonnes, kt below', () => {
+  assert.deepEqual([1.485426, 0.5518, 0.0043, 0.000299, 0.00002, 0, 0.99996].map(co2Text), ['1.5 Mt', '552 kt', '4.3 kt', '0.3 kt', '<0.1 kt', '0 kt', '1.0 Mt']);
+});
+
+test('a shared site is described with its reported CO₂', () => {
+  const p = { ...reportedSite('no-emission-86', 'NO').properties, name: 'Gullfaks' };
+  const d = describeFeature(['no-emission-86', 'Gullfaks', 'emission', 'no', [2.19, 61.18], 'NO', 'Reported CO₂ · 550 kt in 2025', 0, 'site-emissions'], p);
+  assert.match(d.title, /^Gullfaks – .*Norway/);
+  assert.match(d.description, /Reported CO₂ · 550 kt in 2025/i);
 });

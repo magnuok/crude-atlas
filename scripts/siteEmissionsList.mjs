@@ -7,6 +7,7 @@
  *   on        the atlas object with the full figures: a field (Norway, Denmark), the main platform, or a plant.
  *             Without one the site stands alone, where the inventory puts it or at `at`
  *   also      others the figure covers: they get one line and a link
+ *   platforms the only platforms of the field `on` the figure is for (without: all of them)
  *   covers    completes "Covers …" where the name alone would mislead
  *   land      a plant on land: left out of the comparison with OSPAR's offshore figures
  *   replaces  Climate TRACE's estimate for the same plant, which the site takes the place of
@@ -19,7 +20,7 @@ export const SITES = [
   { country: 'NO', no: '82', name: 'Åsgard', on: 'no-field-43765' },
   { country: 'NO', no: '87', name: 'Sleipner', on: 'no-field-43478', also: ['no-field-43457'], covers: 'the whole Sleipner area, Vest and Øst' },
   { country: 'NO', no: '86', name: 'Gullfaks', on: 'no-field-43686' },
-  { country: 'NO', no: '89', name: 'Troll B and C', on: 'no-field-46437', covers: 'the platforms Troll B and Troll C' },
+  { country: 'NO', no: '89', name: 'Troll B and C', on: 'no-field-46437', platforms: ['no-facility-278273', 'no-facility-279421'], covers: 'the platforms Troll B and Troll C' },
   { country: 'NO', no: '83', name: 'Snorre', on: 'no-field-43718' },
   { country: 'NO', no: '116', name: 'Skarv', on: 'no-field-4704482' },
   { country: 'NO', no: '79', name: 'Heidrun', on: 'no-field-43771' },
@@ -215,7 +216,7 @@ export const SITES = [
   { country: 'UK', no: '14182', name: 'Pembroke refinery', on: 'ogim-191', land: true, replaces: ['ctrace-3144163'] },
   { country: 'UK', no: '8433', name: 'Humber refinery', on: 'ogim-181', land: true, replaces: ['ctrace-3144162'] },
   { country: 'UK', no: '13066', name: 'Stanlow refinery', on: 'ogim-185', land: true, replaces: ['ctrace-3144160'] },
-  { country: 'UK', no: '13736', name: 'Lindsey refinery', on: 'ogim-187', land: true, replaces: ['ctrace-3144161'] },
+  { country: 'UK', no: '13736', name: 'Lindsey refinery', land: true, replaces: ['ctrace-3144161'] },
   { country: 'UK', no: '9021', name: 'Grangemouth refinery', on: 'ogim-190', land: true, replaces: ['ctrace-1753832'] },
   { country: 'UK', no: '8278', name: 'Eastham refinery', on: 'ogim-182', land: true },
   { country: 'UK', no: '9982', name: 'Milford Haven refinery', on: 'ogim-186', land: true },

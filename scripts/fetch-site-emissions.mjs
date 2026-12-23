@@ -15,6 +15,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { dataDir, fc, fetchRetry, labelPoint, makeLog, round, runIfMain, writer } from './lib.mjs';
+import { fixFacility } from './facilityFixes.mjs';
 import { fieldHosts } from './hosts.mjs';
 import { againstOspar, combineSites, inventoryRows, readInventory, readRegister, sitesOf, unlisted } from './siteEmissionsCore.mjs';
 import { IGNORE, SITES } from './siteEmissionsList.mjs';
@@ -72,7 +73,9 @@ async function places() {
     const fields = await features(`${region}/fields.geojson`), facilities = await features(`${region}/facilities.geojson`);
     const hosts = fieldHosts(fields, facilities);
     for (const f of fields) if (f.geometry) at.set(f.properties.id, hosts.get(f.properties.id)?.coords ?? labelPoint(f.geometry));
-    for (const f of [...facilities, ...await features(`extra/ogim/${region}.geojson`)]) if (f.geometry?.type === 'Point') at.set(f.properties.id, f.geometry.coordinates);
+    // without the plants the tiles leave out (scripts/facilityFixes.mjs)
+    const plants = (await features(`extra/ogim/${region}.geojson`)).filter((f) => fixFacility(f.properties));
+    for (const f of [...facilities, ...plants]) if (f.geometry?.type === 'Point') at.set(f.properties.id, f.geometry.coordinates);
   }
   if (!at.size) throw new Error('no fields or platforms in public/data: build the regions first');
   return (id) => at.get(id)?.map((v) => round(v, 4)) ?? null;

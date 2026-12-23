@@ -144,6 +144,7 @@ export function sitesOf(country, list, records, { place, previous }) {
         ...(covers ? { covers } : {}),
         ...(on ? { on } : {}),
         ...(also.length ? { also } : {}),
+        ...(s.platforms ? { platforms: s.platforms } : {}),
         ...(s.replaces ? { replaces: s.replaces } : {}),
         ...(s.land ? { land: true } : {}),
         credit, url,
