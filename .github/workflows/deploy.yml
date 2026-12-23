@@ -35,11 +35,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Without a data bucket the committed snapshots ship with the app: build their vector tiles.
+      # Without a data bucket the app ships with a copy of the published data: build its vector tiles.
       # With the repository variable DATA_URL (Cloudflare R2, see docs/DEPLOY.md) the app reads its
       # data from there and dist/ holds only the app.
       - if: vars.DATA_URL == ''
-        run: npm run data:tiles
+        run: npm run data:pull && npm run data:tiles
       # The site is served from https://<owner>.github.io/<repo>/, so assets and data need that prefix
       - run: npm run build
         env:
@@ -78,7 +78,7 @@ jobs:
           cache: npm
       - run: npm ci
       - if: vars.DATA_URL == ''
-        run: npm run data:tiles
+        run: npm run data:pull && npm run data:tiles
       # served from the domain root
       - run: npm run build
         env:

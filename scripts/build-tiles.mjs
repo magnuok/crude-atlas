@@ -351,7 +351,8 @@ function bboxOf(g) {
 }
 
 export async function build({ ifMissing = false } = {}) {
-  if (ifMissing && existsSync(path.join(OUT, 'index.json'))) return;
+  // without snapshots here the app reads the published data (vite.config.ts)
+  if (ifMissing && (existsSync(path.join(OUT, 'index.json')) || !existsSync(path.join(DATA, 'manifest.json')))) return;
   const t0 = Date.now();
   const regions = Object.values(SOURCES).filter((s) => s.kind === 'region' && existsSync(path.join(DATA, s.id, 'summary.json'))).map((s) => s.id);
   const layerSources = Object.values(SOURCES).filter((s) => s.kind === 'layer' && existsSync(path.join(DATA, s.outputs[0], 'index.json')));

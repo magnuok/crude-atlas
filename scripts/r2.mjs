@@ -8,19 +8,19 @@
  *                              tiles/** (pmtiles, lookups, index.json), <region>/fields/*.json, summary.json,
  *                              companies.json, countries.json, countries.geojson, trade.json, history.json,
  *                              manifest.json
- *   snapshot/…                 the latest accepted public/data (region GeoJSON, extra layers, manifest …) –
- *                              the monthly refresh pulls it so sanity checks compare against what is live
- *                              and a source that fails keeps its previous data
+ *     snapshot.tar.gz          in the same folder: the source snapshots the version was made from (region GeoJSON, extra
+ *                              layers, manifest …). The next refresh starts from it, so sanity checks compare against
+ *                              what is live and a source that fails keeps its previous data
  *   live/ais/vessels.json,     live tanker positions (scripts/fetch-ais.mjs) – rewritten by each run of
  *   live/ais/tracks.json       .github/workflows/ais.yml, outside the versioned data (short cache)
  *   inputs/…                   files provided by hand that cannot be downloaded automatically, pulled
  *                              into .cache/ (e.g. inputs/ei/EI-Stats-Review-ALL-data-2026.xlsx → .cache/ei/)
  *
  * Commands
- *   node scripts/r2.mjs publish [--dry-run]    upload v<version>/ + snapshot/, then current.json; then delete from
- *                                              snapshot/ what its source no longer has
- *   node scripts/r2.mjs pull                   download snapshot/ into public/data (each source as a whole) and
- *                                              inputs/ into .cache
+ *   node scripts/r2.mjs publish [--dry-run]    upload v<version>/, then switch current.json to it
+ *   node scripts/r2.mjs pull                   the live version's snapshots into public/data (each source as a whole) and
+ *                                              inputs/ into .cache. Needs no keys: without them it reads the published
+ *                                              data at DATA_URL (default: crudeatlas.app's), which has no inputs/
  *   node scripts/r2.mjs prune [--keep 3]       delete all but the newest version folders
  *   node scripts/r2.mjs pull-live | push-live  live/ais/* ⇄ public/data/ais (previous run in, new run out)
  *
@@ -31,12 +31,14 @@
  * JSON/GeoJSON is stored gzip-compressed with Content-Encoding: gzip (browsers decompress it); the
  * .pmtiles archives are stored as they are – their tiles are already compressed and are read in ranges.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { DEFAULT_DATA } from '../src/lib/previewData.mjs';
 import { makeLog } from './lib.mjs';
-import { ALL_SOURCES, SOURCES } from './sources.mjs';
+import { SOURCES } from './sources.mjs';
 
 const log = makeLog('r2');
 const DATA = path.resolve('public/data');
@@ -99,7 +101,7 @@ function localStore(dir) {
       await mkdir(path.dirname(p), { recursive: true });
       // the local copy stays uncompressed so a plain static server can serve it
       const enc = headers['Content-Encoding'];
-      await writeFile(p, enc === 'gzip' ? (await import('node:zlib')).gunzipSync(body) : body);
+      await writeFile(p, enc === 'gzip' ? gunzipSync(body) : body);
     },
     async get(key) {
       const p = path.join(dir, key);
@@ -114,6 +116,20 @@ function localStore(dir) {
     },
     async del(key) {
       await rm(path.join(dir, key), { force: true });
+    },
+  };
+}
+
+/** The published data as everyone can read it, without keys: only get(). */
+function publicStore(url) {
+  const root = url.replace(/\/$/, '');
+  return {
+    name: root,
+    async get(key) {
+      const r = await fetch(`${root}/${key}`, { cache: 'no-store' });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`${root}/${key}: HTTP ${r.status}`);
+      return Buffer.from(await r.arrayBuffer());
     },
   };
 }
@@ -152,14 +168,15 @@ const APP_FILE = (rel) =>
   /^[a-z-]+\/(summary|companies)\.json$/.test(rel) ||
   /^(countries\.json|countries\.geojson|trade\.json|history\.json|manifest\.json)$/.test(rel);
 
-/** The source a file of public/data comes from, and the output (folder or file) it is in; null for the manifest etc. */
-function originOf(rel) {
-  for (const source of Object.values(ALL_SOURCES)) {
-    const out = source.outputs.find((o) => rel === o || rel.startsWith(`${o}/`));
-    if (out) return { source, out };
-  }
-  return null;
-}
+/** What a snapshot archive holds: the outputs of every source in use, and what describes them. */
+const SNAPSHOT = [...Object.values(SOURCES).flatMap((source) => source.outputs), 'manifest.json', 'check.json'];
+const ARCHIVE = 'snapshot.tar.gz';
+const WORK = '.cache/snapshot'; // relative: some versions of tar on Windows take the C: of a full path for a host
+const tar = (...args) => execFileSync('tar', args, { stdio: ['ignore', 'ignore', 'inherit'] });
+
+const readJson = (buf) => (buf ? JSON.parse((buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf).toString()) : null);
+/** current.json: which version is live; null for a new bucket. */
+const liveVersion = async (store) => readJson(await store.get('current.json'));
 
 async function pool(items, n, fn) {
   let i = 0, done = 0;
@@ -182,51 +199,90 @@ async function publish() {
   const store = flag('--dry-run') ? null : await openStore();
   const files = (await walk(DATA)).filter((rel) => !rel.startsWith('.') && !rel.includes('/.'));
   const appFiles = files.filter(APP_FILE);
-  const snapshotFiles = files.filter((rel) => !rel.startsWith('tiles/') && !rel.startsWith('ais/'));
   let bytes = 0;
   for (const rel of appFiles) bytes += (await stat(path.join(DATA, rel))).size;
-  log(`version ${version}: ${appFiles.length} app files (${(bytes / 1e6).toFixed(0)} MB before compression), ${snapshotFiles.length} snapshot files → ${store?.name ?? 'dry run'}`);
+  log(`version ${version}: ${appFiles.length} app files (${(bytes / 1e6).toFixed(0)} MB before compression) → ${store?.name ?? 'dry run'}`);
   if (!store) return;
+  await refuseIncomplete(store);
 
   const prefix = `v${version}`;
   await pool(appFiles, 16, async (rel) => {
     const { body, headers } = objectFor(rel, await readFile(path.join(DATA, rel)), { immutable: true });
     await store.put(`${prefix}/${rel}`, body, headers);
   });
-  log(`uploaded ${prefix}/`);
-  if (!flag('--no-snapshot')) {
-    await pool(snapshotFiles, 16, async (rel) => {
-      const { body, headers } = objectFor(rel, await readFile(path.join(DATA, rel)), { immutable: false });
-      await store.put(`snapshot/${rel}`, body, { ...headers, 'Cache-Control': 'no-store' });
-    });
-    log('uploaded snapshot/');
+  await mkdir(WORK, { recursive: true });
+  try {
+    tar('-czf', `${WORK}/${ARCHIVE}`, '-C', 'public/data', ...SNAPSHOT.filter((out) => existsSync(path.join(DATA, out))));
+    const archive = await readFile(`${WORK}/${ARCHIVE}`);
+    await store.put(`${prefix}/${ARCHIVE}`, archive, { 'Content-Type': 'application/gzip', 'Cache-Control': 'public, max-age=31536000, immutable' });
+    log(`uploaded ${prefix}/ (snapshots: ${(archive.length / 1e6).toFixed(0)} MB)`);
+  } finally {
+    await rm(WORK, { recursive: true, force: true });
   }
   // last: switch the app to the new version
   const current = { version, base: prefix, publishedAt: new Date().toISOString() };
   await store.put('current.json', Buffer.from(JSON.stringify(current)), { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, max-age=0' });
   log(`current.json → ${prefix}`);
-  if (!flag('--no-snapshot')) await dropStale(store, new Set(snapshotFiles));
 }
 
-/**
- * Deletes from snapshot/ what is no longer in public/data: files a source stopped writing (a field that is gone) and
- * sources that were removed – the next refresh would bring them back. A source with nothing here at all is kept: this
- * checkout does not have it, which does not mean that it is gone.
- */
-async function dropStale(store, local) {
-  const here = new Set([...local].map((rel) => originOf(rel)?.out));
-  const stale = (await store.list('snapshot/')).keys.filter((key) => {
-    const rel = key.slice('snapshot/'.length);
-    if (local.has(rel)) return false;
-    const origin = originOf(rel);
-    return !origin || !SOURCES[origin.source.id] || here.has(origin.out);
-  });
-  await pool(stale, 16, (key) => store.del(key));
-  if (stale.length) log(`deleted ${stale.length} outdated files from snapshot/: ${stale.slice(0, 5).join(', ')}${stale.length > 5 ? ' …' : ''}`);
+/** A version is everything: one made from a public/data that lacks a source would take that source off the map. */
+async function refuseIncomplete(store) {
+  const live = await liveVersion(store);
+  const manifest = live && readJson(await store.get(`${live.base}/manifest.json`));
+  const missing = Object.values(manifest?.sources ?? {})
+    .filter((entry) => entry.fetchedAt && SOURCES[entry.id]?.outputs.some((out) => !existsSync(path.join(DATA, out)))) // no fetchedAt: never built yet
+    .map((entry) => entry.id);
+  if (missing.length) throw new Error(`public/data lacks ${missing.join(', ')}, which the live data has – run npm run data:pull first`);
 }
 
 async function pull() {
-  const store = await openStore();
+  const keyless = !opt('--local') && !process.env.R2_ACCESS_KEY_ID;
+  let store = keyless ? publicStore(process.env.DATA_URL || DEFAULT_DATA) : await openStore();
+  if (!keyless) await pullInputs(store);
+  let live = await liveVersion(store);
+  if (!live && !keyless && !opt('--local')) {
+    log(`no data at ${store.name} yet – starting from ${DEFAULT_DATA}`);
+    store = publicStore(DEFAULT_DATA);
+    live = await liveVersion(store);
+  }
+  if (!live) throw new Error(`no data at ${store.name}`);
+
+  await rm(WORK, { recursive: true, force: true });
+  await mkdir(`${WORK}/files`, { recursive: true });
+  try {
+    const archive = await store.get(`${live.base}/${ARCHIVE}`);
+    if (archive) {
+      await writeFile(`${WORK}/${ARCHIVE}`, archive);
+      tar('-xzf', `${WORK}/${ARCHIVE}`, '-C', `${WORK}/files`);
+    } else if (!(await pullFolder(store))) throw new Error(`${store.name}/${live.base} has no ${ARCHIVE}`);
+    // each source as a whole: what it no longer has goes. A source that is only here stays, one no longer in use does not come
+    const outs = SNAPSHOT.filter((out) => existsSync(path.join(WORK, 'files', out)));
+    for (const out of outs) {
+      const to = path.join(DATA, out);
+      await rm(to, { recursive: true, force: true });
+      await mkdir(path.dirname(to), { recursive: true });
+      await rename(path.join(WORK, 'files', out), to);
+    }
+    log(`pulled the snapshots of ${live.version} into public/data: ${outs.join(', ')}`);
+  } finally {
+    await rm(WORK, { recursive: true, force: true });
+  }
+}
+
+/** Until a version with an archive is live (December 2026): the snapshots as single files, in snapshot/. */
+async function pullFolder(store) {
+  const keys = store.list ? (await store.list('snapshot/')).keys : [];
+  await pool(keys, 16, async (key) => {
+    const buf = await store.get(key);
+    const p = path.join(WORK, 'files', key.slice('snapshot/'.length));
+    await mkdir(path.dirname(p), { recursive: true });
+    // fetch() does not decompress S3 GETs made with aws4fetch → gunzip when needed
+    await writeFile(p, buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf);
+  });
+  return keys.length > 0;
+}
+
+async function pullInputs(store) {
   const inputs = (await store.list('inputs/')).keys.filter((k) => !k.endsWith('/'));
   for (const key of inputs) {
     const p = path.resolve('.cache', key.slice('inputs/'.length));
@@ -234,34 +290,12 @@ async function pull() {
     await writeFile(p, await store.get(key));
   }
   if (inputs.length) log(`pulled ${inputs.length} hand-provided input(s): ${inputs.join(', ')}`);
-  // a source that was switched off or removed in sources.mjs does not come back (manifest etc. belong to none, but have no folder)
-  const keys = (await store.list('snapshot/')).keys.filter((key) => {
-    const rel = key.slice('snapshot/'.length);
-    const origin = originOf(rel);
-    return origin ? SOURCES[origin.source.id] : !rel.includes('/');
-  });
-  if (!keys.length) return log('no snapshot in the bucket yet – keeping the snapshots in public/data');
-  await pool(keys, 16, async (key) => {
-    const buf = await store.get(key);
-    if (!buf) return;
-    const p = path.join(DATA, key.slice('snapshot/'.length));
-    await mkdir(path.dirname(p), { recursive: true });
-    // fetch() does not decompress S3 GETs made with aws4fetch → gunzip when needed
-    await writeFile(p, buf[0] === 0x1f && buf[1] === 0x8b ? (await import('node:zlib')).gunzipSync(buf) : buf);
-  });
-  log(`pulled ${keys.length} snapshot files into public/data`);
-  // the committed (older) copy of a source can have files the live one no longer has
-  const live = new Set(keys.map((key) => key.slice('snapshot/'.length)));
-  const inBucket = new Set([...live].map((rel) => originOf(rel)?.out).filter(Boolean));
-  const stale = (await walk(DATA)).filter((rel) => !live.has(rel) && inBucket.has(originOf(rel)?.out));
-  await pool(stale, 16, (rel) => rm(path.join(DATA, rel)));
-  if (stale.length) log(`removed ${stale.length} files the live snapshot no longer has`);
 }
 
 async function prune() {
   const keep = Number(opt('--keep', 3));
   const store = await openStore();
-  const current = JSON.parse((await store.get('current.json'))?.toString() ?? '{}');
+  const current = (await liveVersion(store)) ?? {};
   const { prefixes } = await store.list('v', '/');
   const versions = prefixes.map((p) => p.replace(/\/$/, '')).sort().reverse();
   const drop = versions.slice(keep).filter((v) => v !== current.base);
@@ -282,7 +316,7 @@ async function pullLive() {
     if (!buf) continue;
     const p = path.join(DATA, rel);
     await mkdir(path.dirname(p), { recursive: true });
-    await writeFile(p, buf[0] === 0x1f && buf[1] === 0x8b ? (await import('node:zlib')).gunzipSync(buf) : buf);
+    await writeFile(p, buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf);
     log(`pulled live/${rel}`);
   }
 }
@@ -301,7 +335,7 @@ async function pushLive() {
 
 const COMMANDS = { publish, pull, prune, 'pull-live': pullLive, 'push-live': pushLive };
 if (!COMMANDS[cmd]) {
-  console.error('usage: node scripts/r2.mjs publish [--dry-run] [--no-snapshot] | pull | prune [--keep 3] | pull-live | push-live  [--local <dir>]');
+  console.error('usage: node scripts/r2.mjs publish [--dry-run] | pull | prune [--keep 3] | pull-live | push-live  [--local <dir>]');
   process.exit(2);
 }
 COMMANDS[cmd]().catch((e) => {

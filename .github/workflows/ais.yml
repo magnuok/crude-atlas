@@ -15,8 +15,7 @@ name: Live tankers (AIS)
 # get a point per run, and GitHub starts far fewer scheduled runs than asked for (about 3 a day of the 24 hourly
 # ones in December 2026), so the schedule asks often. A private one (GitHub Free: 2 000 minutes a month)
 # automatically drops to every 4 hours = ~180 runs a month: the other times are skipped at job level, which
-# costs nothing. A run checks out only the scripts and the loading sites
-# and takes ~1 billed minute with BarentsWatch alone (~180 min/month private), ~5 with aisstream's 4-minute
+# costs nothing. A run takes ~1 billed minute with BarentsWatch alone (~180 min/month private), ~5 with aisstream's 4-minute
 # listen added (~900 min/month private). Keep that budget in mind when changing the schedule or AIS_MINUTES.
 on:
   schedule:
@@ -58,17 +57,8 @@ jobs:
             echo "::notice::Live tankers are not configured (R2 bucket + an AIS source) – skipping"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-      # only what the collector needs – not the ~230 MB of region snapshots
       - if: steps.cfg.outputs.skip != 'true'
         uses: actions/checkout@v4
-        with:
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /package.json
-            /package-lock.json
-            /scripts/
-            /public/data/*/facilities.geojson
-            /public/data/extra/ogim/
       - if: steps.cfg.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
@@ -76,7 +66,9 @@ jobs:
           cache: npm
       - if: steps.cfg.outputs.skip != 'true'
         run: npm ci --ignore-scripts
-      # loading sites (FPSOs, buoys, terminals) come from the committed snapshots; the previous run from live/
+      # loading sites (FPSOs, buoys, terminals) come from the live snapshots; the previous run from live/
+      - if: steps.cfg.outputs.skip != 'true'
+        run: node scripts/r2.mjs pull
       - if: steps.cfg.outputs.skip != 'true'
         run: node scripts/r2.mjs pull-live
       - if: steps.cfg.outputs.skip != 'true'

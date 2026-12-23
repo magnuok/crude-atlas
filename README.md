@@ -152,11 +152,17 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 ## Run
 ```bash
 npm install
-npm run dev        # builds the vector tiles first if public/data/tiles is missing (~30 s)
+npm run dev        # shows the published data (data.crudeatlas.app): nothing to download first
 ```
+To work on the data itself – a source, the vector tiles, the offline copy – fetch it first (17 MB, no keys needed):
+```bash
+npm run data:pull  # the snapshots of the live version → public/data (not in git)
+npm run dev        # now shows public/data; builds its vector tiles first if they are missing (~30 s)
+```
+Delete `public/data` to go back to the published data.
 
 ## How the app loads data (built for phones)
-The snapshots in `public/data/<region>/` are the source of truth, but the app does not download them.
+The snapshots in `public/data/<region>/` (`npm run data:pull`) are the source of truth, but the app does not download them.
 `scripts/build-tiles.mjs` turns them, plus the layer sources in `public/data/extra/`, into:
 
 | File | What | When the app fetches it |
@@ -213,18 +219,18 @@ A new data build has a new version, so cached tiles are never mixed with newer d
 **Published data lives in Cloudflare R2** (see [docs/DEPLOY.md](docs/DEPLOY.md)): a monthly GitHub Action
 rebuilds every source, the tiles and uploads a new version folder; an app built with `VITE_DATA_URL` reads
 `current.json` from the bucket and ships without data (~2 MB). If a browser cannot reach the bucket's
-address, the app reads the same files through its own (`functions/mirror/`, see docs/DEPLOY.md). Without `VITE_DATA_URL` the app uses `public/data`.
+address, the app reads the same files through its own (`functions/mirror/`, see docs/DEPLOY.md). Without `VITE_DATA_URL` the app uses
+`public/data` when it is there, else the published data.
 
 The tiles are build output (`.gitignore`): the deploy workflow runs `npm run data:tiles`, and `build.mjs`
 rebuilds them after every successful source refresh (`--no-tiles` to skip). The writer is pure JavaScript
 (`geojson-vt` + `vt-pbf` + `scripts/pmtiles-writer.mjs`), so it runs on Windows, macOS, Linux and CI alike.
-The data snapshots in `public/data/` are committed, so the app works straight after cloning and the
-GitHub Pages deployment (`.github/workflows/deploy.yml`, on every push to `main`) ships exactly the data that
-is in the repository. Nothing refreshes automatically: rebuild a source locally when you want newer figures,
-then commit and push to publish it.
+The data is not in git: every published version holds its own snapshots (`snapshot.tar.gz`), which `npm run data:pull`
+and the monthly refresh start from.
 
 ## Refresh the data
-Open **Settings** (the ⚙ button at the bottom of the rail, ☰ in the search box on phones) → **Data sources** in the running app (`npm run dev` or `npm run preview`). It lists every source with
+The published data is refreshed by `.github/workflows/data-refresh.yml` (docs/DEPLOY.md). To do it on a computer, run
+`npm run data:pull` first. Then open **Settings** (the ⚙ button at the bottom of the rail, ☰ in the search box on phones) → **Data sources** in the running app (`npm run dev` or `npm run preview`). It lists every source with
 the date it was fetched, its production cut-off and size, flags sources that are older than their usual
 update interval, and has a **Refresh** button per source, per group and for everything. The build log
 streams into the panel and the map reloads the affected layers when a snapshot is done – no restart needed.
@@ -240,7 +246,7 @@ npm run data:index               # rebuild public/data/manifest.json from the sn
 npm run data:remove ogim         # delete a source's published files + manifest entry (after enabled: false)
 npm run data:tiles               # rebuild the vector tiles + lookups from what is in public/data
 npm run data:publish             # upload a new data version to Cloudflare R2 (R2_* variables, docs/DEPLOY.md)
-npm run data:pull                # download the live snapshots from R2 into public/data
+npm run data:pull                # download the live snapshots into public/data (no keys needed)
 npm run fetch:no                 # the old fetch:* names still work and route through build.mjs
 ```
 How a refresh works (`scripts/build.mjs`):
@@ -314,7 +320,7 @@ scripts/fetch-ais.mjs     AIS (aisstream.io / BarentsWatch) → ais/vessels.json
 src/lib/ais.ts, src/map/vessels.ts, src/components/VesselDetail.tsx   tanker layer: loading, dead reckoning, icons, fact box
 scripts/fetch-history.mjs OWID (Etemad & Luciani, EI, EIA) + EIA 1859–1899 → history.json (annual production per country)
 public/data/extra/<id>/   supplementary layer per source: <region>.geojson + index.json
-public/data/<region>/     committed data snapshot per region; countries.json, countries.geojson,
+public/data/<region>/     data snapshot per region (not in git: npm run data:pull); countries.json, countries.geojson,
                           trade.json, history.json are global; manifest.json describes all of them
 src/config/regions.ts     region registry with continent groups (add DK, NL, US-GoM … here)
 src/config/historyEvents.ts  curated storyline for the History timeline (year, place, text, Wikipedia link, field id)

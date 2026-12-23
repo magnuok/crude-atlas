@@ -87,13 +87,14 @@ export default function DataAdmin({ onRefreshed }: Props) {
     <div className="panel-body data-admin">
       <h3 className="data-admin-title">Data sources</h3>
       <p className="muted small">
-        The map reads static snapshots from <code>public/data/</code>. Nothing updates by itself – rebuild a source here when you want newer figures.
-        A rebuild is staged and only replaces the published snapshot once it passes the sanity checks, so the map keeps working meanwhile.
+        {status.available
+          ? 'The map reads the snapshots in public/data/ on this computer. Rebuild a source here when you want newer figures: it only replaces the snapshot once it passes the sanity checks, so the map keeps working meanwhile.'
+          : 'Every source is fetched again once a month, and new figures are published when they pass the sanity checks.'}
       </p>
 
       {!status.available ? (
         <p className="data-notice small">
-          Refreshing is available when the app runs locally (<code>npm run dev</code> or <code>npm run preview</code>). Showing the status of the published snapshots.
+          This is the status of the published data. To rebuild a source, run the app on a computer with its own copy of the data (<code>npm run data:pull</code>, then <code>npm run dev</code>).
         </p>
       ) : (
         <div className="data-actions">

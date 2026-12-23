@@ -21,56 +21,61 @@ function setup(t, { data = {}, bucket = {} }) {
   put('public/data', data);
   put('bucket', bucket);
   return {
-    r2: (...args) => execFileSync(process.execPath, [SCRIPT, ...args, '--local', path.join(root, 'bucket')], { cwd: root, encoding: 'utf8' }),
+    r2: (...args) => execFileSync(process.execPath, [SCRIPT, ...args, ...(args.includes('--local') ? [] : ['--local', path.join(root, 'bucket')])], { cwd: root, encoding: 'utf8', stdio: 'pipe' }),
+    bucket: path.join(root, 'bucket'),
+    bucketText: (rel) => readFileSync(path.join(root, 'bucket', rel), 'utf8'),
     inBucket: (rel) => existsSync(path.join(root, 'bucket', rel)),
     inData: (rel) => existsSync(path.join(root, 'public/data', rel)),
     text: (rel) => readFileSync(path.join(root, 'public/data', rel), 'utf8'),
   };
 }
 const TILES = { 'tiles/index.json': '{"version":"20261223T000000"}' };
+const LIVE = { 'current.json': '{"version":"20261201T000000","base":"v20261201T000000"}' };
+const manifest = (...ids) => JSON.stringify({ sources: Object.fromEntries(ids.map((id) => [id, { id, fetchedAt: '2026-12-01T00:00:00Z' }])) });
 
-test('publish: a field its source no longer has leaves the snapshot', (t) => {
-  const s = setup(t, {
-    data: { ...TILES, 'manifest.json': '{}', 'us/summary.json': '{}', 'us/fields/new.json': '{}' },
-    bucket: { 'snapshot/us/summary.json': '{}', 'snapshot/us/fields/old.json': '{}', 'v20261201T000000/us/fields/old.json': '{}' },
-  });
-  s.r2('publish');
-  assert.equal(s.inBucket('snapshot/us/fields/new.json'), true);
-  assert.equal(s.inBucket('snapshot/us/fields/old.json'), false);
-  assert.equal(s.inBucket('v20261201T000000/us/fields/old.json'), true, 'published versions are left alone');
+test('what publish uploads, pull brings to another checkout', (t) => {
+  const a = setup(t, { data: { ...TILES, 'manifest.json': manifest('us'), 'us/summary.json': 'new', 'us/fields/new.json': '{}', 'us/fields.geojson': '{}', 'extra/ogim/index.json': '{}', 'ais/vessels.json': '{}' } });
+  a.r2('publish');
+  assert.equal(a.inBucket('v20261223T000000/us/fields/new.json'), true);
+  assert.equal(a.inBucket('v20261223T000000/us/fields.geojson'), false, 'the app reads tiles');
+
+  const b = setup(t, { data: { ...TILES, 'us/summary.json': 'old', 'us/fields/old.json': '{}', 'dk/summary.json': 'only here', 'notes.txt': 'mine' } });
+  b.r2('pull', '--local', a.bucket);
+  assert.equal(b.text('us/summary.json'), 'new');
+  assert.deepEqual(['us/fields/new.json', 'us/fields.geojson', 'extra/ogim/index.json', 'manifest.json'].map(b.inData), [true, true, true, true]);
+  assert.equal(b.inData('us/fields/old.json'), false, 'a source comes as a whole');
+  assert.equal(b.text('dk/summary.json'), 'only here', 'a source the bucket does not have stays');
+  assert.deepEqual(['notes.txt', 'tiles/index.json', 'ais/vessels.json'].map(b.inData), [true, true, false]);
 });
 
-test('publish: a source that is missing here altogether keeps its snapshot', (t) => {
-  const s = setup(t, { data: { ...TILES, 'us/summary.json': '{}' }, bucket: { 'snapshot/nfl/summary.json': '{}', 'snapshot/extra/ogim/index.json': '{}' } });
-  s.r2('publish');
-  assert.equal(s.inBucket('snapshot/nfl/summary.json'), true);
-  assert.equal(s.inBucket('snapshot/extra/ogim/index.json'), true);
+test('publish: refuses when a source of the live data is missing here', (t) => {
+  const s = setup(t, { data: { ...TILES, 'uk/summary.json': '{}' }, bucket: { ...LIVE, 'v20261201T000000/manifest.json': manifest('uk', 'us') } });
+  assert.throws(() => s.r2('publish'), /lacks us, which the live data has/);
+  assert.match(s.bucketText('current.json'), /20261201/);
 });
 
-test('publish: what belongs to no source goes', (t) => {
-  const s = setup(t, { data: { ...TILES, 'us/summary.json': '{}' }, bucket: { 'snapshot/gone/summary.json': '{}' } });
+test('publish: a source that is no longer in use, or was never built, may be missing', (t) => {
+  const live = JSON.parse(manifest('uk', 'gone'));
+  live.sources.dk = { id: 'dk', lastError: { message: 'HTTP 500' } };
+  const s = setup(t, { data: { ...TILES, 'uk/summary.json': '{}', 'gone/summary.json': '{}' }, bucket: { ...LIVE, 'v20261201T000000/manifest.json': JSON.stringify(live) } });
   s.r2('publish');
-  assert.equal(s.inBucket('snapshot/gone/summary.json'), false);
+  assert.match(s.bucketText('current.json'), /20261223/);
+  const b = setup(t, {});
+  b.r2('pull', '--local', s.bucket);
+  assert.deepEqual(['uk/summary.json', 'gone/summary.json'].map(b.inData), [true, false]);
 });
 
-test('pull: the committed copy of a source is replaced, not mixed with the live one', (t) => {
-  const s = setup(t, {
-    data: { 'us/summary.json': 'committed', 'us/fields/old.json': '{}', 'dk/summary.json': 'only here', 'notes.txt': 'mine', ...TILES },
-    bucket: { 'snapshot/us/summary.json': 'live', 'snapshot/us/fields/new.json': '{}' },
-  });
+test('pull: from the snapshot folder while the live version has no archive', (t) => {
+  const s = setup(t, { data: { 'us/fields/old.json': '{}' }, bucket: { ...LIVE, 'snapshot/gone/summary.json': '{}', 'snapshot/manifest.json': '{}', 'snapshot/us/summary.json': 'live' } });
   s.r2('pull');
   assert.equal(s.text('us/summary.json'), 'live');
-  assert.equal(s.inData('us/fields/new.json'), true);
-  assert.equal(s.inData('us/fields/old.json'), false);
-  assert.equal(s.text('dk/summary.json'), 'only here', 'a source the bucket does not have yet stays');
-  assert.equal(s.inData('notes.txt'), true);
-  assert.equal(s.inData('tiles/index.json'), true);
+  assert.deepEqual(['gone/summary.json', 'manifest.json', 'us/fields/old.json'].map(s.inData), [false, true, false]);
 });
 
-test('pull: a source that was removed does not come back', (t) => {
-  const s = setup(t, { bucket: { 'snapshot/gone/summary.json': '{}', 'snapshot/manifest.json': '{}', 'snapshot/us/summary.json': '{}' } });
-  s.r2('pull');
-  assert.deepEqual(['gone/summary.json', 'manifest.json', 'us/summary.json'].map(s.inData), [false, true, true]);
+test('pull: nothing to pull is an error, and leaves the data here alone', (t) => {
+  const s = setup(t, { data: { 'us/summary.json': 'here' }, bucket: LIVE });
+  assert.throws(() => s.r2('pull'), /has no snapshot\.tar\.gz/);
+  assert.equal(s.text('us/summary.json'), 'here');
 });
 
 test('prune keeps the newest versions and the one that is live', (t) => {

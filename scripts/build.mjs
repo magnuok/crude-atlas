@@ -250,6 +250,11 @@ async function main() {
     console.error(`       sources: ${Object.keys(SOURCES).join(' ')}\n       groups:  national gem layers world all`);
     process.exit(2);
   }
+  if (!existsSync(MANIFEST) && !FORCE) {
+    // a source on its own would be the whole map, and there is nothing to compare it with
+    emit({ t: 'error', source: null, message: 'no data in public/data – run npm run data:pull first (or --force to start from nothing)' });
+    process.exit(1);
+  }
   await mkdir(STAGE, { recursive: true });
   const ok = [], failed = [];
   for (const [i, id] of ids.entries()) ((await buildSource(id, i + 1, ids.length)) ? ok : failed).push(id);

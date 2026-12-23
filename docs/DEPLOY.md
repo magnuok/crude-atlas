@@ -21,9 +21,9 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
   not) – then run `npm run data:gem-ids`, which a test asks for when it is forgotten.
 * **App**: built with `VITE_DATA_URL=<public bucket URL>` it contains no data (~2 MB) and reads
   `<VITE_DATA_URL>/current.json` at start-up. Without `VITE_DATA_URL` (local development, forks) it uses
-  `public/data` as before.
+  `public/data` if there is one (`npm run data:pull`), else the published data of crudeatlas.app.
 * **Cost**: inside the R2 free tier (10 GB storage, 1 M writes, 10 M reads per month, free egress). A version is
-  ~0.1 GB compressed; a publish is ~21 000 writes; a typical map session 20–150 reads.
+  ~0.1 GB compressed; a publish is ~13 000 writes; a typical map session 20–150 reads.
 
 ## One-time setup
 
@@ -62,8 +62,8 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
 | Variable | `DATA_URL` | the public bucket URL from step 1.2 – set it **after** the first successful publish |
 
 ### 3. First publish
-*Actions → Refresh data → Run workflow* (sources `all`). The first run finds no snapshot in the bucket and
-starts from the snapshots committed in `public/data`. Check that `<DATA_URL>/current.json` opens in a browser,
+*Actions → Refresh data → Run workflow* (sources `all`). The first run finds no data in the bucket and
+starts from the published data of crudeatlas.app. Check that `<DATA_URL>/current.json` opens in a browser,
 then set the `DATA_URL` variable; the next deploy builds the app without bundled data.
 
 From a computer instead: `R2_ACCOUNT_ID=… R2_BUCKET=… R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… npm run data:publish`
@@ -209,15 +209,16 @@ the old domain is still wanted).
   download `EI-Stats-Review-ALL-data.xlsx` from energyinst.org, upload it in the Cloudflare dashboard to the
   bucket as `inputs/ei/EI-Stats-Review-ALL-data-<edition>.xlsx` (e.g. `…-2026.xlsx`), then *Run workflow*
   with sources `trade`. The run pulls `inputs/` into `.cache/` and the newest edition there is used.
-* The bucket's `snapshot/` follows the sources: a publish deletes what a source no longer has, and a source that was
-  removed from `scripts/sources.mjs` (or has `enabled: false`) leaves it with the next run.
+* A publish stops when `public/data` lacks a source that the live data has (the version would take it off the map). A
+  source that was removed from `scripts/sources.mjs` (or has `enabled: false`) leaves the data with the next run.
 * rclone (`basemap.yml`) and wrangler (`deploy.yml`) are pinned to one version; the comments there say how to update.
 * Re-run a single source: *Run workflow* with e.g. `br` or `ogim flaring`; `force` accepts a snapshot that
   fails the sanity checks (e.g. after a national source took countries away from a GEM region).
-* Roll back: edit `current.json` in the bucket to point at an older `v…` folder (the last three are kept).
-* The snapshots committed in `public/data` are only the starting point and the data for local development;
-  the bucket's `snapshot/` folder is the live source of truth. `npm run data:pull` (with the R2 variables
-  set) brings it to a local checkout.
+* Roll back: edit `current.json` in the bucket to point at an older `v…` folder (the last three are kept). The next
+  refresh then starts from that version's snapshots.
+* The data is not in git. Every version folder holds the source snapshots it was made from (`snapshot.tar.gz`, 17 MB):
+  `npm run data:pull` brings those of the live version to a local checkout, without keys. With the R2 variables set it
+  also brings the files provided by hand (`inputs/`).
 
 ## Live tankers (AIS)
 
