@@ -6,6 +6,8 @@ const KEEP = new Set([
   'FPSO', 'FSO', 'FSU', 'FPU', 'FLNG', 'LNG', 'NGL', 'LPG', 'CNG', 'GBS', 'TLP', 'CPP', 'PDQ', 'DP', 'QP', 'LQ', 'PU', 'UQ', 'WHP', 'NUI',
   'UK', 'US', 'USA', 'UAE', 'AS', 'ASA', 'BP', 'NV', 'BV', 'PLC', 'LLC', 'SA', 'AG', 'CO2', 'H2S', 'OMV', 'ENI', 'TAQA', 'CNOOC', 'ONGC', 'PTT', 'KOC', 'ADNOC',
   'NOC', 'NIOC', 'SNH', 'SSE', 'EOR', 'HP', 'HT', 'HPHT', 'NAM', 'GOM', 'OCS',
+  // Dutch platforms, in the names of CO₂ storage permits: K14-FAFC, L10-ALBE
+  'FAFC', 'ALBE',
 ]);
 /** two-letter words that are words, not platform codes like RP, DP, PP */
 const TWO_WORDS = new Set(['AL', 'EL', 'LA', 'LE', 'DE', 'DA', 'DO', 'DU', 'DI', 'OF', 'ST', 'MC', 'OG', 'IN', 'ON', 'AT', 'TO', 'BY']);

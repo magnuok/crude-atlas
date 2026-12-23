@@ -1,3 +1,5 @@
+import type { StorageSite } from '../shared/storageCore.ts';
+
 export type FeatureKind = 'field' | 'discovery' | 'facility' | 'pipeline' | 'wellbore' | 'licence' | 'flare' | 'emission' | 'storage' | 'vessel';
 
 /** Common properties – every feature from every region has these. */
@@ -403,6 +405,8 @@ export interface ViewStats {
   /** largest greenhouse-gas sources in view (Mt CO₂e in the latest year) and their sum */
   emitters: ViewSource[];
   emittedTotal: number;
+  /** CO₂ storage in view: the sites in use or permitted, and how many exploration areas */
+  storage: { sites: StorageSite[]; exploring: number };
 }
 
 /** A flaring site or emission source in view (Emissions lens). */

@@ -6,6 +6,7 @@ import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpe
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { withFocus, type MapFocus } from './focus';
 import { CLUSTER_UNTIL, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
+import { storageInView } from '../../shared/storageCore.ts';
 import { INTERACTIVE_LAYERS, firstPick } from './pickCore.ts';
 import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, TERMINAL_LAYER_IDS, TERMINAL_SOURCE, basinFeatures, basinLayers, terminalFeatures, terminalLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
@@ -950,6 +951,10 @@ function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<str
     flaredTotal: flares.reduce((a, f) => a + f.value, 0),
     emitters: emitters.slice(0, 10),
     emittedTotal: emitters.reduce((a, f) => a + f.value, 0),
+    storage: storageInView(map.querySourceFeatures(ATLAS, { sourceLayer: 'storagepoints' }), {
+      inView: (x, y) => y >= s && y <= n && lonIn(x),
+      country: focus?.kind === 'country' ? focus.code : null,
+    }),
   };
 }
 

@@ -264,6 +264,19 @@ production. NLOG's `release_annual_report.zip` has monthly production per well a
 | Layer `emissions` | CO₂e (100-year GWP) per year from 2021 to the last full year, plus methane for that year. Production + transport of a basin are merged into one point; sources under 10 kt in every year are dropped (1 220 kept: 695 refineries, 525 basins; 5.2 Gt CO₂e in 2025) → `extra/emissions/<region>.geojson`, map layer *Greenhouse-gas emissions*. Activity, capacity and emission factors are "license restricted" in the API and not used |
 | Script | `scripts/fetch-climatetrace.mjs` (registry id `emissions`) |
 
+### ✅ CO₂ storage – Sodir, NSTA, NLOG, Danish Energy Agency (supplementary layer)
+| | |
+|---|---|
+| Norway | Sodir [DataService](https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer) layer 3300 (storage licences; needs `outFields=*`) and table 9001 (tonnes injected per well and month), NLOD 2.0. Northern Lights is the only licence with figures; checked December 2026: they add up to 252,304 t, as Sodir's own running total |
+| UK | NSTA `UKCS_current_carbon_storage_licences_(WGS84)` and `UKCS_current_carbon_storage_site_(WGS84)`, OGL v3: 24 licences and the 4 sites in them with a storage permit |
+| Netherlands | NLOG licence service (WFS layer `nlog:gdw_ng_licence_utm`, product `CO2`), no licence stated. Permits (`STR`) and exploration licences (`EXP`, one record per area); no operator |
+| Denmark | A zipped shapefile per licence on the agency's [CO₂ storage page](https://ens.dk/en/supply-and-consumption/licenses-exploration-and-storage-co2-including-environmental-consultation), found by the link's text; ED50 or ETRS89 by its `.prj`. No licence stated. Column names differ from file to file |
+| By hand | `scripts/storageSites.mjs`, each line with an official source: Sleipner and Snøhvit (store under their field's own permission, so no area), Greensand, the name Porthos, holders of the Danish offshore licences |
+| Stages | *Storing* only from monthly figures or the hand-kept list, *Permitted* with a storage permit, else *Exploring*. Look at now and then: Greensand (inaugurated September 2026) and Porthos become *Storing* once an official source says that injection has started |
+| Failures | Each country is read on its own. One that fails, or loses more than 30 % of its areas, keeps those last published and is listed under `problems` in the manifest and in the build's failure report |
+| Script | `scripts/fetch-storage.mjs` (registry id `storage`) → `extra/storage/<region>.geojson` |
+| Not used | EPA (USA): its list of sites stops at 2023. Areas only applied for, and capacity estimates |
+
 ### ✅ Photos – Wikimedia Commons (runtime)
 Searched from the browser when a field/facility is opened (`src/lib/images.ts`). Many NCS photos are
 from Norsk Oljemuseum (CC0) and Equinor/Statoil. Licence and author are shown per image.

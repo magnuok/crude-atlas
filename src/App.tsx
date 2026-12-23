@@ -1089,8 +1089,9 @@ export default function App() {
               view={view}
               flaring={mapLayers.visible.flaring}
               emissions={mapLayers.visible.emissions}
+              storage={mapLayers.visible.storage}
               totals={tileIndex?.totals}
-              onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: src.value, key: '' })}
+              onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: 0, key: '' })}
             />
           ) : tab === 'companies' ? (
             company ? (

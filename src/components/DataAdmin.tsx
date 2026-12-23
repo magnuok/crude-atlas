@@ -188,6 +188,7 @@ function SourceRow({ source, entry, now, canRefresh, busy, state, onRefresh }: {
             Last attempt failed {relativeDays(Math.floor((now - Date.parse(entry.lastError.at)) / 86_400_000))}: {entry.lastError.message}
           </div>
         )}
+        {entry?.problems?.map((x) => <div key={x} className="small data-error">To look at – {x}</div>)}
         {source.note && <div className="small muted data-note">{source.note}</div>}
       </div>
       {canRefresh && (

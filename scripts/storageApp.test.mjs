@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STORAGE_COLOR, storageAlso, storagePoint } from '../shared/storageCore.ts';
+import { STORAGE_COLOR, longDate, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText } from '../shared/storageCore.ts';
+import { OWN_CREDITS } from '../src/lib/creditsCore.ts';
+import { niceName } from '../shared/names.ts';
 import { INTERACTIVE_LAYERS, firstPick } from '../src/map/pickCore.ts';
 import { PIPE_COLORS } from '../src/config/colors.ts';
 import { COLORS, drawFeatures } from '../shared/ogCore.mjs';
@@ -61,4 +63,73 @@ test('a link preview’s picture shows the area that was shared, and no other', 
   assert.ok(on.top.includes(STORAGE_COLOR));
   assert.ok(drawFeatures([point], 6, 'no-storage-sleipner').top.includes(STORAGE_COLOR));
   assert.equal(drawFeatures([square, point], 6, 'no-field-1').base, '');
+});
+
+const pt = (id, p, at = [3, 60]) => ({ geometry: { type: 'Point', coordinates: at }, properties: { id, kind: 'storage', country: 'NO', region: 'no', ...p } });
+const everywhere = { inView: () => true, country: null };
+
+test('the list: storing first, the most stored on top, then permitted by name; exploration areas are only counted', () => {
+  const { sites, exploring } = storageInView([
+    pt('p2', { name: 'Porthos (P18-2)', stage: 'Permitted' }),
+    pt('s2', { name: 'Snøhvit', stage: 'Storing', since: '2008' }),
+    pt('x1', { name: 'EXL002', stage: 'Exploring' }),
+    pt('e', { name: 'Endurance', stage: 'Permitted' }),
+    pt('s1', { name: 'Sleipner', stage: 'Storing', since: '1996' }),
+    pt('nl', { name: 'Northern Lights', stage: 'Storing', stored: 252304, since: '2025-08' }),
+    pt('nl', { name: 'Northern Lights', stage: 'Storing', stored: 252304, since: '2025-08' }), // once more from the next tile
+    pt('x1', { name: 'EXL002', stage: 'Exploring' }),
+    pt('x2', { name: 'EXL004', stage: 'Exploring' }),
+  ], everywhere);
+  assert.deepEqual(sites.map((x) => x.id), ['nl', 's1', 's2', 'e', 'p2']);
+  assert.equal(exploring, 2);
+  assert.deepEqual({ lon: sites[0].lon, lat: sites[0].lat, region: sites[0].region }, { lon: 3, lat: 60, region: 'no' });
+});
+
+test('the list holds what is in view, and only the country in focus', () => {
+  const points = [pt('a', { name: 'A', stage: 'Storing' }), pt('b', { name: 'B', stage: 'Permitted', country: 'UK' }, [1, 54]), pt('c', { name: 'C', stage: 'Exploring', country: 'UK' }, [1, 54])];
+  assert.deepEqual(storageInView(points, { inView: (x, y) => y > 59, country: null }), { sites: storageInView([points[0]], everywhere).sites, exploring: 0 });
+  const uk = storageInView(points, { inView: () => true, country: 'UK' });
+  assert.deepEqual([uk.sites.map((x) => x.id), uk.exploring], [['b'], 1]);
+});
+
+test('no storage in the published data yet: an empty list, no error', () => {
+  assert.deepEqual(storageInView([], everywhere), { sites: [], exploring: 0 });
+});
+
+test('what a site has stored: tonnes only where they are published', () => {
+  assert.equal(storedText({ stored: 252304, since: '2025-08' }), '252,304 t since Aug 2025');
+  assert.equal(storedText({ since: '1996' }), 'since 1996');
+  assert.equal(storedText({}), '');
+});
+
+test('a month without a figure is a gap in the chart, a month of 0 is 0', () => {
+  assert.deepEqual(storageMonths({ from: '2025-11', t: [7653, 0, null, 12] }), [
+    { month: 'Nov 2025', t: 7653 }, { month: 'Dec 2025', t: 0 }, { month: 'Jan 2026', t: null }, { month: 'Feb 2026', t: 12 },
+  ]);
+  assert.deepEqual(storageMonths(undefined), []);
+});
+
+test('the title carries the licence number, once', () => {
+  assert.equal(storageTitle({ name: 'Northern Lights', licence: 'EL001' }), 'Northern Lights (EL001)');
+  assert.equal(storageTitle({ name: 'Porthos (P18-2)', licence: 'P18-2' }), 'Porthos (P18-2)');
+  assert.equal(storageTitle({ name: 'EXL005', licence: 'EXL005' }), 'EXL005');
+  assert.equal(storageTitle({ name: 'Sleipner' }), 'Sleipner');
+});
+
+test('dates are written out', () => {
+  assert.equal(longDate('2019-01-11'), '11 January 2019');
+  assert.equal(longDate('2025-08'), 'August 2025');
+  assert.equal(longDate('1996'), '1996');
+  assert.equal(longDate(undefined), null);
+});
+
+test('Dutch platform codes in a permit’s name stay in capitals', () => {
+  assert.equal(niceName('K14-FAFC'), 'K14-FAFC');
+  assert.equal(niceName('L10-ALBE'), 'L10-ALBE');
+});
+
+test('About the data credits each of the four regulators', () => {
+  const credits = OWN_CREDITS.storage;
+  assert.deepEqual(credits.map((c) => c.name), ['Norwegian Offshore Directorate', 'North Sea Transition Authority', 'NLOG', 'Danish Energy Agency']);
+  assert.deepEqual(credits.map((c) => c.licence), ['NLOD 2.0', 'OGL v3', undefined, undefined]);
 });

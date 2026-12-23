@@ -7,6 +7,7 @@ import { loadFieldDetail } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { fmt, msm3ToKboed, nice, niceName, niceOperator } from '../lib/format';
 import { reportedNote } from '../lib/countryEmissions.ts';
+import { STORAGE_COLOR, longDate, storageMonths, storageTitle } from '../../shared/storageCore.ts';
 import type { BaseProps, CountryEmissionsFile, FieldDetail } from '../types';
 import ProductionChart from './ProductionChart';
 import Gallery from './Gallery';
@@ -43,6 +44,7 @@ const KIND_LABEL: Record<string, string> = {
   licence: 'Production licence',
   flare: 'Gas flaring site',
   emission: 'Greenhouse-gas emissions',
+  storage: 'CO₂ storage',
 };
 
 export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview', star, wide = false, emissions }: Props) {
@@ -53,6 +55,8 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
         ? FLARE_COLOR
       : p.kind === 'emission'
         ? EMISSION_COLOR
+      : p.kind === 'storage'
+        ? STORAGE_COLOR
       : p.kind === 'pipeline'
         ? PIPE_COLORS[String(p.medium)] ?? '#cbd5e1'
         : HC_COLORS[String(p.hc)] ?? HC_FALLBACK;
@@ -72,12 +76,13 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
         {KIND_LABEL[p.kind]}
         {p.country ? ` · ${p.country}` : ''}
       </div>
-      <h2>{niceName(p.name)}</h2>
+      <h2>{p.kind === 'storage' ? storageTitle(p) : niceName(p.name)}</h2>
       <div className="badges">
         {p.status ? <Badge>{nice(p.status)}</Badge> : null}
         {p.phase ? <Badge>{nice(p.phase)}</Badge> : null}
         {p.hc ? <Badge color={color}>{HC_LABELS[String(p.hc)] ?? nice(p.hc)}</Badge> : null}
         {p.type ? <Badge>{nice(p.type)}</Badge> : null}
+        {p.kind === 'storage' ? <Badge color={color}>{String(p.stage)}</Badge> : null}
         {p.medium ? <Badge color={color}>{mediumLabel(String(p.medium))}</Badge> : null}
       </div>
 
@@ -89,11 +94,11 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
       {p.kind === 'licence' && <LicenceBody p={p} />}
       {p.kind === 'flare' && <FlareBody p={p} />}
       {p.kind === 'emission' && <EmissionBody p={p} emissions={emissions} />}
-      <SourceNote src={p.src} />
+      {p.kind === 'storage' ? <StorageBody p={p} onPick={onPick} /> : <SourceNote src={p.src} />}
 
       <OpenInMaps p={p} geometry={index.get(p.id)?.geometry} />
 
-      {p.url ? (
+      {p.url && p.kind !== 'storage' ? (
         <p className="small">
           <a href={String(p.url)} target="_blank" rel="noreferrer">Open fact page at the source ↗</a>
         </p>
@@ -516,6 +521,63 @@ function EmissionBody({ p, emissions }: { p: BaseProps; emissions: Props['emissi
           : 'Modelled from the refinery’s capacity and throughput (Climate TRACE). '}
         CO₂ equivalents on a 100-year horizon.
       </p>
+    </>
+  );
+}
+
+/** A CO₂ storage area: tonnes a month where they are published, who runs it, and its own regulator as the source. */
+function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
+  const rows = storageMonths(p.months as { from: string; t: (number | null)[] } | undefined);
+  const link = (to: unknown) => {
+    const { id, name } = (to ?? {}) as { id?: string; name?: string };
+    return id ? <button type="button" className="row-btn link" onClick={() => onPick(id)}>{name}</button> : null;
+  };
+  const stored = Number(p.stored) || 0;
+  return (
+    <>
+      {stored > 0 && (
+        <div className="tiles">
+          <Tile v={fmt(stored, 0)} l={`tonnes stored since ${longDate(p.since)}`} big />
+        </div>
+      )}
+      {rows.length > 1 && (
+        <>
+          <h3>Stored <span className="muted small">(tonnes a month)</span></h3>
+          <div style={{ height: 150 }}>
+            <Charts height="100%">
+              {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+                <ResponsiveContainer>
+                  <BarChart data={rows} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
+                    <XAxis dataKey="month" tick={{ fontSize: 10 }} interval="equidistantPreserveStart" minTickGap={12} />
+                    <YAxis tick={{ fontSize: 10 }} tickFormatter={(v: number) => fmt(v, 0)} />
+                    <Tooltip formatter={(v: number) => [`${fmt(v, 0)} t`, 'Stored']} />
+                    <Bar dataKey="t" fill={STORAGE_COLOR} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </Charts>
+          </div>
+        </>
+      )}
+      <Facts
+        rows={[
+          ['Storing since', stored > 0 ? null : longDate(p.since)],
+          ['Operator', p.operator],
+          ['Partners', p.partners],
+          ['Part of licence', p.part],
+          ['Granted', longDate(p.granted)],
+          ['Valid to', longDate(p.validTo)],
+          ['Injection well', p.well],
+          ['Pipeline', link(p.pipeline)],
+          ['Field', link(p.field)],
+        ]}
+      />
+      {p.note ? <p className="small">{String(p.note)}</p> : null}
+      {p.credit ? (
+        <p className="small muted">
+          Source: {p.url ? <a href={String(p.url)} target="_blank" rel="noreferrer">{String(p.credit)} ↗</a> : String(p.credit)}
+        </p>
+      ) : null}
     </>
   );
 }

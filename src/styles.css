@@ -157,6 +157,9 @@ li:has(> .row-btn:focus-visible), .row-btn.link:focus-visible { outline: 2px sol
 .rank-name { display: flex; gap: 7px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .rank-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rank-name i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.rank.storage-rank li, .is-mobile .rank.storage-rank li { grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1.05fr); }
+.storage-rank .rank-name i { border-radius: 50%; width: 9px; height: 9px; }
+.storage-rank .rank-v { white-space: nowrap; }
 .rank-bar { height: 8px; background: var(--hover); border-radius: 4px; overflow: hidden; }
 .rank-bar span { display: block; height: 100%; border-radius: 4px; opacity: 0.85; }
 .rank-v { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
