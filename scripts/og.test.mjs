@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawBasemap, placeLabels, project, fitZoom, viewOf, toImage, tilesFor, countryBbox, drawFeatures, composeSvg, fitText, bubbleRadius, W, H, BAND, SCALE } from '../src/lib/ogCore.mjs';
-import { targetQuery, previewTarget } from '../src/lib/previewCore.mjs';
+import { drawBasemap, placeLabels, project, fitZoom, viewOf, toImage, tilesFor, countryBbox, drawFeatures, composeSvg, fitText, bubbleRadius, W, H, BAND, SCALE } from '../shared/ogCore.mjs';
+import { targetQuery, previewTarget } from '../shared/previewCore.mjs';
 
 test('project: Web Mercator at zoom 0', () => {
   assert.deepEqual(project(-180, 0), [0, 128]);
@@ -123,7 +123,7 @@ test('drawBasemap and placeLabels', () => {
 });
 
 test('a company: its fields from the companies files, framed where most of its production is', async () => {
-  const { companyFields, coreBbox } = await import('../src/lib/previewData.mjs');
+  const { companyFields, coreBbox } = await import('../shared/previewData.mjs');
   const files = [
     { companies: [{ name: 'Equinor Energy AS', fields: [{ id: 'f1', share: 50, oe12: 40, hc: 'OIL' }, { id: 'f2', share: 100, oe12: 4, hc: 'GAS' }] }, { name: 'Aker BP ASA', fields: [{ id: 'f1', share: 50, oe12: 40 }] }] },
     { companies: [{ name: 'Equinor UK Limited', fields: [{ id: 'f3', share: 10, oe12: 5, hc: 'OIL' }] }] },

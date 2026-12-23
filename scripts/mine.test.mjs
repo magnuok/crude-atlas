@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MINE_MAX, isSaved, toggleSaved, removeSaved, parseMine, groupMine, changeSince, fillSnaps, savedEntry } from '../src/lib/mineCore.mjs';
+import { MINE_MAX, isSaved, toggleSaved, removeSaved, parseMine, groupMine, changeSince, fillSnaps, savedEntry } from '../src/lib/mineCore.ts';
 
 const a = { kind: 'feature', id: 'a', name: 'A' };
 const b = { kind: 'company', id: 'b', name: 'B' };

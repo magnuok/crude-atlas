@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { shareTitle, shareUrl, type ShareTarget } from '../lib/shareCore.mjs';
+import { shareTitle, shareUrl, type ShareTarget } from '../lib/shareCore.ts';
 
 /** On a phone or tablet the system's share sheet (Messages, Mail, Teams …); elsewhere the link is copied. */
 const wantsSheet = () =>

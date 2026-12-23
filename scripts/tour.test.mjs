@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tourStops, stepTour, largestBasins, TOUR_STEP_MS } from '../src/lib/tourCore.mjs';
+import { tourStops, stepTour, largestBasins, TOUR_STEP_MS } from '../src/lib/tourCore.ts';
 
 const WORLD = [-170, -55, 175, 75];
 const basin = (id, lon, kboed) => ({ id, name: id.toUpperCase(), lon, lat: 0, bbox: [lon - 1, -1, lon + 1, 1], kboed, fields: 10, top: ['A'], countries: ['XX'] });

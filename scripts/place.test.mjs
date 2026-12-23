@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText } from '../src/lib/placeCore.mjs';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText } from '../shared/placeCore.ts';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };

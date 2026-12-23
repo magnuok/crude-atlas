@@ -4,7 +4,7 @@
  * site but gets no answer from the data's address (resolveDataBase in src/config/regions.ts) – so it costs no
  * function calls otherwise. Read-only, and only the files the app reads.
  */
-import { DEFAULT_DATA } from '../../../src/lib/previewData.mjs';
+import { DEFAULT_DATA } from '../../../shared/previewData.mjs';
 
 const ALLOWED = /^(current\.json|(v\d{8}T\d{6}|live|basemap)\/[\w./+-]+)$/;
 const PASS = ['range', 'if-none-match', 'if-match', 'if-modified-since', 'if-range'];

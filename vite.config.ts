@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { dataAdmin } from './scripts/data-admin-plugin.mjs';
 import { headersFile } from './scripts/headers.mjs';
-import { DEFAULT_DATA } from './src/lib/previewData.mjs';
+import { DEFAULT_DATA } from './shared/previewData.mjs';
 
 // `base` can be overridden for GitHub Pages, e.g. BASE=/crude-atlas/ npm run build
 const base = process.env.BASE ?? '/';
@@ -19,7 +19,7 @@ if (!process.env.VITE_DATA_URL && !existsSync('public/data/manifest.json')) {
   process.env.VITE_DATA_URL = DEFAULT_DATA;
   console.log(`[data] no snapshots in public/data – using the published data at ${DEFAULT_DATA}`);
 }
-/** The bucket only answers http://localhost:5173 and :4173. From another port, or a phone, the app takes this way around (src/lib/dataRoot.mjs) */
+/** The bucket only answers http://localhost:5173 and :4173. From another port, or a phone, the app takes this way around (src/lib/dataRoot.ts) */
 const mirror = process.env.VITE_DATA_URL && { '/mirror/data': { target: process.env.VITE_DATA_URL, changeOrigin: true, rewrite: (p: string) => p.replace('/mirror/data', '') } };
 
 /** What the app needs from the start, but changes far less often than the app: files of their own, which stay in the browser's cache */

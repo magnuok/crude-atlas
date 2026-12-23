@@ -7,7 +7,7 @@
  * the search box gets focus; search-more.json (platforms, pipelines, flares) follows right after.
  */
 import { DATA_BASE } from '../config/regions';
-import { createLoader } from './loadCore.mjs';
+import { createLoader } from './loadCore.ts';
 import type { TileIndex } from './tiles';
 
 /** [id, name, kind, region(s), bbox ([lon, lat] for points), country, subtitle, weight, layer source?] */

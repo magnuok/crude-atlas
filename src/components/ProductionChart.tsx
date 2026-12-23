@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import Charts from './Charts';
 import { SERIES } from '../config/colors';
 import { daysInMonth, fmt, msm3ToKboed } from '../lib/format';
-import { chartYears, unfinishedYear } from '../lib/yearsCore.mjs';
+import { chartYears, unfinishedYear } from '../lib/yearsCore.ts';
 import type { ProductionSeries } from '../types';
 
 type Resolution = 'monthly' | 'yearly';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageKey, paramsFromState, stateFromParams, shouldPush, createUrlWriter } from '../src/lib/navCore.mjs';
+import { pageKey, paramsFromState, stateFromParams, shouldPush, createUrlWriter } from '../src/lib/navCore.ts';
 
 const base = { tab: 'explore', lens: 'oilgas', where: 'world', browse: null, id: null, company: null, about: false, focus: null, country: null, year: null };
 const list = { ...base, browse: { what: 'fields', where: 'world', sort: 'oe12' } };

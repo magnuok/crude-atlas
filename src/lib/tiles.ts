@@ -11,7 +11,7 @@
 import maplibregl from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import { DATA_BASE, DATA_URL } from '../config/regions';
-import { createLoader, fetchRetry } from './loadCore.mjs';
+import { createLoader, fetchRetry } from './loadCore.ts';
 import type { BasinsFile } from '../map/basins';
 
 export interface TileIndex {
@@ -89,6 +89,6 @@ export function loadBasins(index: TileIndex): Promise<BasinsFile | null> {
 }
 
 /** Rows of the Explore lists (tiles/lookup/browse.json, ~1 MB compressed) – fetched when a list is first opened. Null for older data. */
-export function loadBrowse(index: TileIndex): Promise<import('./browseCore.mjs').BrowseFile | null> {
+export function loadBrowse(index: TileIndex): Promise<import('../../shared/browseCore.ts').BrowseFile | null> {
   return 'browse' in index.lookupBytes ? load(lookupUrl(index, 'browse')) : Promise.resolve(null);
 }

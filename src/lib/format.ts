@@ -6,8 +6,8 @@ export function fmt(v: unknown, digits = 1): string {
   return String(v);
 }
 
-import { niceText } from './names.mjs';
-export { niceName, niceText, niceOperator, sameName } from './names.mjs';
+import { niceText } from '../../shared/names.ts';
+export { niceName, niceText, niceOperator, sameName } from '../../shared/names.ts';
 
 /** Sentence-case shouty SODIR strings for tables: "IN SERVICE" → "In service", "FPSO" stays, empty → "–" */
 export function nice(v: unknown): string {

@@ -6,7 +6,7 @@
  *
  * Findings: { level: 'error' | 'review' | 'warning' | 'known', code, country?, text }.
  */
-import { iso3Of } from './iso3166.mjs';
+import { iso3Of } from '../shared/iso3166.mjs';
 
 const SM3_TO_BBL = 6.2898;
 /** 1 barrel of oil equivalent ≈ 5.8 MMBtu = 1.6994 MWh */

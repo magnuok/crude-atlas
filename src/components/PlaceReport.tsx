@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Charts from './Charts';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
-import type { BrowseRow } from '../lib/browseCore.mjs';
-import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.mjs';
-import { coverageText, gasText, oeText as kboe, oilText, type OfficialProduction } from '../lib/placeCore.mjs';
+import type { BrowseRow } from '../../shared/browseCore.ts';
+import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.ts';
+import { coverageText, gasText, oeText as kboe, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
 import type { HistorySeries } from '../types';
 import RowButton from './RowButton';
 

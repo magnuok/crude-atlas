@@ -37,10 +37,10 @@ import { fieldParts, partsForTiles } from './overlaps.mjs';
 import { fixFacility } from './facilityFixes.mjs';
 import { fitZoom } from './fitZoom.mjs';
 import { browseRecord, buildBrowse } from './browse.mjs';
-import { groupOf } from '../src/lib/companyGroups.mjs';
-import { niceName, sameName } from '../src/lib/names.mjs';
+import { groupOf } from '../shared/companyGroups.ts';
+import { niceName, sameName } from '../shared/names.ts';
 import { isMain, makeLog } from './lib.mjs';
-import { latestTotals } from '../src/lib/emissionsCore.mjs';
+import { latestTotals } from '../shared/emissionsCore.ts';
 
 const log = makeLog('tiles');
 const DATA = path.resolve('public/data');

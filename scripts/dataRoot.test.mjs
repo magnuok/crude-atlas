@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findDataRoot } from '../src/lib/dataRoot.mjs';
+import { findDataRoot } from '../src/lib/dataRoot.ts';
 import { onRequest } from '../functions/mirror/data/[[path]].js';
 
 const ok = () => new Response(JSON.stringify({ base: 'v20261222T195735' }));

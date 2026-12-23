@@ -7,7 +7,7 @@
  * Regions are grouped by continent in the picker; several regions can be shown
  * together. The GEM-backed regions are defined by country lists in scripts/gem-regions.mjs.
  */
-import { findDataRoot } from '../lib/dataRoot.mjs';
+import { findDataRoot } from '../lib/dataRoot.ts';
 
 export type RegionGroup = 'Europe' | 'Middle East' | 'Russia & Caspian' | 'Africa' | 'Americas' | 'Asia-Pacific';
 

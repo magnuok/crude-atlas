@@ -1,7 +1,7 @@
 // Run: node --test scripts/years.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { completeThrough, chartYears, unfinishedYear } from '../src/lib/yearsCore.mjs';
+import { completeThrough, chartYears, unfinishedYear } from '../src/lib/yearsCore.ts';
 
 const now = new Date('2026-12-22T00:00:00Z');
 

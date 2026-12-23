@@ -3,7 +3,7 @@ import { focusFilter, type MapFocus } from './focus';
 import { EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
 import type { LayerId, LayerState } from '../types';
 import { LABEL_FONT } from './basemap';
-import { HUB_TEXT, PART_LABELS_FROM, circleShown, fieldRadius, hubLabelOffset, hubRadius, isPart, markLabelAnchor, markLabelOffset, nameSize, productionFill, productionText } from '../lib/productionCore.mjs';
+import { HUB_TEXT, PART_LABELS_FROM, circleShown, fieldRadius, hubLabelOffset, hubRadius, isPart, markLabelAnchor, markLabelOffset, nameSize, productionFill, productionText } from '../lib/productionCore.ts';
 
 /**
  * Satellite imagery (Esri World Imagery) with Esri's boundaries & place names on top.

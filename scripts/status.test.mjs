@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, statusParts } from '../src/lib/statusCore.mjs';
+import { ago, statusParts } from '../src/lib/statusCore.ts';
 
 const NOW = Date.parse('2026-12-17T17:00:00Z');
 

@@ -36,8 +36,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { DEFAULT_DATA } from '../src/lib/previewData.mjs';
-import { makeLog } from './lib.mjs';
+import { DEFAULT_DATA } from '../shared/previewData.mjs';
+import { fetchRetry, makeLog } from './lib.mjs';
 import { SOURCES } from './sources.mjs';
 
 const log = makeLog('r2');
@@ -126,7 +126,7 @@ function publicStore(url) {
   return {
     name: root,
     async get(key) {
-      const r = await fetch(`${root}/${key}`, { cache: 'no-store' });
+      const r = await fetchRetry(`${root}/${key}`, { cache: 'no-store' });
       if (r.status === 404) return null;
       if (!r.ok) throw new Error(`${root}/${key}: HTTP ${r.status}`);
       return Buffer.from(await r.arrayBuffer());

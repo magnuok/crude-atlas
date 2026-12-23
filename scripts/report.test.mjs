@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { companyCountries, countryReport, historyOf, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.mjs';
+import { companyCountries, countryReport, historyOf, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.ts';
 
 const field = (id, oe12, extra = {}) => ({ id, name: id.toUpperCase(), country: 'NO', basin: 'northsea', op: 'Equinor', hc: 'OIL', oe12, start: 2000, disc: 1990, ...extra });
 

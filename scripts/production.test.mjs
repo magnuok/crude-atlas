@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createExpression, createPropertyExpression, latest as spec } from '@maplibre/maplibre-gl-style-spec';
-import { basinLabelOffsets, basinRadius, circleShown, fieldRadius, hubRadius, isPart, markLabelAnchor, markLabelOffset, nameSize, productionFill, productionText, PART_LABELS_FROM } from '../src/lib/productionCore.mjs';
+import { basinLabelOffsets, basinRadius, circleShown, fieldRadius, hubRadius, isPart, markLabelAnchor, markLabelOffset, nameSize, productionFill, productionText, PART_LABELS_FROM } from '../src/lib/productionCore.ts';
 import { partsForTiles } from './overlaps.mjs';
 
 const ev = (expr, props = {}, zoom = 7) => {

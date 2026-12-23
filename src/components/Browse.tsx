@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { countryName, type CountryOption } from '../lib/countryNames';
 import { fmt, msm3ToKboed } from '../lib/format';
-import { FACILITY_TYPES, KINDS, SORTS, TOP_LISTS, listRows, rowsOf, type BrowseFile, type BrowseKind, type BrowseQuery, type BrowseRow, type FacilityType } from '../lib/browseCore.mjs';
+import { FACILITY_TYPES, KINDS, SORTS, TOP_LISTS, listRows, rowsOf, type BrowseFile, type BrowseKind, type BrowseQuery, type BrowseRow, type FacilityType } from '../../shared/browseCore.ts';
 import type { BasinsFile } from '../map/basins';
-import { companiesInPlace } from '../lib/placeCore.mjs';
+import { companiesInPlace } from '../../shared/placeCore.ts';
 import type { CompaniesFile } from '../types';
 import RowButton from './RowButton';
 

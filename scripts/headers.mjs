@@ -5,7 +5,7 @@
  * or browsers block it on the live site; scripts/headers.test.mjs checks the ones in the map and photo code.
  */
 import { createHash } from 'node:crypto';
-import { DEFAULT_DATA } from '../src/lib/previewData.mjs';
+import { DEFAULT_DATA } from '../shared/previewData.mjs';
 
 /** Background maps: CARTO, the public Protomaps fonts and sprites, Esri's satellite pictures */
 const MAPS = ['https://basemaps.cartocdn.com', 'https://*.basemaps.cartocdn.com', 'https://protomaps.github.io', 'https://server.arcgisonline.com', 'https://ibasemaps-api.arcgis.com'];

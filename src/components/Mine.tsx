@@ -1,4 +1,4 @@
-import { changeSince, groupMine, type SavedItem, type SavedKind } from '../lib/mineCore.mjs';
+import { changeSince, groupMine, type SavedItem, type SavedKind } from '../lib/mineCore.ts';
 import { ago, ladenState, underway, type Vessel } from '../lib/ais';
 import { fmt, msm3ToKboed } from '../lib/format';
 

@@ -1,7 +1,7 @@
 // Run: node --test scripts/emissions.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emissionFigure, latestTotals } from '../src/lib/emissionsCore.mjs';
+import { emissionFigure, latestTotals } from '../shared/emissionsCore.ts';
 
 test('the world figure is the total of the data, whatever the tiles on the screen hold', () => {
   const desktop = emissionFigure({ zoom: 1.4, focused: false, shown: 42000, total: 165430 });

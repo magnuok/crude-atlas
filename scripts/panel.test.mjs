@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampPanelWidth, dropEdge, isWidePanel, maxPanelWidth, PANEL_W, RAIL_W } from '../src/lib/panelCore.mjs';
+import { clampPanelWidth, dropEdge, isWidePanel, maxPanelWidth, PANEL_W, RAIL_W } from '../src/lib/panelCore.ts';
 
 test('the panel keeps a usable width and leaves room for the map', () => {
   assert.equal(clampPanelWidth(100, 1700), 340);

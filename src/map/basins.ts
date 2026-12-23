@@ -1,7 +1,7 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { LABEL_FONT } from './basemap';
 import { TERMINALS } from '../config/terminals';
-import { BASIN_TEXT, basinLabelOffsets, basinRadius } from '../lib/productionCore.mjs';
+import { BASIN_TEXT, basinLabelOffsets, basinRadius } from '../lib/productionCore.ts';
 
 /**
  * The zoomed-out overview: one labelled bubble per big producing basin ("Permian Basin · 12.2 Mboe/d"),

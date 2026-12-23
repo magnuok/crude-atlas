@@ -1,4 +1,4 @@
-import { niceName, niceOperator, niceText } from './names.mjs';
+import { niceName, niceOperator, niceText } from '../../shared/names.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';

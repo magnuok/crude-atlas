@@ -1,5 +1,5 @@
 import Modal from './Modal';
-import { SHORTCUTS } from '../lib/shortcutsCore.mjs';
+import { SHORTCUTS } from '../lib/shortcutsCore.ts';
 
 /** The keyboard shortcuts (?), also linked from Settings. */
 export default function Shortcuts({ onClose }: { onClose: () => void }) {

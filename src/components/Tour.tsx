@@ -1,4 +1,4 @@
-import { TOUR_STEP_MS, type TourStop } from '../lib/tourCore.mjs';
+import { TOUR_STEP_MS, type TourStop } from '../lib/tourCore.ts';
 import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { LayerState, Toggle } from '../types';
 import type { CountryOption } from '../lib/countryNames';
 import { fmt, msm3ToKboed } from '../lib/format';
-import { LENSES, LENS_DEFAULTS, TOGGLES, changedCount, isOn, layerCount, setToggle } from '../lib/lensCore.mjs';
+import { LENSES, LENS_DEFAULTS, TOGGLES, changedCount, isOn, layerCount, setToggle } from '../../shared/lensCore.ts';
 import { ZOOM_RUNGS } from '../map/layers';
 import { VESSEL_CATEGORIES, VESSEL_HINTS, VESSEL_LABELS, ago, type AisStatus, type VesselsFile } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';

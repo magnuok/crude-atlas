@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LENSES, LENS_CHIPS, LENS_DEFAULTS, changedCount, isOn, layerCount, resolveLayers, setToggle, normalizeLens } from '../src/lib/lensCore.mjs';
+import { LENSES, LENS_CHIPS, LENS_DEFAULTS, changedCount, isOn, layerCount, resolveLayers, setToggle, normalizeLens } from '../shared/lensCore.ts';
 
 const base = {
   lens: 'oilgas',

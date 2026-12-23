@@ -1,4 +1,4 @@
-import { niceName } from '../lib/names.mjs';
+import { niceName } from '../../shared/names.ts';
 import { useMemo, useState, type ReactNode } from 'react';
 import Charts from './Charts';
 import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
@@ -6,7 +6,7 @@ import { fmt, msm3ToKboed } from '../lib/format';
 import { fmtCutoff } from '../lib/sourceCredits';
 import type { Company } from '../types';
 import RowButton from './RowButton';
-import type { CompanyInPlace, CompanyMetric } from '../lib/placeCore.mjs';
+import type { CompanyInPlace, CompanyMetric } from '../../shared/placeCore.ts';
 
 type Metric = CompanyMetric;
 const METRICS: { id: Metric; label: string; sub?: string; unit: string; conv: (v: number) => number; hint: string }[] = [

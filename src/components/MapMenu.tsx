@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { clampMenu, formatLatLon } from '../lib/mapMenuCore.mjs';
+import { clampMenu, formatLatLon } from '../lib/mapMenuCore.ts';
 import { compass, findNearby, formatKm, type NearbyItem } from '../lib/nearby';
 
 export interface MenuPoint { lon: number; lat: number; x: number; y: number }

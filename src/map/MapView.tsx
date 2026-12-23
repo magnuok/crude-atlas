@@ -1,6 +1,6 @@
-import { fitPadding } from '../lib/fitCore.mjs';
-import { groupOf } from '../lib/companyGroups.mjs';
-import { niceName, niceText } from '../lib/names.mjs';
+import { fitPadding } from '../lib/fitCore.ts';
+import { groupOf } from '../../shared/companyGroups.ts';
+import { niceName, niceText } from '../../shared/names.ts';
 import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -11,7 +11,7 @@ import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basema
 import type { ExtraSource } from '../lib/extras';
 import { registerPmtiles } from '../lib/tiles';
 import { loadCountries, loadCountryOutlines, loadTrade } from '../lib/data';
-import { keepTrying } from '../lib/loadCore.mjs';
+import { keepTrying } from '../lib/loadCore.ts';
 import { countryMetric } from '../lib/energy';
 import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, ViewSource, ViewStats } from '../types';
 import { REGIONS, regionById } from '../config/regions';
@@ -1033,7 +1033,10 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
 /** Map buttons that stay visible on phones: satellite/map toggle and "Near me" location. */
 class MapButtons implements maplibregl.IControl {
   private el: HTMLDivElement | null = null;
-  constructor(private buttons: { className: string; html?: string; onClick: () => void; ref: (btn: HTMLButtonElement) => void }[]) {}
+  private buttons: { className: string; html?: string; onClick: () => void; ref: (btn: HTMLButtonElement) => void }[];
+  constructor(buttons: MapButtons['buttons']) {
+    this.buttons = buttons;
+  }
   onAdd() {
     const el = document.createElement('div');
     el.className = 'maplibregl-ctrl maplibregl-ctrl-group locate-ctrl';
