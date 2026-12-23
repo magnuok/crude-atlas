@@ -36,9 +36,10 @@ type Point = { geometry: { type: string; coordinates?: unknown }; properties: Re
 
 /**
  * The sites in view: storing first (the most stored on top), then permitted. Exploration areas are only counted.
+ * Only the `country` in focus, and only the `countries` chosen in Layers (none: all).
  * `points` are those of the loaded map tiles, where one at a tile's edge comes twice.
  */
-export function storageInView(points: Point[], { inView, country }: { inView: (lon: number, lat: number) => boolean; country: string | null }): { sites: StorageSite[]; exploring: number } {
+export function storageInView(points: Point[], { inView, country, countries = [] }: { inView: (lon: number, lat: number) => boolean; country: string | null; countries?: string[] }): { sites: StorageSite[]; exploring: number } {
   const seen = new Set<string>();
   const sites: StorageSite[] = [];
   let exploring = 0;
@@ -48,7 +49,7 @@ export function storageInView(points: Point[], { inView, country }: { inView: (l
     if (!id || seen.has(id) || geometry.type !== 'Point') continue;
     seen.add(id);
     const [lon, lat] = geometry.coordinates as [number, number];
-    if (!inView(lon, lat) || (country && p.country !== country)) continue;
+    if (!inView(lon, lat) || (country && p.country !== country) || (countries.length && !countries.includes(String(p.country)))) continue;
     if (p.stage !== 'Storing' && p.stage !== 'Permitted') { exploring++; continue; }
     sites.push({
       id, name: String(p.name ?? ''), region: p.region ? String(p.region) : null, country: p.country ? String(p.country) : null, stage: p.stage,

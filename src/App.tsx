@@ -61,7 +61,7 @@ import type { MapFocus } from './map/focus';
 import { loadCountryOutlines } from './lib/data';
 import type { BaseProps, LayerState, Lens, Toggle, ViewStats, WorldLayers } from './types';
 import { bbox, coreBox, PHONE_WORLD, phonePortrait, ALL_REGION_IDS, REGION_SOURCES, regionOfId, startBounds, worldFly, type FlyTo } from './app/boxes';
-import { loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
+import { layerToShow, loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
 import { mergeCompanies } from './app/mergeCompanies';
 import ProximityToast from './app/ProximityToast';
 import { Rail, TabBar } from './app/Rail';
@@ -783,7 +783,7 @@ export default function App() {
   // make sure that layer is turned on.
   useEffect(() => {
     if (!selected) return;
-    const need = toggleOf(selected.kind);
+    const need = layerToShow(selected, { storage: isOn(layers.lens, layers.extra, 'storage') });
     setLayerOn(need, true);
     if (need === 'discoveries') setLayerOn('fields', true);
     if (selected.kind === 'facility' && selected.active === false && !layers.showInactive) setLayers((l) => ({ ...l, showInactive: true }));

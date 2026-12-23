@@ -73,3 +73,8 @@ export function toggleOf(kind: string): Toggle {
     default: return 'facilities';
   }
 }
+
+/** The switch that shows an opened feature. A CO₂ pipeline is drawn with the CO₂ storage too: then that will do. */
+export function layerToShow(p: { kind: string; medium?: unknown }, on: { storage: boolean }): Toggle {
+  return on.storage && p.medium === 'Co2 injection' ? 'storage' : toggleOf(p.kind);
+}

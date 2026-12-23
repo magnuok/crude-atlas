@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
@@ -210,4 +211,12 @@ test('a big unreviewed field near a project asks for a review but does not stop 
   assert.equal(errorsIn([big]), 0);
   assert.match(report([big], {}), /### To review/);
   assert.equal(checkWholes(wholeCandidates([project, unit('f', 'Lamadian Oil Field (China)', 2)]), { reviewKboed: 100 })[0].level, 'warning');
+});
+
+test('the monthly refresh lists the problems also when no source failed as a whole', () => {
+  // one country of the CO₂ storage down: the build succeeds, only the manifest knows
+  const yml = readFileSync('.github/workflows/data-refresh.yml', 'utf8');
+  const step = yml.slice(yml.indexOf('- name: Report failed sources'));
+  assert.match(step, /build\.mjs --failures/);
+  assert.doesNotMatch(/if: (.*)/.exec(step)[1], /outputs\.failed/);
 });

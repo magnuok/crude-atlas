@@ -5,9 +5,9 @@ import { OWN_CREDITS } from '../src/lib/creditsCore.ts';
 import { niceName } from '../shared/names.ts';
 import { INTERACTIVE_LAYERS, firstPick } from '../src/map/pickCore.ts';
 import { PIPE_COLORS } from '../src/config/colors.ts';
-import { COLORS, drawFeatures } from '../shared/ogCore.mjs';
+import { ATLAS_LAYERS, COLORS, dotColor, drawFeatures } from '../shared/ogCore.mjs';
 import { describeFeature } from '../shared/previewCore.mjs';
-import { toggleOf } from '../src/app/layerPrefs.ts';
+import { layerToShow, toggleOf } from '../src/app/layerPrefs.ts';
 
 test('every area has a marker, at its own position', () => {
   assert.deepEqual(storagePoint({ at: [3.5, 60.4] }), { type: 'Point', coordinates: [3.5, 60.4] });
@@ -31,7 +31,7 @@ test('a click on a field in an exploration area opens the field; on a marker, th
   assert.equal(hit('storage-exploring-fill', 'fields-fill'), 'fields-fill');
   assert.equal(hit('storage-exploring-fill', 'licences-fill'), 'storage-exploring-fill');
   assert.equal(hit('flaring-circle', 'emissions-circle', 'storage-marker'), 'storage-marker');
-  assert.equal(hit('facilities-icon', 'storage-marker'), 'facilities-icon');
+  assert.equal(hit('facilities-icon', 'storage-marker'), 'storage-marker', 'drawn on top of the Sleipner platform');
   assert.equal(hit('basemap-roads'), undefined);
 });
 
@@ -43,6 +43,21 @@ test('CO₂ pipelines and storage have one colour, on the map and in link previe
 
 test('opening storage from the search switches its own layer on', () => {
   assert.equal(toggleOf('storage'), 'storage');
+});
+
+test('a CO₂ pipeline is drawn with the storage: opening one does not switch all pipelines on', () => {
+  const co2 = { kind: 'pipeline', medium: 'Co2 injection' };
+  assert.equal(layerToShow(co2, { storage: true }), 'storage');
+  assert.equal(layerToShow(co2, { storage: false }), 'pipelines');
+  assert.equal(layerToShow({ kind: 'pipeline', medium: 'Gas' }, { storage: true }), 'pipelines');
+  assert.equal(layerToShow({ kind: 'storage' }, { storage: false }), 'storage');
+});
+
+test('a link preview’s picture reads the storage from the tiles, and its card has the storage colour', () => {
+  for (const layer of ['storage', 'storagepoints', 'fields']) assert.ok(ATLAS_LAYERS.includes(layer), layer);
+  assert.equal(dotColor({ kind: 'storage' }), STORAGE_COLOR);
+  assert.equal(dotColor({ kind: 'field', hc: 'gas' }), COLORS.hc.GAS);
+  assert.equal(dotColor({}), COLORS.accent);
 });
 
 test('a link preview says what the place is', () => {
@@ -90,6 +105,14 @@ test('the list holds what is in view, and only the country in focus', () => {
   assert.deepEqual(storageInView(points, { inView: (x, y) => y > 59, country: null }), { sites: storageInView([points[0]], everywhere).sites, exploring: 0 });
   const uk = storageInView(points, { inView: () => true, country: 'UK' });
   assert.deepEqual([uk.sites.map((x) => x.id), uk.exploring], [['b'], 1]);
+});
+
+test('the list follows the countries chosen in Layers, as the map does', () => {
+  const points = [pt('a', { name: 'A', stage: 'Storing' }), pt('b', { name: 'B', stage: 'Permitted', country: 'UK' }), pt('c', { name: 'C', stage: 'Exploring', country: 'DK' })];
+  const list = (countries, country = null) => { const r = storageInView(points, { inView: () => true, country, countries }); return [r.sites.map((x) => x.id), r.exploring]; };
+  assert.deepEqual(list(['UK', 'DK']), [['b'], 1]);
+  assert.deepEqual(list([]), [['a', 'b'], 1], 'none chosen: all');
+  assert.deepEqual(list(['NO'], 'UK'), [[], 0]);
 });
 
 test('no storage in the published data yet: an empty list, no error', () => {

@@ -123,10 +123,12 @@ export function netherlands(records) {
   return { features, problems: [] };
 }
 
-/** Danish Energy Agency: one map file per licence, `files` = [{licence, shapes}]. The column names differ from file to file. */
+/** Danish Energy Agency: map files per licence, `files` = [{licence, shapes}]. The column names differ from file to file. */
 export function denmark(files) {
   const features = [], problems = [];
-  for (const { licence, shapes } of files) {
+  const byLicence = new Map();
+  for (const { licence, shapes } of files) byLicence.set(licence, [...(byLicence.get(licence) ?? []), ...shapes]);
+  for (const [licence, shapes] of byLicence) {
     const outlines = shapes.filter((s) => s.geometry);
     if (!outlines.length) { problems.push(`${licence} has no outline in its map file`); continue; }
     const p = outlines[0].properties;
@@ -154,7 +156,7 @@ export const handSites = (country) => HAND_SITES.filter((s) => !country || s.cou
   .map(({ source, ...s }) => feature({ type: 'Point', coordinates: s.at }, clean({ kind: 'storage', ...s, url: source })));
 
 /**
- * The countries together. One that failed, or suddenly has far fewer areas, keeps those of the last published
+ * The countries together. One that failed, has one id twice or suddenly has far fewer areas, keeps those of the last published
  * snapshot (`previous`: its features) and is listed in `problems`; when every country failed the build fails.
  * @param {Record<string, {features?: any[], problems?: string[], error?: Error}>} results by country
  */
@@ -163,8 +165,11 @@ export function combine(results, previous) {
   for (const [country, r] of Object.entries(results)) {
     const old = previous.filter((f) => f.properties.country === country);
     const n = r.features?.length ?? 0;
+    const ids = (r.features ?? []).map((f) => f.properties.id);
+    const twice = ids.find((id, i) => ids.indexOf(id) !== i);
     const why = r.error ? r.error.message
       : !n ? 'no areas'
+        : twice ? `an area is listed twice: ${twice}`
         : old.length >= 5 && n < old.length * MIN_RATIO ? `areas fell from ${old.length} to ${n}` : null;
     if (why) {
       failed.push(`${country}: ${why}`);
@@ -176,10 +181,5 @@ export function combine(results, previous) {
     }
   }
   if (failed.length === Object.keys(results).length) throw new Error(`no country could be read – ${failed.join('; ')}`);
-  const seen = new Set();
-  for (const { properties: { id } } of features) {
-    if (seen.has(id)) throw new Error(`two areas have the same id (listed twice): ${id}`);
-    seen.add(id);
-  }
   return { features, problems };
 }

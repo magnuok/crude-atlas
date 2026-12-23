@@ -23,7 +23,7 @@ import Pbf from 'pbf';
 import { cacheKey, previewTarget } from '../shared/previewCore.mjs';
 import { resolveTarget, versionOf } from '../shared/previewData.mjs';
 import {
-  ATLAS_MAX_ZOOM, COLORS, H, POINT_ZOOM, W, composeSvg, countryBbox, drawBasemap, drawFeatures, fitZoom, marker,
+  ATLAS_LAYERS, ATLAS_MAX_ZOOM, COLORS, H, POINT_ZOOM, W, composeSvg, countryBbox, dotColor, drawBasemap, drawFeatures, fitZoom, marker,
   companyBubbles, outlinePath, placeLabels, shipMarker, tilesFor, toImage, viewOf,
 } from '../shared/ogCore.mjs';
 
@@ -31,8 +31,6 @@ const WEEK = 7 * 24 * 3600;
 /** the style that names the current CARTO vector tiles (the same one the app loads) */
 const BASEMAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 const BASEMAP_LAYERS = ['water', 'boundaries', 'roads', 'places'];
-/** the layers drawn from the atlas tiles */
-const LAYERS = ['fields', 'discoveries', 'pipelines', 'fieldpoints', 'facilities', 'flares', 'emissions'];
 
 let ready = null;
 const fonts = { buffers: null };
@@ -132,7 +130,7 @@ async function basemap(view) {
 /** Our layers in the view: { base, top, found } – `top` is the shared feature, drawn above everything else. */
 async function atlasOverlay(view, dataBase, version, selectedId, bubbles = true) {
   const pm = atlasOf(`${dataBase}/tiles/atlas.pmtiles?v=${encodeURIComponent(version)}`);
-  const { perTile, points } = await readTiles(tilesFor(view, Math.min(mapZoom(view), ATLAS_MAX_ZOOM)), LAYERS, async (t) => {
+  const { perTile, points } = await readTiles(tilesFor(view, Math.min(mapZoom(view), ATLAS_MAX_ZOOM)), ATLAS_LAYERS, async (t) => {
     const res = await pm.getZxy(t.z, t.x, t.y);
     return res?.data ? new Uint8Array(res.data) : null;
   });
@@ -172,11 +170,7 @@ async function render(target, env, origin) {
     basemap(view).catch((e) => (console.error('basemap', e), { svg: '', places: [] })),
     geo.base ? atlasOverlay(view, geo.base, r.version, geo.id ?? null, !geo.companyFields).catch((e) => (console.error('atlas', e), none)) : none,
   ]);
-  let dot = COLORS.accent;
-  if (geo.hc) dot = COLORS.hc[String(geo.hc).toUpperCase()] ?? COLORS.hcFallback;
-  else if (geo.category) dot = COLORS.facility[geo.category] ?? COLORS.facility.other;
-  else if (geo.medium) dot = COLORS.pipe[geo.medium] ?? COLORS.pipeFallback;
-  else if (geo.vessel) dot = COLORS.vessel[geo.vessel.c] ?? COLORS.ink;
+  const dot = dotColor(geo);
 
   const country = outline ? `<path d="${outlinePath(view, outline)}" fill="${COLORS.accent}" fill-opacity="0.07" stroke="${COLORS.accent}" stroke-width="3.5" stroke-linejoin="round"/>` : '';
   let mark = '';

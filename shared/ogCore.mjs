@@ -23,6 +23,8 @@ export const MAX_ZOOM = 11;
 export const POINT_ZOOM = 9;
 /** the highest zoom of the atlas tiles (scripts/build-tiles.mjs MAX_ZOOM) */
 export const ATLAS_MAX_ZOOM = 10;
+/** the layers of the atlas tiles that a link preview's picture draws */
+export const ATLAS_LAYERS = ['fields', 'discoveries', 'pipelines', 'fieldpoints', 'facilities', 'flares', 'emissions', 'storage', 'storagepoints'];
 
 // --- Web Mercator ---------------------------------------------------------------------------------------
 
@@ -141,6 +143,15 @@ export const COLORS = {
   muted: '#78716c',
   accent: '#b45309',
 };
+
+/** The colour of the shared thing: the dot on the card, and its marker when the tiles do not have it. */
+export function dotColor(geo) {
+  if (geo.hc) return COLORS.hc[String(geo.hc).toUpperCase()] ?? COLORS.hcFallback;
+  if (geo.category) return COLORS.facility[geo.category] ?? COLORS.facility.other;
+  if (geo.medium) return COLORS.pipe[geo.medium] ?? COLORS.pipeFallback;
+  if (geo.vessel) return COLORS.vessel[geo.vessel.c] ?? COLORS.ink;
+  return geo.kind === 'storage' ? COLORS.storage : COLORS.accent;
+}
 
 // --- the background map: CARTO's vector tiles (Protomaps schema), drawn like Positron ---------------------
 

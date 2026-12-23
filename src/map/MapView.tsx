@@ -331,7 +331,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     map.on('idle', () => {
       if (!viewDirty.current || !map.getSource(ATLAS)) return;
       viewDirty.current = false;
-      const v = viewStats(map, focusRef.current, sharesRef.current);
+      const v = viewStats(map, focusRef.current, sharesRef.current, layersRef.current.countries);
       const key = v.regions.map((r) => r.id).join(',');
       if (key !== regionIdsRef.current.join(',')) {
         regionIdsRef.current = v.regions.map((r) => r.id);
@@ -432,7 +432,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       if (!map.getSource((layer as { source: string }).source)) continue;
       // place our layers below the basemap's place labels when possible
       const before = map.getStyle().layers?.find((l) => l.type === 'symbol' && /place|label/i.test(l.id) && !allSpecs.some((s) => s.layer.id === l.id))?.id;
-      map.addLayer(layer, layer.type === 'symbol' ? undefined : before);
+      // (the markers of CO₂ storage go above the platform icons: Sleipner's sits on its platform)
+      map.addLayer(layer, layer.type === 'symbol' || layer.id === 'storage-marker' ? undefined : before);
       ownLayers.current.push(layer.id);
     }
     pipeOpacity.current = map.getLayer('pipelines-line') ? map.getPaintProperty('pipelines-line', 'line-opacity') : null;
@@ -878,7 +879,7 @@ function safeJson(v: string): unknown {
  * Fields in view, from the production bubbles in the loaded tiles (whatever layers are shown). At low
  * zoom the tiles hold only the larger fields (scripts/build-tiles.mjs), which carry almost all output.
  */
-function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<string, number> | null = null): ViewStats {
+function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<string, number> | null = null, countries: string[] = []): ViewStats {
   const b = map.getBounds();
   const w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
   const lonIn = (x: number) => {
@@ -954,6 +955,7 @@ function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<str
     storage: storageInView(map.querySourceFeatures(ATLAS, { sourceLayer: 'storagepoints' }), {
       inView: (x, y) => y >= s && y <= n && lonIn(x),
       country: focus?.kind === 'country' ? focus.code : null,
+      countries,
     }),
   };
 }

@@ -2,13 +2,13 @@
 
 /** Click priority: points first, then lines, then polygons (small ones before what they lie in). */
 export const INTERACTIVE_LAYERS = [
+  // drawn above all of these: Sleipner's marker sits on its platform
+  'storage-marker',
   // merged bubbles (only below zoom 7) first: a click zooms in until the platforms under them come apart
   'clusters-circle',
   'facilities-icon',
   'downstream-icon',
   'subsea-icon',
-  // before the flares and emissions: their circles are larger, and stay clickable around the marker
-  'storage-marker',
   'flaring-circle',
   'emissions-circle',
   'bubbles-circle',

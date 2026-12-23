@@ -138,6 +138,13 @@ test('Denmark: holders under the names the files use, the area name and one outl
   assert.match(offshore.properties.operator, /TotalEnergies/);
 });
 
+test('Denmark: a licence with its map in two files is one area', () => {
+  const file = (x) => ({ licence: 'C2024/01', shapes: [{ geometry: box(x, 56), properties: { Operator: 'Wintershall', Area: 'Gassum' } }] });
+  const r = denmark([file(10), file(11)]);
+  assert.equal(r.features.length, 1);
+  assert.equal(r.features[0].geometry.coordinates.length, 2);
+});
+
 test('Denmark: a new licence without a readable holder is shown and reported', () => {
   const r = denmark([{ licence: 'C2027/01', shapes: [{ geometry: box(8, 57), properties: { 'OmrÃ¥de': 'Lisa' } }] }]);
   assert.equal(byName(r, 'Lisa').stage, 'Exploring');
@@ -192,8 +199,13 @@ test('far fewer areas than last time, or none, counts as a failure of that count
   assert.match(r.problems.join('\n'), /NO: areas fell from 10 to 6 .*\nNL: no areas/);
 });
 
-test('a reader’s own problems are passed on; all failing or one id twice stops the build', () => {
+test('a reader’s own problems are passed on; all failing stops the build', () => {
   assert.deepEqual(combine({ DK: { features: [area('DK', 'd')], problems: ['C2027/01 has no readable holder'] } }, []).problems, ['DK: C2027/01 has no readable holder']);
   assert.throws(() => combine({ NO: { error: new Error('x') }, UK: { error: new Error('y') } }, [area('NO', 'a')]), /NO: x.*UK: y/s);
-  assert.throws(() => combine({ NO: { features: [area('NO', 'a'), area('NO', 'a')], problems: [] } }, []), /twice.*a/);
+});
+
+test('one id twice is a failure of that country only', () => {
+  const r = combine({ NO: { features: [area('NO', 'n')], problems: [] }, DK: { features: [area('DK', 'd'), area('DK', 'd')], problems: [] } }, [area('DK', 'old')]);
+  assert.deepEqual(r.features.map((f) => f.properties.id), ['n', 'old']);
+  assert.match(r.problems.join(), /DK: .*twice: d \(keeps its last published areas\)/);
 });

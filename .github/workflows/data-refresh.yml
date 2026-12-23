@@ -71,10 +71,12 @@ jobs:
       # counted twice (checkWholes in scripts/checkCore.mjs) …
       - name: Report fields to review
         run: node scripts/check-data.mjs --reviews
-      # … or a source that did not make it
+      # … or a source that did not make it, or only in part (a country of the CO₂ storage: the build itself succeeds)
       - name: Report failed sources
-        if: ${{ !cancelled() && steps.sources.outputs.failed == 'true' }}
+        if: ${{ !cancelled() && steps.sources.outcome == 'success' }}
         run: |
           node scripts/build.mjs --failures
-          echo "::error::The source build stopped before it could record why – see the Build sources step"
-          exit 1
+          if [ "${{ steps.sources.outputs.failed }}" = "true" ]; then
+            echo "::error::The source build stopped before it could record why – see the Build sources step"
+            exit 1
+          fi
