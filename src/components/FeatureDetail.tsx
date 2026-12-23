@@ -484,10 +484,12 @@ function FlareBody({ p }: { p: BaseProps }) {
 }
 
 function EmissionBody({ p, emissions }: { p: BaseProps; emissions: Props['emissions'] }) {
+  if (p.gone) return <p>This estimate for a whole basin is no longer shown. The platforms, fields and plants here now have CO₂ figures of their own.</p>;
+  // opened from a list: the years come with the region's lookup
+  if (!Array.isArray(p.vols)) return <Skeleton h={220} />;
   const reported = p.basin && emissions && emissions !== 'missing' ? reportedNote(emissions, String(p.country)) : null;
-  const vols = (Array.isArray(p.vols) ? p.vols : []) as number[];
   const from = Number(p.from);
-  const rows = vols.map((v, i) => ({ year: String(from + i), v }));
+  const rows = (p.vols as number[]).map((v, i) => ({ year: String(from + i), v }));
   const last = rows[rows.length - 1];
   const prev = rows[rows.length - 2];
   const change = prev && prev.v > 0 && last ? ((last.v - prev.v) / prev.v) * 100 : null;

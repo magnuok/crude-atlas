@@ -313,6 +313,7 @@ function searchRecord(p, b) {
 
 /** "Reported CO₂ · 552 kt in 2025", with the last year that has a figure */
 function siteFigure(p) {
+  if (p.gone) return 'Estimate no longer shown';
   const { value, year } = lastFigure(p);
   return `${p.modelled?.includes(year) ? 'Estimated' : 'Reported'} CO₂ · ${co2Text(value)} in ${year}`;
 }
@@ -333,21 +334,22 @@ const tileValue = (v) => (v != null && typeof v === 'object' ? JSON.stringify(v)
 async function emissionLayers(layerSources, regions) {
   const readFeatures = async (...file) => (existsSync(path.join(DATA, ...file)) ? (await readJson(path.join(DATA, ...file))).features : []);
   const sources = layerSources.filter((s) => s.target === 'emissions');
-  const emissionsOf = new Map(), aliasesOf = new Map(), sites = [], facilities = [];
+  const emissionsOf = new Map(), aliasesOf = new Map(), goneOf = new Map(), sites = [], facilities = [];
   for (const region of regions) {
     const lists = await Promise.all(sources.map(async (src) => (await readFeatures(src.outputs[0], `${region}.geojson`)).map((f) => ({ ...f, properties: { ...f.properties, src: src.id } }))));
     const all = lists.flat();
     const reported = all.filter((f) => f.properties.src === SITE_SOURCE);
-    const { features, aliases } = mergeEmissions(all.filter((f) => f.properties.src !== SITE_SOURCE), reported);
+    const { features, aliases, gone } = mergeEmissions(all.filter((f) => f.properties.src !== SITE_SOURCE), reported);
     emissionsOf.set(region, features);
+    goneOf.set(region, gone);
     for (const [old, id] of aliases) aliasesOf.set(id, [...(aliasesOf.get(id) ?? []), old]);
     if (!reported.length) continue;
     sites.push(...features.map((f) => f.properties).filter((p) => p.src === SITE_SOURCE));
     for (const { properties: p } of await readFeatures(region, 'facilities.geojson')) {
-      facilities.push({ id: p.id, active: p.active !== false, surface: p.surface === true, field: p.belongsToKind === 'FIELD' && p.belongsToNpdid != null ? `${region}-field-${p.belongsToNpdid}` : null });
+      facilities.push({ id: p.id, active: p.active !== false, surface: p.surface === true, category: p.category, field: p.belongsToKind === 'FIELD' && p.belongsToNpdid != null ? `${region}-field-${p.belongsToNpdid}` : null });
     }
   }
-  return { emissionsOf, aliasesOf, co2Of: co2ByObject(sites, facilities) };
+  return { emissionsOf, aliasesOf, goneOf, co2Of: co2ByObject(sites, facilities) };
 }
 
 export async function build({ ifMissing = false } = {}) {
@@ -382,7 +384,7 @@ export async function build({ ifMissing = false } = {}) {
   /** rows of the Explore lists (scripts/browse.mjs) */
   const browse = [];
   const companies = new Map();
-  const { emissionsOf, aliasesOf, co2Of } = await emissionLayers(layerSources, regions);
+  const { emissionsOf, aliasesOf, goneOf, co2Of } = await emissionLayers(layerSources, regions);
   for (const region of regions) {
     const lookup = { main: [], wells: [] };
     const countryOfField = new Map();
@@ -478,6 +480,13 @@ export async function build({ ifMissing = false } = {}) {
           }
         }
       }
+    }
+    // a basin that gave way to reported sites: for saved and shared links, which say so (not in the app's search, as the sites)
+    for (const f of goneOf.get(region)) {
+      const { id, kind, name, country, basin } = f.properties, b = bboxOf(f.geometry);
+      const p = { id, kind, name, country, basin, region, src: SITE_SOURCE, gone: true };
+      lookup.main.push({ p, b });
+      search.push(searchRecord(p, b));
     }
     // companies: one search entry per company across regions, its bbox = all its fields
     const companyFile = path.join(DATA, region, 'companies.json');

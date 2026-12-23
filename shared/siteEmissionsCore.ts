@@ -70,9 +70,9 @@ export const onTheMap = (p: { reported?: unknown; latest?: unknown }) => p.repor
 type Feature = { properties: Record<string, any> };
 /**
  * Climate TRACE's estimates and the reported sites of a region together. A country with sites loses its basins, and each
- * refinery a site `replaces`; the rest stays. `aliases`: id of a replaced refinery → its site, for saved links.
+ * refinery a site `replaces`; the rest stays. For saved links: `aliases`, id of a replaced refinery → its site, and `gone`, the basins.
  */
-export function mergeEmissions<E extends Feature, S extends Feature>(estimates: E[], sites: S[]): { features: (E | S)[]; aliases: Map<string, string> } {
+export function mergeEmissions<E extends Feature, S extends Feature>(estimates: E[], sites: S[]): { features: (E | S)[]; aliases: Map<string, string>; gone: E[] } {
   const countries = new Set(sites.map((f) => f.properties.country));
   const byId = new Map(estimates.map((f) => [f.properties.id as string, f.properties]));
   const aliases = new Map<string, string>();
@@ -83,17 +83,22 @@ export function mergeEmissions<E extends Feature, S extends Feature>(estimates: 
     const last = old?.latest > 0 ? lastFigure(old) : null;
     return { ...f, properties: { ...properties, ...(last ? { estimate: { mt: old.latest, year: last.year } } : {}) } };
   });
-  const kept = estimates.filter(({ properties: p }) => !aliases.has(p.id) && !(p.basin && countries.has(p.country)));
-  return { features: [...kept, ...mine], aliases };
+  const gone = estimates.filter(({ properties: p }) => p.basin && countries.has(p.country));
+  const kept = estimates.filter((f) => !aliases.has(f.properties.id) && !gone.includes(f));
+  return { features: [...kept, ...mine], aliases, gone };
 }
 
+/** Facilities of a field that burn nothing */
+const NO_CO2 = new Set(['wind', 'landfall']);
+
 /** Object id → what it shows. `facilities`: those of the regions with sites, with the id of the field they belong to. */
-export function co2ByObject(sites: SiteEmission[], facilities: { id: string; field?: string | null; active: boolean; surface: boolean }[]): Map<string, Co2[]> {
+export function co2ByObject(sites: SiteEmission[], facilities: { id: string; field?: string | null; active: boolean; surface: boolean; category?: string }[]): Map<string, Co2[]> {
   const out = new Map<string, Co2[]>();
   const add = (id: string, entry: Co2) => {
     const list = out.get(id) ?? [];
     if (!list.some((c) => c.id === entry.id)) out.set(id, [...list, entry]);
   };
+  const emits = facilities.filter((f) => f.active && f.surface && !NO_CO2.has(f.category ?? ''));
   const fieldOf = new Map(facilities.map((f) => [f.id, f.field]));
   for (const site of sites) {
     const last = lastFigure(site);
@@ -105,7 +110,7 @@ export function co2ByObject(sites: SiteEmission[], facilities: { id: string; fie
     const covered = new Set([site.on, ...also]);
     if (site.platforms) for (const id of site.platforms) add(id, line);
     // a figure per field: its platforms point to the field; a figure per platform: the field points to the platform
-    else for (const f of facilities) if (f.active && f.surface && f.field && covered.has(f.field)) add(f.id, line);
+    else for (const f of emits) if (f.field && covered.has(f.field)) add(f.id, line);
     for (const id of covered) { const field = fieldOf.get(id); if (field) add(field, line); }
   }
   return out;
@@ -145,7 +150,8 @@ export function co2Notes(site: SiteEmission): string[] {
   const { modelled = [], covers, estimate, year } = site;
   const figures = site.vols.filter((v) => v != null).length;
   // operators' reports to the EU register are verified by a third party; the UK inventory does not say so of its own
-  const who = !modelled.length ? `Reported by the operator${site.country === 'UK' ? '' : ' and checked'}.`
+  const who = !modelled.length && site.reported === false ? `The UK inventory estimates the figure for ${year}, wholly or partly.` // the tiles do not say which years
+    : !modelled.length ? `Reported by the operator${site.country === 'UK' ? '' : ' and checked'}.`
     : modelled.length >= figures ? `The UK inventory estimates the figures for ${yearsText(modelled)}, wholly or partly.`
       : `Reported by the operator, except for ${yearsText(modelled)}, which the UK inventory estimates wholly or partly.`;
   const last = lastFigure(site);

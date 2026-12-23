@@ -3,7 +3,7 @@ import { EMISSION_COLOR, FLARE_COLOR } from '../config/colors';
 import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
 import { niceName } from '../../shared/names.ts';
-import { WORLD_UNTIL, emissionFigure } from '../../shared/emissionsCore.ts';
+import { WORLD_UNTIL, emissionFigure, emittedTile } from '../../shared/emissionsCore.ts';
 import { co2Text } from '../../shared/siteEmissionsCore.ts';
 import { STORAGE_COLOR, storedText, type StorageSite } from '../../shared/storageCore.ts';
 import { ZOOM_RUNGS } from '../map/layers';
@@ -18,6 +18,8 @@ interface Props {
   flaring: boolean;
   emissions: boolean;
   storage: boolean;
+  /** the data has reported CO₂ per site (data built before them has estimates alone) */
+  hasSites: boolean;
   /** the whole data, latest year (tile index) – the world's figures */
   totals?: { flares: number; emissions: number };
 }
@@ -25,7 +27,7 @@ interface Props {
 const bcm = (mcm: number) => (mcm >= 1000 ? `${fmt(mcm / 1000, 1)} bcm` : `${fmt(mcm, mcm < 10 ? 1 : 0)} million m³`);
 
 /** Emissions lens: gas flared and greenhouse gases emitted in view, largest sources first. */
-export default function Emissions({ view, onPick, flaring, emissions, storage, totals }: Props) {
+export default function Emissions({ view, onPick, flaring, emissions, storage, hasSites, totals }: Props) {
   const place = !view ? 'Loading…' : view.zoom < WORLD_UNTIL ? 'The world' : 'In view';
   const figure = (shown: number, total?: number) => emissionFigure({ zoom: view?.zoom ?? 0, focused: !!view?.focus, shown, total });
   const flared = figure(view?.flaredTotal ?? 0, totals?.flares);
@@ -64,8 +66,8 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, t
             <div className="tile-l">{flared.value >= 1000 ? 'bcm' : 'million m³'} gas flared, latest year{flared.value > 0 && larger(flared.scope)}</div>
           </div>
           <div className="tile">
-            <div className="tile-v">{emitted.value ? fmt(emitted.value, emitted.value < 10 ? 1 : 0) : '–'}</div>
-            <div className="tile-l">Mt {view.co2Only && emitted.scope !== 'world' ? 'CO₂' : 'CO₂e'} emitted, latest year{emitted.value > 0 && larger(emitted.scope)}</div>
+            <div className="tile-v">{emittedTile(emitted.value).v}</div>
+            <div className="tile-l">{emittedTile(emitted.value).unit} {view.co2Only && emitted.scope !== 'world' ? 'CO₂' : 'CO₂e'} emitted, latest year{emitted.value > 0 && larger(emitted.scope)}</div>
           </div>
         </div>
       )}
@@ -80,7 +82,7 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, t
         <>
           <h3>Largest emitters here <span className="muted small">(latest year)</span></h3>
           {list(view.emitters, 'emission', EMISSION_COLOR, co2Text)}
-          <p className="small muted">The UK, Norway, Denmark and the Netherlands show CO₂ reported for each site; a few UK plants are partly estimated. The rest of the world is estimates by Climate TRACE that include methane.</p>
+          {hasSites && <p className="small muted">The UK, Norway, Denmark and the Netherlands show CO₂ reported for each site; a few UK plants are partly estimated. The rest of the world is estimates by Climate TRACE that include methane.</p>}
         </>
       )}
       {(stores.sites.length > 0 || stores.exploring > 0) && (

@@ -71,6 +71,7 @@ import { useBrowseFile, useCompanyFiles, useMapData } from './app/useMapData';
 import { useNearMe } from './app/useNearMe';
 import { useCountryEmissions } from './app/useCountryEmissions';
 import { usePlaceReport } from './app/usePlaceReport';
+import { SITE_SOURCE } from '../shared/siteEmissionsCore.ts';
 import { reportsEmissions } from './lib/countryEmissions.ts';
 import { useSearchIndex } from './app/useSearchIndex';
 import { useTimeline } from './app/useTimeline';
@@ -1098,6 +1099,7 @@ export default function App() {
               flaring={mapLayers.visible.flaring}
               emissions={mapLayers.visible.emissions}
               storage={mapLayers.visible.storage}
+              hasSites={!!tileIndex?.layerSources.includes(SITE_SOURCE)}
               totals={tileIndex?.totals}
               onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: 0, key: '' })}
             />

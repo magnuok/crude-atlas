@@ -4,6 +4,7 @@ import { againstOspar, combineSites, latestYear, readInventory, readRegister, si
 import { IGNORE, SITES } from './siteEmissionsList.mjs';
 import { britishGrid } from './shapefile.mjs';
 import { distKm } from './lib.mjs';
+import { emittedTile } from '../shared/emissionsCore.ts';
 import { co2ByObject, co2Change, co2Notes, co2Rows, co2Text, co2Unit, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
 import { describeFeature } from '../shared/previewCore.mjs';
 import { createExpression } from '@maplibre/maplibre-gl-style-spec';
@@ -365,4 +366,38 @@ test('the fact box says when the latest year has no figure, and what Climate TRA
 
 test('About the data credits both sources of CO₂ per site', () => {
   assert.deepEqual(OWN_CREDITS['site-emissions'].map((c) => [c.name, c.licence]), [['European Commission, Union Registry', 'CC BY 4.0'], ['UK National Atmospheric Emissions Inventory', 'OGL v3']]);
+});
+
+// ---- from the final review ----------------------------------------------------------------------------
+test('an edition that lacks many sites does not move the latest year', () => {
+  const records = (n, late) => new Map(Array.from({ length: n }, (_, i) => [`NO|${i}`, record(`${i}`, i < late ? { 2024: 1, 2025: 1 } : { 2024: 1 })])).values();
+  assert.deepEqual([latestYear(records(55, 29)), latestYear(records(55, 48)), latestYear(records(55, 51)), latestYear(records(10, 9))], [2024, 2024, 2025, 2025]);
+});
+
+test('a large site that loses its figure in the latest year is reported', () => {
+  const list = Array.from({ length: 12 }, (_, i) => ({ country: 'DK', no: `${i}`, name: `Site ${i}`, at: [5, 55] }));
+  const records = new Map(list.map((s, i) => [`DK|${s.no}`, record(s.name, i ? { 2024: 0.1, 2025: 0.1 } : { 2024: 0.3 })]));
+  assert.deepEqual(sitesOf('DK', list, records, { place: () => null, previous: [] }).problems, ['Site 0 has no figure for 2025, 0.300 Mt the year before']);
+});
+
+test('the panel total uses kt below a million tonnes, never 0 for something', () => {
+  assert.deepEqual([0.0253, 0.7, 4.62, 5434.1, 0].map(emittedTile), [{ v: '25', unit: 'kt' }, { v: '700', unit: 'kt' }, { v: '4.6', unit: 'Mt' }, { v: '5,434', unit: 'Mt' }, { v: '–', unit: 'Mt' }]);
+});
+
+test('wind turbines and landfalls have no part in a figure for a field', () => {
+  const m = co2ByObject([reportedSite('no-emission-85', 'NO', { on: 'no-field-1' }).properties], [
+    { id: 'turbine', field: 'no-field-1', active: true, surface: true, category: 'wind' },
+    { id: 'landfall', field: 'no-field-1', active: true, surface: true, category: 'landfall' },
+    { id: 'platform', field: 'no-field-1', active: true, surface: true, category: 'fixed' },
+  ]);
+  assert.deepEqual([...m.keys()], ['no-field-1', 'platform']);
+});
+
+test('a basin that gave way is remembered, for saved links', () => {
+  const { gone } = mergeEmissions([estimate('ctrace-basin-no', 'NO', { basin: 'North Sea' }), estimate('ctrace-slagen', 'NO')], [reportedSite('no-emission-92', 'NO')]);
+  assert.deepEqual(ids(gone), ['ctrace-basin-no']);
+});
+
+test('an estimate says so while its years are still loading', () => {
+  assert.match(co2Notes(site({ country: 'UK', reported: false }))[0], /^The UK inventory estimates the figure for 2025, wholly or partly\./);
 });

@@ -80,13 +80,15 @@ export function readInventory(sheet) {
   return out;
 }
 
-/** The last year at least half of the records have a figure for: an edition may start with a few early ones. */
+/** Share of the sites with a figure the year before that a year needs: some close, but an edition may also lack many (spring 2026: all of Denmark). */
+const COMPLETE = 0.9;
+/** The last complete year. */
 export function latestYear(records) {
   const list = [...records];
   const count = new Map();
   for (const r of list) for (const y of r.years.keys()) count.set(y, (count.get(y) ?? 0) + 1);
-  const years = [...count].filter(([, n]) => n * 2 >= list.length).map(([y]) => y);
-  return Math.max(...(years.length ? years : count.keys()));
+  const years = [...count.keys()].sort((a, b) => b - a);
+  return years.find((y) => count.get(y) >= Math.floor((count.get(y - 1) ?? 0) * COMPLETE)) ?? years[0];
 }
 
 /** Several numbers for one plant as one record: a year has the sum of those with a figure, modelled when one of them is. */
@@ -129,6 +131,8 @@ export function sitesOf(country, list, records, { place, previous }) {
     const at = s.at ?? (s.land && record.at) ?? null;
     const coordinates = at || (on && place(on)) || (s.on && old?.geometry.coordinates) || record.at;
     if (!coordinates) { problems.push(`${s.name} has no position`); continue; }
+    const before = record.years.get(year - 1)?.mt ?? 0;
+    if (before >= LARGE_MT && !record.years.has(year)) problems.push(`${s.name} has no figure for ${year}, ${before.toFixed(3)} Mt the year before`);
     const from = Math.min(...record.years.keys()), to = Math.max(...record.years.keys());
     const span = Array.from({ length: to - from + 1 }, (_, i) => from + i);
     const modelled = span.filter((y) => record.years.get(y)?.modelled);
@@ -153,6 +157,9 @@ export function sitesOf(country, list, records, { place, previous }) {
   }
   return { features, problems };
 }
+
+/** A site this large without a figure for the latest year has closed, or changed its number. */
+const LARGE_MT = 0.05;
 
 /** A register name that sounds like oil and gas. Refineries have an activity code of their own. */
 const LOOKS_OIL_GAS = /feltet|offshore|platform|raff|refin|\bLNG\b|gas(s?anlegg|sprosess|nor|prod|behand|comp|opslag)|\bUSG\b|\b(oil|olie|petroleum|petrogas|E&P)\b|equinor|aker bp|vår energi|conoco|okea|repsol|harbour energy|lundin|\bshell\b|\bDNO\b|neptune|\beni\b|totalenergies|\btotal\b|\bNAM\b|wintershall|tenaz|\btaqa\b|\bdana\b|one-dyas|gassco/i;
