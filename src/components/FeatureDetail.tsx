@@ -16,6 +16,8 @@ import { companySlug } from '../lib/data';
 import { mapAppLinks, representativePoint } from '../lib/nearby';
 import { dataErrorLink } from '../lib/feedback';
 import RowButton from './RowButton';
+import SiteCo2, { SiteCo2Full } from './SiteCo2';
+import { SITE_SOURCE, type Co2, type SiteEmission } from '../../shared/siteEmissionsCore.ts';
 
 interface Props {
   /** label of the back button (the tab the detail was opened from) */
@@ -61,6 +63,9 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
         ? PIPE_COLORS[String(p.medium)] ?? '#cbd5e1'
         : HC_COLORS[String(p.hc)] ?? HC_FALLBACK;
 
+  /** these name their source themselves, beside the figures */
+  const ownSource = p.kind === 'storage' || p.src === SITE_SOURCE || p.reported != null;
+
   return (
     <div className="panel-body">
       <div className="detail-head">
@@ -93,12 +98,13 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
       {p.kind === 'wellbore' && <WellboreBody p={p} />}
       {p.kind === 'licence' && <LicenceBody p={p} />}
       {p.kind === 'flare' && <FlareBody p={p} />}
-      {p.kind === 'emission' && <EmissionBody p={p} emissions={emissions} />}
-      {p.kind === 'storage' ? <StorageBody p={p} onPick={onPick} /> : <SourceNote src={p.src} />}
+      {p.kind === 'emission' && (p.reported == null ? <EmissionBody p={p} emissions={emissions} /> : <SiteBody p={p} index={index} onPick={onPick} />)}
+      {p.kind === 'storage' && <StorageBody p={p} onPick={onPick} />}
+      {!ownSource && <SourceNote src={p.src} />}
 
       <OpenInMaps p={p} geometry={index.get(p.id)?.geometry} />
 
-      {p.url && p.kind !== 'storage' ? (
+      {p.url && !ownSource ? (
         <p className="small">
           <a href={String(p.url)} target="_blank" rel="noreferrer">Open fact page at the source ↗</a>
         </p>
@@ -169,6 +175,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
       <h3>Production</h3>
       {d ? <ProductionChart series={d.production} height={wide ? 300 : 200} /> : err ? <div className="muted small">{err}</div> : <Skeleton h={200} />}
       {d?.note ? <p className="muted small">{d.note}</p> : null}
+      <SiteCo2 sites={p.co2 as Co2[] | undefined} isField onPick={onPick} />
       </div>
       <div>
       <Facts
@@ -327,6 +334,7 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
         ]}
       />
       {p.fixNote ? <p className="muted small">Corrected by Crude Atlas: {String(p.fixNote)}</p> : null}
+      <SiteCo2 sites={p.co2 as Co2[] | undefined} isField={false} onPick={onPick} />
       {parent ? (
         <>
           <h3>
@@ -476,10 +484,12 @@ function FlareBody({ p }: { p: BaseProps }) {
 }
 
 function EmissionBody({ p, emissions }: { p: BaseProps; emissions: Props['emissions'] }) {
+  if (p.gone) return <p>This estimate for a whole basin is no longer shown. The platforms, fields and plants here now have CO₂ figures of their own.</p>;
+  // opened from a list: the years come with the region's lookup
+  if (!Array.isArray(p.vols)) return <Skeleton h={220} />;
   const reported = p.basin && emissions && emissions !== 'missing' ? reportedNote(emissions, String(p.country)) : null;
-  const vols = (Array.isArray(p.vols) ? p.vols : []) as number[];
   const from = Number(p.from);
-  const rows = vols.map((v, i) => ({ year: String(from + i), v }));
+  const rows = (p.vols as number[]).map((v, i) => ({ year: String(from + i), v }));
   const last = rows[rows.length - 1];
   const prev = rows[rows.length - 2];
   const change = prev && prev.v > 0 && last ? ((last.v - prev.v) / prev.v) * 100 : null;
@@ -521,6 +531,33 @@ function EmissionBody({ p, emissions }: { p: BaseProps; emissions: Props['emissi
           : 'Modelled from the refinery’s capacity and throughput (Climate TRACE). '}
         CO₂ equivalents on a 100-year horizon.
       </p>
+    </>
+  );
+}
+
+/** A site with reported CO₂, opened from the map or the list: its figures, and the field, platforms or plant they are for. */
+function SiteBody({ p, index, onPick }: { p: BaseProps; index: Props['index']; onPick: Props['onPick'] }) {
+  const site = p as unknown as SiteEmission;
+  // the main one can be in a region that is not loaded: the site's own name will do
+  const objects = [...new Set([site.on, ...(site.also ?? [])])].filter((id): id is string => !!id && (id === site.on || index.has(id)));
+  return (
+    <>
+      <SiteCo2Full site={site} />
+      {objects.length > 0 && (
+        <>
+          <h3>On the map</h3>
+          <ul className="links unbounded">
+            {objects.map((id) => {
+              const o = index.get(id)?.properties as BaseProps | undefined;
+              return (
+                <li key={id} onClick={() => onPick(id)}>
+                  <RowButton>{o ? niceName(o.name) : site.name}{o ? <span className="muted small"> · {KIND_LABEL[o.kind]}</span> : null}</RowButton>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </>
   );
 }

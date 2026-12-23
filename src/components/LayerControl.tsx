@@ -20,7 +20,7 @@ const ROWS: Record<Toggle, { label: string; hint?: string }> = {
   licences: { label: 'Licences & blocks' },
   ships: { label: 'Ships', hint: 'live AIS' },
   flaring: { label: 'Gas flaring', hint: 'satellite' },
-  emissions: { label: 'Greenhouse-gas emissions', hint: 'Climate TRACE' },
+  emissions: { label: 'Greenhouse-gas emissions', hint: 'reported or estimated' },
   storage: { label: 'CO₂ storage', hint: 'North Sea' },
   countries: { label: 'Producers & consumers', hint: 'countries' },
   flows: { label: 'Trade flows', hint: 'exporter → importer' },

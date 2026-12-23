@@ -4,6 +4,7 @@ import { REGIONS } from '../config/regions';
 import { countryName } from '../lib/countryNames';
 import { norm, type SearchEntry } from '../lib/search';
 import { byScore, matchEntry, matchRank, mergeNearby } from '../lib/searchCore.ts';
+import { SITE_SOURCE } from '../../shared/siteEmissionsCore.ts';
 import type { BaseProps } from '../types';
 
 /** What a search result leads to. */
@@ -113,7 +114,8 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
     for (const e of entries) {
       const r = matchEntry(e.key, e.also, s);
       if (r < 0) continue;
-      if (e.src && hidden.has(e.src)) continue;
+      // CO₂ of a site is found under its field, platform or plant
+      if (e.src && (hidden.has(e.src) || e.src === SITE_SOURCE)) continue;
       if (countrySet.size && e.kind !== 'company' && e.country && !countrySet.has(e.country)) continue;
       const inactive = /shut down|inactive|removed|decommission|abandon/i.test(e.sub);
       out.push({

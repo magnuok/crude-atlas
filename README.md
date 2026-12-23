@@ -93,6 +93,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   *Layers → Data sources*: OGIM refineries, LNG terminals, gas plants, petroleum terminals, compressor
   stations and named offshore platforms (replacing unnamed satellite detections), and a **gas flaring**
   layer (VIIRS, annual flared volume per site 2012–2025).
+* **CO₂ per site** in the UK, Norway, Denmark and the Netherlands: what each platform, field, gas plant, oil terminal,
+  LNG plant and refinery emits a year, in its fact box and as solid circles in *Emissions*. Everywhere else the fainter
+  circles are Climate TRACE's estimates for refineries and whole basins.
 * **CO₂ storage** in Norway, the UK, the Netherlands and Denmark, on from the start in *Emissions*: where CO₂ is being
   stored, where it is permitted and where companies are exploring, with the CO₂ pipelines and, for Northern Lights, the
   tonnes stored each month.
@@ -249,8 +252,8 @@ Under the hood the tab calls `scripts/build.mjs` through a small Vite plugin (`s
 dev/preview servers only – a static build has no such endpoint and the tab then only shows the status).
 The same thing from the command line:
 ```bash
-npm run data:build no            # one source: no uk br me eu cis af ca us mx sa asia au ogim flaring storage countries trade history
-npm run data:build national      # groups: national (no uk br), gem (all GEM regions), layers (ogim flaring emissions storage), world, all
+npm run data:build no            # one source: no uk br me eu cis af ca us mx sa asia au ogim flaring emissions site-emissions storage countries trade history
+npm run data:build national      # groups: national (no uk br), gem (all GEM regions), layers (ogim flaring emissions site-emissions storage), world, all
 npm run data:build uk -- --force # accept a snapshot that fails the sanity checks (see below)
 npm run data:index               # rebuild public/data/manifest.json from the snapshots on disk
 npm run data:remove ogim         # delete a source's published files + manifest entry (after enabled: false)
@@ -315,6 +318,8 @@ docs/DEPLOY.md            R2 bucket, CORS, API token, GitHub secrets, Cloudflare
 public/sw.js              service worker: caches tile ranges + data files within a fixed budget
 scripts/remote-sqlite.mjs read tables of a remote SQLite/GeoPackage with HTTP range requests (OGIM, 3.8 GB)
 scripts/fetch-ogim.mjs    OGIM → supplementary layers extra/ogim (plants, terminals, platforms) and extra/flaring
+scripts/fetch-site-emissions.mjs CO₂ per site (EU emissions trading register, UK inventory) → extra/site-emissions; siteEmissionsCore.mjs
+                          reads both, siteEmissionsList.mjs is the hand-kept list of which site is which field, platform or plant
 scripts/fetch-storage.mjs CO₂ storage (Sodir, NSTA, NLOG, Danish Energy Agency) → extra/storage; storageCore.mjs reads the records,
                           storageSites.mjs is the hand-kept list of sites and names the regulators' maps leave out
 scripts/fetch-anp.mjs     ANP (Brazil) → region snapshot br
@@ -359,6 +364,9 @@ docs/BRAND.md             brand guide: mark, colours (Paper / Ink), typography, 
   Petróleo, Gás Natural e Biocombustíveis), open data with attribution.
 * Plants, terminals, platforms and gas flaring: [OGIM v3.1](https://zenodo.org/records/24505991), Environmental
   Defense Fund / MethaneSAT, CC BY 4.0 (flare volumes: VIIRS Nightfire, Colorado School of Mines EOG).
+* CO₂ per site: [EU emissions trading register](https://climate.ec.europa.eu/areas-action/carbon-markets/eu-emissions-trading-system-eu-ets/union-registry_en)
+  (European Commission, CC BY 4.0) and the UK's [National Atmospheric Emissions Inventory](https://naei.energysecurity.gov.uk/)
+  (Crown copyright, OGL v3).
 * CO₂ storage: Norwegian Offshore Directorate (NLOD 2.0), North Sea Transition Authority (OGL v3),
   [NLOG](https://www.nlog.nl/en) and the [Danish Energy Agency](https://ens.dk/en/supply-and-consumption/licenses-exploration-and-storage-co2-including-environmental-consultation).
 * GEM regions: © [Global Energy Monitor](https://globalenergymonitor.org/) (GOGET, GOIT, GGIT) and the

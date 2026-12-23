@@ -37,3 +37,10 @@ export function latestTotals(): { add(layer: string, p: { id?: unknown; latest?:
     sums: () => ({ flares: Math.round(sums.flares * 10) / 10, emissions: Math.round(sums.emissions * 10) / 10 }),
   };
 }
+
+/** The panel's total (Mt): in kt below a million tonnes, and never 0 for a little; '–' for nothing at all. */
+export function emittedTile(mt: number): { v: string; unit: 'kt' | 'Mt' } {
+  if (!mt) return { v: '–', unit: 'Mt' };
+  const inKt = mt < 0.9995, v = inKt ? mt * 1000 : mt;
+  return { v: v < 0.1 ? '<0.1' : v.toLocaleString('en-GB', { maximumFractionDigits: v < 9.95 ? 1 : 0 }), unit: inKt ? 'kt' : 'Mt' };
+}

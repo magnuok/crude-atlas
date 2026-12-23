@@ -71,6 +71,7 @@ import { useBrowseFile, useCompanyFiles, useMapData } from './app/useMapData';
 import { useNearMe } from './app/useNearMe';
 import { useCountryEmissions } from './app/useCountryEmissions';
 import { usePlaceReport } from './app/usePlaceReport';
+import { SITE_SOURCE } from '../shared/siteEmissionsCore.ts';
 import { reportsEmissions } from './lib/countryEmissions.ts';
 import { useSearchIndex } from './app/useSearchIndex';
 import { useTimeline } from './app/useTimeline';
@@ -790,6 +791,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
 
+  // a refinery's former id in a saved or shared link: on to the site that took its place
+  const movedTo = selected?.movedTo;
+  useEffect(() => {
+    if (typeof movedTo !== 'string') return;
+    replaceNext.current = true;
+    setSelectedId(movedTo);
+  }, [movedTo, replaceNext]);
+
   /** Phones: a sheet of its own over the panel (the map stays visible above). Desktop: a drop-down on the map. */
   const layersOpen = mobile ? overlay === 'layers' : layersOpenDesktop;
   const toggleLayers = () => {
@@ -1090,6 +1099,7 @@ export default function App() {
               flaring={mapLayers.visible.flaring}
               emissions={mapLayers.visible.emissions}
               storage={mapLayers.visible.storage}
+              hasSites={!!tileIndex?.layerSources.includes(SITE_SOURCE)}
               totals={tileIndex?.totals}
               onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: 0, key: '' })}
             />
