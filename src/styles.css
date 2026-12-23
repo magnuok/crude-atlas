@@ -664,7 +664,6 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .layers-toggle { position: relative; }
   .layers.active .layers-toggle { color: var(--accent); border-color: var(--accent); }
   /* the tabs stay under an open layers panel: one tap goes on to another tab */
-  .sidebar.has-overlay .panel-body:first-child { padding-top: 4px; }
 }
 
 /* --- quick filter chips over the map ---------------------------------------- */
@@ -750,7 +749,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .panel-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
 .panel-close { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--hover); color: var(--text); cursor: pointer; font-size: 13px; }
 .panel-close:hover { background: var(--border); }
-.has-detail .panel-head, .has-overlay .panel-head { padding-bottom: 0; }
+.has-detail .panel-head { padding-bottom: 0; }
 .panel-head + .panel-scroll .panel-body { padding-top: 4px; }
 
 .explore h2 { margin-bottom: 4px; }

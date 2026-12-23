@@ -1,0 +1,74 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createUrlWriter, paramsFromState, shouldPush, stateFromParams, type NavState } from '../lib/navCore.ts';
+
+/**
+ * The panel in the URL, so it can be shared (the camera is in #map=), and its pages in the browser's history:
+ * a new page is pushed, so the system's back, the browser's back and the panel's "←" all go back to it; a change
+ * within a page (sort, place, a map click from one feature to the next) replaces. `restore` shows the page the URL
+ * names, after the browser's back or forward.
+ */
+export function useUrlState(navState: NavState, restore: (s: ReturnType<typeof stateFromParams>) => void) {
+  const navRef = useRef(navState);
+  navRef.current = navState;
+  const restoreRef = useRef(restore);
+  restoreRef.current = restore;
+  const prevNav = useRef<NavState | null>(null);
+  /** the next change was a click on the map (feature → feature replaces) */
+  const lastPickFromMap = useRef(false);
+  /** the next change restores or goes back to a page: replace, never push */
+  const replaceNext = useRef(false);
+  /** history writes that cannot fail the app, a run of replaces (the timeline's years) coalesced */
+  const [urlWriter] = useState(() =>
+    createUrlWriter(history, {
+      // the map writes its camera into #map= by itself – a delayed write keeps the current one
+      freshen: (url) => {
+        const u = new URL(url, location.href);
+        u.hash = location.hash;
+        return u;
+      },
+    }),
+  );
+  useEffect(() => {
+    const u = new URL(location.href);
+    u.search = new URLSearchParams(paramsFromState(navState)).toString();
+    const st = history.state as { ca?: boolean; depth?: number } | null;
+    const depth = st?.ca && typeof st.depth === 'number' ? st.depth : 0;
+    const prev = prevNav.current;
+    if (prev && !replaceNext.current && u.search !== location.search && shouldPush(prev, navState, { fromMap: lastPickFromMap.current })) {
+      urlWriter.push({ ca: true, depth: depth + 1 }, u);
+    } else urlWriter.replace({ ca: true, depth }, u);
+    prevNav.current = navState;
+    replaceNext.current = false;
+    lastPickFromMap.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navState.id, navState.company, navState.where, navState.country, navState.tab, navState.lens, navState.year, navState.about, navState.browse, navState.stats, navState.report, navState.full]);
+  // the browser's back and forward: the page the URL names (the map stays where it is)
+  useEffect(() => {
+    const onPop = () => {
+      // a replace still waiting belongs to the entry the browser has left
+      urlWriter.cancel();
+      const s = stateFromParams(new URLSearchParams(location.search), navRef.current);
+      replaceNext.current = true;
+      // a popstate that changes nothing leaves no effect run to clear the mark
+      requestAnimationFrame(() => { replaceNext.current = false; });
+      restoreRef.current(s);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [urlWriter]);
+  /**
+   * A panel "←": back in the browser's history when the page came from this visit; on the page a link opened,
+   * `parent` (what "←" did before), in place of the link's entry so the system's back still leaves the site.
+   */
+  const goBack = useCallback((parent: () => void) => {
+    const st = history.state as { ca?: boolean; depth?: number } | null;
+    if (st?.ca && (st.depth ?? 0) > 0) {
+      urlWriter.flush();
+      history.back();
+      return;
+    }
+    replaceNext.current = true;
+    parent();
+  }, [urlWriter]);
+  return { goBack, replaceNext, lastPickFromMap };
+}

@@ -269,7 +269,7 @@ Everything is driven by the registry in `scripts/sources.mjs`; the app reads whi
 * **National region** (replaces GEM for a country): add an entry with `kind: 'region'`, `group: 'national'`
   and `countries`; the GEM regions and the layer sources then leave those countries to it (rebuild the
   affected GEM region with `--force`, its counts drop on purpose), and add the region to `src/config/regions.ts`.
-  `fetch-gem.mjs` exports `gemPipelines()` / `gemPlatforms()` for national sources without their own
+  `gemInfrastructure.mjs` exports `gemPipelines()` / `gemPlatforms()` for national sources without their own
   pipeline or platform data.
 * **Remove**: set `enabled: false` on the entry (it disappears from builds, the Data tab and the map; a
   national region's countries go back to GEM) and run `npm run data:remove <id>`. Users can also switch
@@ -280,8 +280,10 @@ plenty; the GEM feeds and the OWID / Energy Institute series change a few times 
 (Behind an HTTPS proxy, Node ≥ 22.21 needs `NODE_USE_ENV_PROXY=1`. GEM needs Node ≥ 22.13 for the built-in
 `node:sqlite`. GEM feeds (~170 MB) and the Energy Institute workbook are cached in `.cache/`.)
 
-`npm test` runs the tests (`scripts/*.test.mjs`, a few seconds, no network) and `npm run typecheck` the type check.
-`.github/workflows/ci.yml` runs both on every pull request and before every deploy: a failing test stops the deploy.
+`npm test` runs the tests (`scripts/*.test.mjs`, a few seconds, no network), `npm run typecheck` the type check (the app with
+`tsconfig.json`, the scripts and Pages Functions with `tsconfig.node.json`) and `npm run lint` ESLint (`eslint.config.js`: rules
+that find mistakes, not matters of taste). `.github/workflows/ci.yml` runs all three on every pull request and before every
+deploy: a failure stops the deploy.
 
 The built app is fully static. Pushing to `main` deploys it to GitHub Pages (`BASE=/<repo>/ npm run build`
 in the workflow); Settings → Data sources on the published site shows the snapshot status but cannot refresh – that is
@@ -294,7 +296,9 @@ scripts/sources.mjs       registry of all data sources – add/remove/enable her
 scripts/build-tiles.mjs   snapshots + layer sources → tiles/atlas.pmtiles, wells.pmtiles, lookup/<region>.json, lookup/search*.json
 scripts/pmtiles-writer.mjs minimal PMTiles v3 writer (gzip tiles, leaf directories)
 scripts/r2.mjs            publish / pull / prune data versions in Cloudflare R2 (S3 API)
-.github/workflows/ci.yml   tests + type check: every pull request, and before each deploy
+.github/workflows/ci.yml   tests, type check, lint: every pull request, and before each deploy
+src/App.tsx              the app: what is open, and how map, panel and search act on each other
+src/app/                  its parts: data loading, lookups, URL and browser history, timeline, tour, Near me, reports, rail
 src/lib/loadCore.ts      downloads of the app's data files: retry, share, never remember a failure, keep asking
 .github/workflows/data-refresh.yml  monthly: fetch all sources → tiles → new version in R2
 docs/DEPLOY.md            R2 bucket, CORS, API token, GitHub secrets, Cloudflare Pages
@@ -312,6 +316,8 @@ scripts/xlsx.mjs          dependency-free .xlsx reader (zip + sheet XML) for the
 scripts/fetch-sodir.mjs   Sodir (NO) → normalised GeoJSON/JSON (fields, facilities, pipelines, companies …)
 scripts/fetch-nsta.mjs    NSTA (UK) → same files
 scripts/fetch-gem.mjs     Global Energy Monitor + OOGPs → one snapshot per GEM region
+scripts/gem*.mjs          its parts: gemFeeds (downloads), gemText (names, owners, shapes), gemReports (regulators' production
+                          in place of GEM's estimates), gemFields (added fields, sub-units), gemInfrastructure (pipelines, platforms)
 scripts/gem-regions.mjs   country lists of the GEM regions (ids match src/config/regions.ts)
 scripts/fetch-countries.mjs OWID/Energy Institute/EIA → annual country production & consumption
 scripts/fetch-trade.mjs   Natural Earth outlines + Energy Institute trade matrices → countries.geojson, trade.json
