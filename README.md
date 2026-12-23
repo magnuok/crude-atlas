@@ -66,7 +66,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   producing, newest field, most recent discovery, fields on stream in the last 5 years; *Emissions* (countries only,
   from `country-emissions.json`): CO₂ from burning oil and gas and from flaring since the first year, and what producing
   them emits – reported (Norway, UK, Denmark, Netherlands; offshore) beside Climate TRACE's estimate. The country page in
-  Energy & trade has a short version, and a Climate TRACE basin in those four countries says what the country reports.
+  The country page has a short version, and a Climate TRACE basin in those four countries says what the country reports.
   Esc or ✕ closes it.
 * **Status line**: at the foot of the map, the producing fields and their production in view, and with the
   Tankers layer on, the tankers and the age of the AIS file. The fields are counted from the browse index, the same
