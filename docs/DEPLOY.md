@@ -216,7 +216,7 @@ the old domain is still wanted).
   fails the sanity checks (e.g. after a national source took countries away from a GEM region).
 * Roll back: edit `current.json` in the bucket to point at an older `v…` folder (the last three are kept). The next
   refresh then starts from that version's snapshots.
-* The data is not in git. Every version folder holds the source snapshots it was made from (`snapshot.tar.gz`, 17 MB):
+* The data is not in git. Every version folder holds the source snapshots it was made from (`snapshot.tar.gz`, about 20 MB):
   `npm run data:pull` brings those of the live version to a local checkout, without keys. With the R2 variables set it
   also brings the files provided by hand (`inputs/`).
 

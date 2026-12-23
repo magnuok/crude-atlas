@@ -65,11 +65,12 @@ test('publish: a source that is no longer in use, or was never built, may be mis
   assert.deepEqual(['uk/summary.json', 'gone/summary.json'].map(b.inData), [true, false]);
 });
 
-test('pull: from the snapshot folder while the live version has no archive', (t) => {
-  const s = setup(t, { data: { 'us/fields/old.json': '{}' }, bucket: { ...LIVE, 'snapshot/gone/summary.json': '{}', 'snapshot/manifest.json': '{}', 'snapshot/us/summary.json': 'live' } });
-  s.r2('pull');
-  assert.equal(s.text('us/summary.json'), 'live');
-  assert.deepEqual(['gone/summary.json', 'manifest.json', 'us/fields/old.json'].map(s.inData), [false, true, false]);
+test('pull: a source no longer in use does not come', (t) => {
+  const a = setup(t, { data: { ...TILES, 'manifest.json': '{}', 'us/summary.json': 'live', 'gone/summary.json': '{}' } });
+  a.r2('publish');
+  const b = setup(t, {});
+  b.r2('pull', '--local', a.bucket);
+  assert.deepEqual(['us/summary.json', 'gone/summary.json', 'manifest.json'].map(b.inData), [true, false, true]);
 });
 
 test('pull: nothing to pull is an error, and leaves the data here alone', (t) => {
