@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emissionsProblems, readBurning, readOspar, readRankings } from './countryEmissionsCore.mjs';
+import { burningRows, burningSum, estimateMt, latestBurning, mt, productionEmissions, reportedNote, reportedRows, worldShare } from '../src/lib/countryEmissions.ts';
 
 // ---- the sources (scripts/countryEmissionsCore.mjs) ----
 
@@ -53,4 +54,77 @@ test('emissionsProblems: too few countries and an impossible world total', () =>
   assert.deepEqual(emissionsProblems({ world, countries }), []);
   assert.equal(emissionsProblems({ world, countries: countries.slice(0, 179) }).length, 1);
   assert.equal(emissionsProblems({ world: { ...world, oil: [3.5] }, countries }).length, 1);
+});
+
+// ---- the figures the app shows (src/lib/countryEmissions.ts) ----
+
+const NOR = { code: 'NOR', name: 'Norway', from: 2024, oil: [20, 19.788], gas: [11, 10.8], flaring: [1.4, 1.375],
+  reported: { from: 2023, co2: [9.798, 9.301], ch4: [10.096, 9.642] }, estimate: { from: 2023, co2e: [43.204, 45.05, 43.092] } };
+const file = { world: { from: 2024, oil: [12700, 12836.631], gas: [8000, 8089.549], flaring: [450, 461.96] }, countries: [NOR] };
+
+test('burning: the newest year, its sum per fuel and the share of the world', () => {
+  assert.deepEqual(latestBurning(NOR), { year: 2025, oil: 19.788, gas: 10.8, flaring: 1.375 });
+  assert.equal(burningSum(latestBurning(NOR)).toFixed(2), '31.96');
+  assert.equal(burningSum(latestBurning(NOR), 'gas'), 10.8);
+  assert.equal(worldShare(file, NOR).toFixed(4), '0.0015');
+});
+
+test('burning: a country without a gas figure', () => {
+  const c = { code: 'XXX', name: 'X', from: 2024, oil: [1, 2], gas: [null, null], flaring: [null, 0] };
+  assert.equal(latestBurning(c).gas, null);
+  assert.equal(burningSum(latestBurning(c)), 2);
+  assert.equal(burningSum(latestBurning(c), 'gas'), null);
+  assert.equal(mt(null), '–');
+});
+
+test('production: reported and estimate for the same year, methane as CO₂e', () => {
+  const p = productionEmissions(NOR);
+  assert.equal(p.year, 2024);
+  assert.equal(p.reported.co2e.toFixed(2), '9.59');
+  assert.equal(p.estimate, 45.05);
+});
+
+test('production: no estimate for the reported year', () => {
+  assert.equal(productionEmissions({ ...NOR, estimate: { from: 2025, co2e: [43] } }).estimate, null);
+});
+
+test('production: a year with CO₂ but no methane is not a reported year', () => {
+  assert.equal(productionEmissions({ ...NOR, reported: { from: 2023, co2: [9.798, 9.301], ch4: [10.096, null] } }).year, 2023);
+});
+
+test('production: only an estimate is the newest one; next to nothing is null', () => {
+  const only = { ...NOR, reported: undefined };
+  assert.deepEqual(productionEmissions(only), { year: 2025, reported: null, estimate: 43.092 });
+  assert.equal(productionEmissions({ ...only, estimate: { from: 2025, co2e: [0.004] } }), null);
+  assert.equal(productionEmissions({ ...only, estimate: undefined }), null);
+});
+
+test('reportedNote: only for the four countries, by the map’s ISO2', () => {
+  assert.equal(reportedNote(file, 'NO'), 'Norway reports 9.6 Mt CO₂e for all its offshore oil and gas in 2024. Climate TRACE’s estimate for the country is 45 Mt.');
+  assert.equal(reportedNote(file, 'US'), null);
+});
+
+test('rows for the charts: a year each, missing values kept', () => {
+  assert.deepEqual(burningRows({ ...NOR, gas: [null, 10.8] })[0], { year: 2024, oil: 20, gas: null, flaring: 1.4 });
+  assert.deepEqual(reportedRows(NOR), [{ year: 2023, co2: 9.798, ch4: 10.096 }, { year: 2024, co2: 9.301, ch4: 9.642 }]);
+  assert.deepEqual([burningRows(null), reportedRows({ ...NOR, reported: undefined }), latestBurning(null)], [[], [], null]);
+});
+
+test('mt: decimals by size', () => {
+  assert.deepEqual([4511.7, 100.2, 19.788, 1.375, 0.42, 0].map(mt), ['4,512', '100', '19.8', '1.4', '0.42', '0']);
+});
+
+test('worldShare: null when the world has no figure for that year', () => {
+  assert.equal(worldShare({ ...file, world: { from: 2024, oil: [12700], gas: [8000], flaring: [450] } }, NOR), null);
+});
+
+test('small and estimated figures: never 0 for something, no decimals an estimate does not have', () => {
+  assert.equal(mt(0.002), '< 0.01');
+  assert.deepEqual([45.05, 710.08, 3.037, 0.42, null].map(estimateMt), ['45', '710', '3', '0.42', '–']);
+});
+
+test('reportedNote: names with an article, and no word of an estimate there is none of', () => {
+  const uk = { code: 'GBR', name: 'United Kingdom', from: 2024, oil: [1], gas: [1], flaring: [1], reported: { from: 2024, co2: [9.033], ch4: [19.337] } };
+  assert.equal(reportedNote({ ...file, countries: [uk] }, 'UK'), 'The UK reports 9.6 Mt CO₂e for all its offshore oil and gas in 2024.');
+  assert.equal(reportedNote(file, 'UK'), null, 'not in the file');
 });

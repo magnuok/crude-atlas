@@ -199,6 +199,34 @@ export interface CountriesFile {
   countries: CountryEnergy[];
 }
 
+/** CO₂ from burning oil and gas and from flaring, Mt a year; arrays start in `from`, null = no figure */
+export interface EmissionSeries {
+  from: number;
+  oil: (number | null)[];
+  gas: (number | null)[];
+  flaring: (number | null)[];
+}
+
+/** One country in public/data/country-emissions.json (scripts/fetch-country-emissions.mjs) */
+export interface CountryEmissions extends EmissionSeries {
+  /** ISO3, as in countries.json */
+  code: string;
+  name: string;
+  /** reported by its offshore oil and gas installations (OSPAR): CO₂ in Mt, methane in kt */
+  reported?: { from: number; co2: (number | null)[]; ch4: (number | null)[] };
+  /** Climate TRACE's estimate of oil and gas production and transport, Mt CO₂e */
+  estimate?: { from: number; co2e: (number | null)[] };
+}
+
+export interface CountryEmissionsFile {
+  fetchedAt: string;
+  unit: string;
+  note: string;
+  sources: { name: string; url: string; licence: string }[];
+  world: EmissionSeries;
+  countries: CountryEmissions[];
+}
+
 /** Country outline properties in public/data/countries.geojson (Natural Earth) */
 export interface CountryOutlineProps {
   /** ISO 3166-1 alpha-3 */
