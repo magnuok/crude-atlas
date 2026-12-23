@@ -230,7 +230,7 @@ and the monthly refresh start from.
 
 ## Refresh the data
 The published data is refreshed by `.github/workflows/data-refresh.yml` (docs/DEPLOY.md). To do it on a computer, run
-`npm run data:pull` first. Then open **Settings** (the ⚙ button at the bottom of the rail, ☰ in the search box on phones) → **Data sources** in the running app (`npm run dev` or `npm run preview`). It lists every source with
+`npm run data:pull` first. Then open **About the data** → **Refresh data (local development)** in the running app (`npm run dev` or `npm run preview`). It lists every source with
 the date it was fetched, its production cut-off and size, flags sources that are older than their usual
 update interval, and has a **Refresh** button per source, per group and for everything. The build log
 streams into the panel and the map reloads the affected layers when a snapshot is done – no restart needed.
