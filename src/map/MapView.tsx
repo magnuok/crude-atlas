@@ -5,7 +5,8 @@ import { useEffect, useRef } from 'react';
 import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { withFocus, type MapFocus } from './focus';
-import { CLUSTER_UNTIL, INTERACTIVE_LAYERS, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
+import { CLUSTER_UNTIL, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
+import { INTERACTIVE_LAYERS, firstPick } from './pickCore.ts';
 import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, TERMINAL_LAYER_IDS, TERMINAL_SOURCE, basinFeatures, basinLayers, terminalFeatures, terminalLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
 import type { ExtraSource } from '../lib/extras';
@@ -426,7 +427,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     for (const { group, layer } of allSpecs) {
       if (group !== 'world' && group !== 'history' && !state.visible[group]) continue;
       // present-day production bubbles make no sense in 1950 – the timeline's country bubbles take their place
-      if (history && (group === 'bubbles' || group === 'flaring' || group === 'emissions' || group === 'density')) continue;
+      if (history && (group === 'bubbles' || group === 'flaring' || group === 'emissions' || group === 'storage' || group === 'density')) continue;
       if (!map.getSource((layer as { source: string }).source)) continue;
       // place our layers below the basemap's place labels when possible
       const before = map.getStyle().layers?.find((l) => l.type === 'symbol' && /place|label/i.test(l.id) && !allSpecs.some((s) => s.layer.id === l.id))?.id;
@@ -652,7 +653,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     const hasAtlas = !!map.getSource(ATLAS);
     if (prev && map.getSource(sourceOf(prev.sourceLayer))) {
       map.setFeatureState({ source: sourceOf(prev.sourceLayer), sourceLayer: prev.sourceLayer, id: prev.id }, { selected: false });
-      if (prev.sourceLayer === 'fields') map.setFeatureState({ source: ATLAS, sourceLayer: 'fieldpoints', id: prev.id }, { selected: false });
+      const twin = TWIN[prev.sourceLayer];
+      if (twin) map.setFeatureState({ source: ATLAS, sourceLayer: twin, id: prev.id }, { selected: false });
     }
     selectedRef.current = null;
     const selectedId = selIdRef.current;
@@ -662,7 +664,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     const sourceLayer = kindToSource[kind];
     if (sourceLayer && map.getSource(sourceOf(sourceLayer))) {
       map.setFeatureState({ source: sourceOf(sourceLayer), sourceLayer, id: selectedId }, { selected: true });
-      if (sourceLayer === 'fields') map.setFeatureState({ source: ATLAS, sourceLayer: 'fieldpoints', id: selectedId }, { selected: true });
+      const twin = TWIN[sourceLayer];
+      if (twin) map.setFeatureState({ source: ATLAS, sourceLayer: twin, id: selectedId }, { selected: true });
       selectedRef.current = { sourceLayer, id: selectedId };
     }
   }
@@ -818,7 +821,10 @@ const kindToSource: Record<string, SourceId> = {
   licence: 'licences',
   flare: 'flares',
   emission: 'emissions',
+  storage: 'storage',
 };
+/** Layers drawn as an area and as a point of the same feature: selecting it marks both. */
+const TWIN: Partial<Record<string, SourceId>> = { fields: 'fieldpoints', storage: 'storagepoints' };
 
 /** In the overview the hub bubbles and platform icons start where the basins end. */
 const OUTLINE_LAYERS = ['fields-fill', 'fields-line', 'discoveries-fill', 'discoveries-line'];
@@ -846,8 +852,7 @@ function pick(map: MLMap, point: maplibregl.Point, include: (layerId: string) =>
     { layers },
   );
   // queryRenderedFeatures returns top-most first; enforce our own priority
-  feats.sort((a, b) => PICK_ORDER.indexOf(a.layer.id) - PICK_ORDER.indexOf(b.layer.id));
-  return feats[0];
+  return firstPick(feats, PICK_ORDER, (f) => f.layer.id);
 }
 
 /** Bubbles (fieldpoints) carry a subset of field props – treat them as fields. */
@@ -1020,6 +1025,7 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
     licence: 'Production licence',
     flare: 'Gas flaring',
     emission: 'Emissions',
+    storage: 'CO₂ storage',
   };
   let sub = kindLabel[p.kind] ?? p.kind;
   if (p.kind === 'field' && typeof p.oe12 === 'number' && p.oe12 > 0) sub += ` · ${p.oe12.toFixed(2)} MSm³ o.e. last 12 mo`;
@@ -1027,6 +1033,7 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
   else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'emission') sub = `${p.basin ? 'Basin emissions (estimate)' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'pipeline') sub += ` · ${mediumLabel(String(p.medium ?? ''))} ${p.dimension ? `${p.dimension}"` : ''}`;
+  else if (p.kind === 'storage') sub += ` · ${String(p.stage ?? '').toLowerCase()}`;
   else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;
   return { name: niceName(p.name), sub };
 }

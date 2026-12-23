@@ -17,7 +17,7 @@ export const HINTS: Record<string, Hint> = {
   // the map buttons
   'view-oilgas': { title: 'Fields & infrastructure', text: 'Oil and gas fields and what they produce, with platforms, plants, terminals, pipelines and wells.' },
   'view-energy': { title: 'Countries & trade', text: 'What each country produces and uses, how oil and gas are traded between them, and tankers at sea now.' },
-  'view-emissions': { title: 'Emissions', text: 'Gas burnt off at fields and plants, and greenhouse gases from refineries and producing basins.' },
+  'view-emissions': { title: 'Emissions', text: 'Gas burnt off at fields and plants, greenhouse gases from refineries and producing basins, and where CO₂ is stored.' },
   'view-history': { title: 'History', text: 'A century and a half of oil and gas, year by year.' },
 
   // the menu
@@ -48,6 +48,7 @@ export const HINTS: Record<string, Hint> = {
   'layer-ships': { title: 'Ships', text: 'Tankers where they last reported their position (AIS, the radio signal ships send).' },
   'layer-flaring': { title: 'Gas flaring', text: 'Gas burnt off instead of being used or sold, measured by satellite. Latest year.' },
   'layer-emissions': { title: 'Greenhouse-gas emissions', text: 'Yearly emissions of refineries and producing basins, estimated by Climate TRACE.' },
+  'layer-storage': { title: 'CO₂ storage', text: 'Where CO₂ is stored below the seabed or underground, where it is permitted, and where companies are exploring for it.' },
   'layer-countries': { title: 'Producers & consumers', text: 'Countries coloured by what they produce, what they use, or the difference.' },
   'layer-flows': { title: 'Trade flows', text: 'Oil and gas sold from one country to another. The line runs from exporter to importer.' },
 

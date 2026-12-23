@@ -15,7 +15,8 @@ const base = {
 test('lens defaults', () => {
   assert.deepEqual(LENS_DEFAULTS.oilgas, ['fields', 'discoveries', 'facilities', 'pipelines', 'wells']);
   assert.deepEqual(LENS_DEFAULTS.energy, ['countries', 'flows', 'ships']);
-  assert.deepEqual(LENS_DEFAULTS.emissions, ['flaring', 'emissions', 'fields']);
+  assert.deepEqual(LENS_DEFAULTS.emissions, ['flaring', 'emissions', 'storage', 'fields']);
+  assert.deepEqual(LENSES.filter((l) => LENS_DEFAULTS[l.id].includes('storage')).map((l) => l.id), ['emissions'], 'CO₂ storage starts switched on in Emissions only');
   assert.ok(isOn('oilgas', {}, 'pipelines'));
   assert.ok(!isOn('oilgas', {}, 'ships'));
 });
@@ -96,4 +97,13 @@ test('layerCount: how many of each layer the data holds; ships from the live fil
   assert.equal(layerCount('countries', counts, null), null, 'no count for the world layers');
   assert.equal(layerCount('fields', undefined, null), null, 'an index from before the counts');
   assert.equal(layerCount('licences', { fields: 1 }, null), null);
+});
+
+test('CO₂ storage is a layer of its own: on in Emissions, added to another view it is drawn there', () => {
+  assert.equal(resolveLayers({ ...base, lens: 'emissions' }).visible.storage, true);
+  assert.equal(resolveLayers({ ...base, lens: 'oilgas' }).visible.storage, false);
+  const energy = resolveLayers({ ...base, lens: 'energy', extra: { storage: true } });
+  assert.equal(energy.visible.storage, true);
+  assert.equal(energy.mode, 'both', 'drawn together with the countries');
+  assert.equal(layerCount('storage', { storage: 73 }, null), '73');
 });

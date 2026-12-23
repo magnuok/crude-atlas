@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Term } from './Hint';
 import { EMISSION_COLOR, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS, mediumLabel } from '../config/colors';
 import { VESSEL_CATEGORIES, VESSEL_LABELS } from '../lib/ais';
+import { STORAGE_COLOR } from '../../shared/storageCore.ts';
 import { HINTS } from '../lib/glossary.ts';
 import { BASIN_UNTIL, basinColor } from '../map/basins';
 import { iconDataUrl, PROCESSING_RING } from '../map/icons';
@@ -130,6 +131,21 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
         <>
           <span><i style={{ background: EMISSION_COLOR, opacity: 0.7, borderRadius: '50%' }} />Refinery – Mt CO₂e, latest year</span>
           <span><i style={{ background: EMISSION_COLOR, opacity: 0.25, borderRadius: '50%' }} />Basin – production + transport, modelled</span>
+        </>
+      ),
+    });
+  }
+  if (regions && !history && v.storage) {
+    const near = z >= ZOOM_RUNGS.region;
+    groups.push({
+      key: 'storage',
+      title: 'CO₂ storage',
+      body: (
+        <>
+          <span><i style={{ background: STORAGE_COLOR, borderRadius: '50%' }} />Storing CO₂ now</span>
+          <span><i style={{ boxShadow: `inset 0 0 0 2.5px ${STORAGE_COLOR}`, borderRadius: '50%' }} />Permitted</span>
+          {near && <span><i className="dashed" style={{ borderColor: STORAGE_COLOR }} />Exploring</span>}
+          {near && !v.pipelines && <span><i className="line" style={{ background: STORAGE_COLOR }} />CO₂ pipeline</span>}
         </>
       ),
     });

@@ -1,6 +1,7 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 import { focusFilter, type MapFocus } from './focus';
 import { EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
+import { STORAGE_COLOR } from '../../shared/storageCore.ts';
 import type { LayerId, LayerState } from '../types';
 import { LABEL_FONT } from './basemap';
 import { HUB_TEXT, PART_LABELS_FROM, circleShown, fieldRadius, hubLabelOffset, hubRadius, isPart, markLabelAnchor, markLabelOffset, nameSize, productionFill, productionText } from '../lib/productionCore.ts';
@@ -73,6 +74,9 @@ export const SOURCES = {
   flares: 'flares',
   /** only from the Climate TRACE layer source (public/data/extra/emissions) */
   emissions: 'emissions',
+  /** only from the CO₂ storage layer source (public/data/extra/storage): the areas, and a point for each */
+  storage: 'storage',
+  storagepoints: 'storagepoints',
   /** production bubbles merged per hub, one set per zoom up to CLUSTER_UNTIL */
   prodclusters: 'prodclusters',
   /** facilities per 0.25° cell, for the heatmap when zoomed out */
@@ -90,6 +94,7 @@ export const LAYER_SOURCES: Record<LayerId, SourceId> = {
   subsea: 'facilities',
   flaring: 'flares',
   emissions: 'emissions',
+  storage: 'storage',
   pipelines: 'pipelines',
   wellbores: 'wellbores',
   licences: 'licences',
@@ -205,6 +210,8 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
   // discoveries are by definition not producing – "Producing" hides them
   const discoveries = withTime(['all', ['!', ['to-boolean', ['get', 'fieldNpdid']]], hcFilter(state), state.producingOnly ? ['==', 1, 0] : ['all']], time, ['get', 'discoveryYear']);
   const pipelines = withTime(state.showInactive ? ['all'] : ['==', ['get', 'phase'], 'IN SERVICE'], time, ['get', 'startYear'], ['get', 'startup']);
+  const co2Pipelines = ['all', pipelines, ['==', ['get', 'medium'], 'Co2 injection']] as unknown as ExpressionSpecification;
+  const exploring = ['==', ['get', 'stage'], 'Exploring'] as unknown as ExpressionSpecification;
   const subsea = withTime(['all', ['==', ['get', 'category'], 'subsea'], state.showInactive ? true : ['get', 'active']], time, ['get', 'startup']);
   const surface = withTime(
     // thousands of compressor stations in North America: only from zoom 5
@@ -308,6 +315,29 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         paint: { 'line-color': '#60a5fa', 'line-width': selected(2.5, 0.8), 'line-opacity': 0.7 },
       },
     },
+    // --- CO₂ storage: exploration licences – an outline, under the fields; from the region rung on --------
+    {
+      group: 'storage',
+      layer: {
+        id: 'storage-exploring-fill',
+        minzoom: ZOOM_RUNGS.region,
+        type: 'fill',
+        source: 'storage',
+        filter: exploring,
+        paint: { 'fill-color': STORAGE_COLOR, 'fill-opacity': hover(0.16, 0.04) },
+      },
+    },
+    {
+      group: 'storage',
+      layer: {
+        id: 'storage-exploring-line',
+        minzoom: ZOOM_RUNGS.region,
+        type: 'line',
+        source: 'storage',
+        filter: exploring,
+        paint: { 'line-color': STORAGE_COLOR, 'line-width': selected(3, 1.2), 'line-dasharray': [3, 2], 'line-opacity': 0.85 },
+      },
+    },
     // --- Discoveries ------------------------------------------------------
     {
       group: 'discoveries',
@@ -367,16 +397,37 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         },
       },
     },
-    // --- Pipelines --------------------------------------------------------
+    // --- CO₂ storage: sites in use or permitted, over the fields they often lie in -----------------------
     {
-      group: 'pipelines',
+      group: 'storage',
       layer: {
-        id: 'pipelines-line',
+        id: 'storage-sites-fill',
+        type: 'fill',
+        source: 'storage',
+        filter: ['!', exploring] as unknown as ExpressionSpecification,
+        paint: { 'fill-color': STORAGE_COLOR, 'fill-opacity': hover(0.6, ['case', ['==', ['get', 'stage'], 'Storing'], 0.42, 0.18]) },
+      },
+    },
+    {
+      group: 'storage',
+      layer: {
+        id: 'storage-sites-line',
+        type: 'line',
+        source: 'storage',
+        filter: ['!', exploring] as unknown as ExpressionSpecification,
+        paint: { 'line-color': STORAGE_COLOR, 'line-width': selected(3.5, 1.5) },
+      },
+    },
+    // --- Pipelines (those that carry CO₂ also belong to the CO₂ storage: drawn with it when Pipelines is off) ---
+    {
+      group: state.visible.pipelines ? 'pipelines' : 'storage',
+      layer: {
+        id: state.visible.pipelines ? 'pipelines-line' : 'storage-pipes-line',
         type: 'line',
         source: 'pipelines',
         // no pipelines at world zoom: from the region rung on (the tiles hold none below it either)
         minzoom: ZOOM_RUNGS.region,
-        filter: pipelines,
+        filter: state.visible.pipelines ? pipelines : co2Pipelines,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': selected('#ffffff', match('medium', PIPE_COLORS, '#cbd5e1')),
@@ -390,13 +441,13 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
       },
     },
     {
-      group: 'pipelines',
+      group: state.visible.pipelines ? 'pipelines' : 'storage',
       layer: {
         id: 'pipelines-label',
         type: 'symbol',
         source: 'pipelines',
         minzoom: 6,
-        filter: pipelines,
+        filter: state.visible.pipelines ? pipelines : co2Pipelines,
         layout: {
           'symbol-placement': 'line',
           'text-field': ['coalesce', ['get', 'label'], ''],
@@ -719,9 +770,47 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.4 },
       },
     },
+    // --- CO₂ storage markers: filled = storing, hollow = permitted; exploration areas have none ------------
+    {
+      group: 'storage',
+      layer: {
+        id: 'storage-marker',
+        type: 'circle',
+        source: 'storagepoints',
+        filter: ['!', exploring] as unknown as ExpressionSpecification,
+        layout: { 'circle-sort-key': ['case', ['==', ['get', 'stage'], 'Storing'], 1, 0] as unknown as ExpressionSpecification },
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, selected(6, hover(5, 3.5)), 6, selected(9, hover(8, 6.5))] as unknown as ExpressionSpecification,
+          'circle-color': ['case', ['==', ['get', 'stage'], 'Storing'], STORAGE_COLOR, markEdge] as unknown as ExpressionSpecification,
+          'circle-stroke-color': ['case', ['==', ['get', 'stage'], 'Storing'], markEdge, STORAGE_COLOR] as unknown as ExpressionSpecification,
+          'circle-stroke-width': ['case', ['==', ['get', 'stage'], 'Storing'], 1.5, 2.5] as unknown as ExpressionSpecification,
+        },
+      },
+    },
+    {
+      group: 'storage',
+      layer: {
+        id: 'storage-label',
+        type: 'symbol',
+        source: 'storagepoints',
+        minzoom: ZOOM_RUNGS.near,
+        // licence numbers of exploration areas only when close
+        filter: ['any', ['!', exploring], ['>=', ['zoom'], ZOOM_RUNGS.closest]] as unknown as ExpressionSpecification,
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 11.5,
+          'text-font': textFont,
+          'text-max-width': 9,
+          'text-anchor': 'top',
+          'text-offset': [0, 0.8],
+          'symbol-sort-key': ['match', ['get', 'stage'], 'Storing', 0, 'Permitted', 1, 2] as unknown as ExpressionSpecification,
+        },
+        paint: { 'text-color': dark ? '#5eead4' : '#115e59', 'text-halo-color': halo, 'text-halo-width': 1.4 },
+      },
+    },
     // --- The selected pipeline: drawn once more, thick, above everything but the names (MapView sets the filter)
     ...PIPE_HIGHLIGHT.map(({ id, extra, blur, opacity, casing }) => ({
-      group: 'pipelines' as const,
+      group: state.visible.pipelines ? ('pipelines' as const) : ('storage' as const),
       layer: {
         id,
         type: 'line',
@@ -786,20 +875,3 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
  * region: fields, production, trunk pipelines; near: platforms and plants; closest: wells, subsea, licences.
  */
 export const ZOOM_RUNGS = { region: 3, near: 4, closest: 7 } as const;
-
-/** Click priority: points first, then lines, then polygons. */
-export const INTERACTIVE_LAYERS = [
-  // merged bubbles (only below zoom 7) first: a click zooms in until the platforms under them come apart
-  'clusters-circle',
-  'facilities-icon',
-  'downstream-icon',
-  'subsea-icon',
-  'flaring-circle',
-  'emissions-circle',
-  'bubbles-circle',
-  'wellbores-circle',
-  'pipelines-line',
-  'discoveries-fill',
-  'fields-fill',
-  'licences-fill',
-];

@@ -130,7 +130,9 @@ export function countryBbox(geometry) {
 export const COLORS = {
   hc: { OIL: '#22c55e', 'OIL/GAS': '#eab308', 'OIL/CONDENSATE': '#84cc16', GAS: '#ef4444', 'GAS/CONDENSATE': '#f97316' },
   hcFallback: '#94a3b8',
-  pipe: { Gas: '#f87171', Oil: '#4ade80', Condensate: '#fb923c', 'Oil/gas': '#facc15', Water: '#38bdf8', 'Co2 injection': '#a78bfa' },
+  pipe: { Gas: '#f87171', Oil: '#4ade80', Condensate: '#fb923c', 'Oil/gas': '#facc15', Water: '#38bdf8', 'Co2 injection': '#0d9488' },
+  /** CO₂ storage: STORAGE_COLOR of storageCore.ts */
+  storage: '#0d9488',
   pipeFallback: '#94a3b8',
   facility: { fixed: '#38bdf8', ship: '#f472b6', floater: '#c084fc', subsea: '#a3a3a3', onshore: '#facc15', landfall: '#fde68a', loading: '#2dd4bf', wind: '#5eead4', refinery: '#fb923c', lng: '#818cf8', gasplant: '#f87171', terminal: '#a3e635', compressor: '#94a3b8', other: '#cbd5e1' },
   vessel: { shuttle: '#0ea5e9', crude: '#1e293b', lng: '#6366f1', lpg: '#8b5cf6', product: '#0f766e' },
@@ -241,6 +243,10 @@ export function drawFeatures(features, zoom, selectedId) {
       const d = pathOf(f.parts, false);
       if (isSel) sel.push(`<path d="${d}" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${COLORS.ink}" stroke-width="1.5" stroke-opacity="0.6"/>`);
       else pipes.push(`<path d="${d}" fill="none" stroke="${c}" stroke-opacity="0.85" stroke-width="${Number(p.dimension) >= 24 ? 3 : 2}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    } else if (f.layer === 'storage' && f.type === 3) {
+      // CO₂ storage: only the area that was shared
+      const d = pathOf(f.parts, true);
+      if (isSel) sel.push(`<path d="${d}" fill="${COLORS.storage}" fill-opacity="0.35" stroke="#fff" stroke-width="7" stroke-linejoin="round" paint-order="stroke"/><path d="${d}" fill="none" stroke="${COLORS.storage}" stroke-width="3" stroke-linejoin="round"/>`);
     } else if (f.type === 1) {
       for (const pts of f.parts) for (const [x, y] of pts) {
         if (f.layer === 'fieldpoints') {
@@ -248,6 +254,8 @@ export function drawFeatures(features, zoom, selectedId) {
           if (oe <= 0) continue;
           const c = COLORS.hc[String(p.hc).toUpperCase()] ?? COLORS.hcFallback;
           bubbles.push({ oe, svg: `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(bubbleRadius(oe, zoom))}" fill="${c}" fill-opacity="${isSel ? 0.8 : 0.55}" stroke="${isSel ? '#fff' : c}" stroke-width="${isSel ? 5 : 2}"/>` });
+        } else if (f.layer === 'storagepoints') {
+          if (isSel) sel.push(marker(x, y, COLORS.storage));
         } else if (f.layer === 'facilities' || f.layer === 'flares' || f.layer === 'emissions') {
           const c = f.layer === 'facilities' ? COLORS.facility[p.category] ?? COLORS.facility.other : f.layer === 'flares' ? '#f59e0b' : '#64748b';
           if (isSel) sel.push(marker(x, y, c));

@@ -1,4 +1,4 @@
-export type FeatureKind = 'field' | 'discovery' | 'facility' | 'pipeline' | 'wellbore' | 'licence' | 'flare' | 'emission' | 'vessel';
+export type FeatureKind = 'field' | 'discovery' | 'facility' | 'pipeline' | 'wellbore' | 'licence' | 'flare' | 'emission' | 'storage' | 'vessel';
 
 /** Common properties – every feature from every region has these. */
 export interface BaseProps {
@@ -74,7 +74,7 @@ export interface Summary {
   topFields: { id: string; name: string; oe12: number; hc: string }[];
 }
 
-export type LayerId = 'density' | 'fields' | 'bubbles' | 'discoveries' | 'facilities' | 'downstream' | 'subsea' | 'flaring' | 'emissions' | 'pipelines' | 'wellbores' | 'licences' | 'grid';
+export type LayerId = 'density' | 'fields' | 'bubbles' | 'discoveries' | 'facilities' | 'downstream' | 'subsea' | 'flaring' | 'emissions' | 'storage' | 'pipelines' | 'wellbores' | 'licences' | 'grid';
 
 export type WorldMetric = 'balance' | 'production' | 'consumption';
 export type WorldFuel = 'total' | 'oil' | 'gas';
@@ -94,7 +94,7 @@ export type MapMode = 'regions' | 'world' | 'both';
 /** The app's main views – the chips under the search box (shared/lensCore.ts). */
 export type Lens = 'oilgas' | 'energy' | 'emissions' | 'history';
 /** The switches of the Layers panel; several map layers can hang on one (Facilities = platforms, plants, subsea, glow). */
-export type Toggle = 'fields' | 'discoveries' | 'facilities' | 'pipelines' | 'wells' | 'licences' | 'ships' | 'flaring' | 'emissions' | 'countries' | 'flows';
+export type Toggle = 'fields' | 'discoveries' | 'facilities' | 'pipelines' | 'wells' | 'licences' | 'ships' | 'flaring' | 'emissions' | 'storage' | 'countries' | 'flows';
 
 export interface LayerState {
   lens: Lens;

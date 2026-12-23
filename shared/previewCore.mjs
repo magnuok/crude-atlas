@@ -112,7 +112,7 @@ export function countryName(code) {
   }
 }
 
-const KIND = { field: 'field', discovery: 'discovery', facility: 'facility', pipeline: 'pipeline', wellbore: 'wellbore', licence: 'licence', flare: 'gas flaring site', emission: 'emission site' };
+const KIND = { field: 'field', discovery: 'discovery', facility: 'facility', pipeline: 'pipeline', wellbore: 'wellbore', licence: 'licence', flare: 'gas flaring site', emission: 'emission site', storage: 'CO₂ storage site' };
 const HC = { OIL: 'oil', GAS: 'gas', 'OIL/GAS': 'oil & gas', 'GAS/CONDENSATE': 'gas/condensate', CONDENSATE: 'condensate' };
 const VESSEL = { shuttle: 'shuttle tanker', crude: 'crude tanker', lng: 'LNG carrier', lpg: 'LPG carrier', product: 'product tanker' };
 const TAIL = 'Crude Atlas – the world’s oil & gas on one map.';
@@ -133,7 +133,9 @@ const lower = (s) => (s ? String(s).toLowerCase() : '');
 /** Title and description of a feature from its search row and (when found) its lookup properties. */
 export function describeFeature(row, p = null) {
   const kind = p?.kind ?? row?.[2] ?? 'feature';
-  const name = niceName(p?.name ?? row?.[1] ?? '');
+  // the names of CO₂ storage are written as they should be; a licence number (EXL005) stays in capitals
+  const rawName = p?.name ?? row?.[1] ?? '';
+  const name = kind === 'storage' ? rawName : niceName(rawName);
   const code = p?.country ?? row?.[5] ?? '';
   const country = countryName(code);
   const sub = row?.[6] ?? '';
@@ -155,8 +157,9 @@ export function describeFeature(row, p = null) {
     const kicker = [sentence(`${hc ? `${hc} ` : ''}${label}`), country].filter(Boolean).join(' · ');
     return { title: `${name} – ${hc ? `${hc} ` : ''}${label}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}`, card: { kicker, name, line } };
   }
-  const what = kind === 'facility' ? FACILITY[p?.category] ?? label : label;
-  const parts = [`${sentence(what)}${country ? ` ${inCountry(code)}` : ''}${sub ? ` – ${fixCase(sub)}` : ''}.`];
+  const exploring = kind === 'storage' && (p?.stage ?? sub) === 'Exploring';
+  const what = kind === 'facility' ? FACILITY[p?.category] ?? label : exploring ? 'CO₂ exploration area' : label;
+  const parts = [`${sentence(what)}${country ? ` ${inCountry(code)}` : ''}${sub ? ` – ${kind === 'storage' ? lower(sub) : fixCase(sub)}` : ''}.`];
   if (p?.operator) parts.push(`Operated by ${operatorName(p.operator)}.`);
   const start = p?.startup ?? p?.startYear;
   if (start) parts.push(`Start-up ${String(start).slice(0, 4)}.`);

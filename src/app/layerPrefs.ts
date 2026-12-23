@@ -16,6 +16,7 @@ const DEFAULT_LAYERS: LayerState = {
     subsea: false,
     flaring: false,
     emissions: false,
+    storage: false,
     pipelines: true,
     wellbores: false,
     licences: false,
@@ -66,6 +67,7 @@ export function toggleOf(kind: string): Toggle {
     case 'wellbore': return 'wells';
     case 'flare': return 'flaring';
     case 'emission': return 'emissions';
+    case 'storage': return 'storage';
     case 'licence': return 'licences';
     case 'vessel': return 'ships';
     default: return 'facilities';
