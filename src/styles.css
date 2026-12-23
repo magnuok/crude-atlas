@@ -265,6 +265,22 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .filter-control b { color: var(--text); font-weight: 500; white-space: nowrap; }
 .filter-control input { width: 100%; accent-color: var(--accent); }
 
+/* hint cards: what a button or a word means (components/Hint.tsx) */
+.hint-card {
+  position: fixed; z-index: 70; width: 264px; max-width: calc(100vw - 16px); padding: 10px 13px 11px;
+  background: var(--panel-solid); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28); font-size: 12.5px; line-height: 1.45; text-align: left;
+}
+.hint-card p { margin: 0; }
+.hint-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+.hint-title kbd { font-size: 11px; padding: 0 5px; color: var(--muted); }
+.hint-card .hint-example { margin-top: 7px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hint-card .hint-note { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
+@media (hover: hover) {
+  .term { cursor: help; text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+}
+.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
 /* hover tooltip */
 .hover-tip {
   position: absolute; z-index: 3; pointer-events: none; background: var(--panel-solid); border: 1px solid var(--border);
@@ -930,6 +946,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .companies-list .rank { margin-bottom: 6px; }
 .companies-list .tiles { margin-top: 10px; }
 .metric-seg { margin: 0 0 4px; }
+.metric-means { margin: 6px 0 8px; line-height: 1.4; }
 .metric-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
 .seg-sub { font-size: 10.5px; font-weight: 500; color: var(--muted); }
 

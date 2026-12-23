@@ -1,3 +1,4 @@
+import { hint } from '../lib/glossary.ts';
 import { useMemo, useState } from 'react';
 import Charts from './Charts';
 import { SERIES } from '../config/colors';
@@ -107,8 +108,8 @@ export default function ProductionChart({
           <span />
         )}
         <div className="seg">
-          <button className={unit === 'kboed' ? 'on' : ''} onClick={() => setUnit('kboed')} title="Thousand barrels of oil equivalent per day">kboe/d</button>
-          <button className={unit === 'sm3' ? 'on' : ''} onClick={() => setUnit('sm3')} title="Million standard cubic metres oil equivalent">MSm³</button>
+          <button className={unit === 'kboed' ? 'on' : ''} onClick={() => setUnit('kboed')} {...hint('kboed')}>kboe/d</button>
+          <button className={unit === 'sm3' ? 'on' : ''} onClick={() => setUnit('sm3')} {...hint('msm3')}>MSm³</button>
         </div>
       </div>
       <Charts height={height}>

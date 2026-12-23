@@ -58,7 +58,7 @@ function Figure({ item, live }: { item: SavedItem; live: MineLive }) {
   return null;
 }
 
-/** Mine → Saved: what the user keeps, grouped, with live figures where there are any. */
+/** Saved: what the user keeps, grouped, with live figures where there are any. */
 export default function Mine({ items, live, onOpen, onRemove }: { items: SavedItem[]; live: MineLive; onOpen: (item: SavedItem) => void; onRemove: (item: SavedItem) => void }) {
   if (!items.length) {
     return (
@@ -90,7 +90,7 @@ export default function Mine({ items, live, onOpen, onRemove }: { items: SavedIt
                   </span>
                   <Figure item={item} live={live} />
                 </button>
-                <button className="mine-remove" onClick={() => onRemove(item)} aria-label={`Remove ${item.name} from Mine`} title="Remove from Mine">✕</button>
+                <button className="mine-remove" onClick={() => onRemove(item)} aria-label={`Remove ${item.name} from Saved`} title="Remove from Saved">✕</button>
               </li>
             ))}
           </ul>
@@ -101,11 +101,11 @@ export default function Mine({ items, live, onOpen, onRemove }: { items: SavedIt
   );
 }
 
-/** "Saved · Near me" at the top of the Mine tab. */
+/** "Saved · Near me" at the top of the Saved tab. */
 export function MineSwitch({ view, onSaved, onNear, count }: { view: 'mine' | 'nearby'; onSaved: () => void; onNear: () => void; count: number }) {
   return (
     <div className="mine-switch">
-      <div className="seg full" role="tablist" aria-label="Mine">
+      <div className="seg full" role="tablist" aria-label="Saved and near me">
         <button role="tab" aria-selected={view === 'mine'} className={view === 'mine' ? 'on' : ''} onClick={onSaved}>★ Saved{count ? ` ${count}` : ''}</button>
         <button role="tab" aria-selected={view === 'nearby'} className={view === 'nearby' ? 'on' : ''} onClick={onNear}>⦿ Near me</button>
       </div>

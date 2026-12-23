@@ -14,6 +14,7 @@ import Search, { type SearchPick } from './components/Search';
 import SettingsMenu from './components/SettingsMenu';
 import AboutData from './components/AboutData';
 import LensChips from './components/LensChips';
+import { HintLayer } from './components/Hint';
 import MapLegend from './components/MapLegend';
 import MoreMenu from './components/MoreMenu';
 import Emissions from './components/Emissions';
@@ -259,7 +260,8 @@ export default function App() {
   }, [allFieldRows, place, layers.countries]);
   const worldTotal = useMemo(() => allFieldRows?.reduce((sum, f) => sum + (Number(f.oe12) || 0), 0) ?? 0, [allFieldRows]);
   const placeRegions = useMemo(() => [...new Set((placeFields ?? []).filter((f) => Number(f.oe12) > 0).map((f) => String(f.region ?? '')).filter(Boolean))], [placeFields]);
-  const placeBasis = placeFields ? dataBasis(placeRegions, REGION_SOURCES).text : place.where === 'world' ? 'Reported where available, estimates elsewhere' : '';
+  const placeData = placeFields ? dataBasis(placeRegions, REGION_SOURCES) : null;
+  const placeBasis = placeData?.text ?? (place.where === 'world' ? 'Reported where available, estimates elsewhere' : '');
   const placeName = placeLabel(place, {
     countryName,
     basinName: (id) => basins?.basins.find((b) => b.id === id)?.name ?? id,
@@ -981,7 +983,7 @@ export default function App() {
             {star({ kind: 'country', id: focusCountry, name: countryName(focusCountry), sub: 'Oil & gas infrastructure' }, 'country')}
             <ShareButton target={{ where: `c:${focusCountry}` }} name={countryName(focusCountry)} sub="Oil & gas infrastructure" what="country" />
             <button className="chip-link" onClick={() => openReport(focusCountry)}>Report ›</button>
-            {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)} aria-label="Energy and trade">Energy<span className="chip-more"> &amp; trade</span> ›</button>}
+            {focusIso3 && <button className="chip-link" onClick={() => pickCountry(focusIso3, false, false)} aria-label="Countries and trade">{mobile ? 'Trade' : 'Countries & trade'} ›</button>}
             <button onClick={() => setPlace('world')} aria-label="Clear country focus" title="Show everything again">✕</button>
           </div>
         )}
@@ -1087,6 +1089,7 @@ export default function App() {
                 placeName={placeName}
                 world={place.where === 'world'}
                 basis={placeBasis}
+                basisKind={placeData?.kind ?? 'mixed'}
                 metrics={metricsFor(place.where, placeFields)}
                 cutoff={allCompanies?.cutoff ?? ''}
                 note={allCompanies?.note ?? ''}
@@ -1267,6 +1270,7 @@ export default function App() {
           onSources={(sources) => setLayers((l) => ({ ...l, sources }))}
         />
       )}
+      <HintLayer />
     </div>
   );
 }

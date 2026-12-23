@@ -1,3 +1,4 @@
+import { hint } from '../lib/glossary.ts';
 import type { WorldFuel, WorldLayers, WorldMetric } from '../types';
 import { BALANCE_RAMP, FLOW_COLORS, VOLUME_RAMP } from '../map/world';
 
@@ -24,13 +25,13 @@ interface Props {
 export default function WorldControls({ world, onChange, onShowWorld, compact }: Props) {
   return (
     <div className="world-controls">
-      <label className="switch-row">
+      <label className="switch-row" {...hint('layer-countries')}>
         <input type="checkbox" checked={world.countries} onChange={() => onChange({ countries: !world.countries })} />
         <span className="switch" />
         <span>Producers &amp; consumers</span>
         <span className="muted small"> countries</span>
       </label>
-      <label className="switch-row">
+      <label className="switch-row" {...hint('layer-flows')}>
         <input type="checkbox" checked={world.flows} onChange={() => onChange({ flows: !world.flows })} />
         <span className="switch" />
         <span>Trade flows</span>
@@ -74,7 +75,7 @@ export default function WorldControls({ world, onChange, onShowWorld, compact }:
           <div className="legend">
             <span><i className="line" style={{ background: FLOW_COLORS.oil }} />Oil (crude + products)</span>
             <span><i className="line" style={{ background: FLOW_COLORS.gas }} />Gas (pipeline + LNG)</span>
-            <span className="muted">Width ∝ volume · dashes move from exporter to importer</span>
+            <span className="muted">Wider line = more volume · dashes move from exporter to importer</span>
           </div>
         </>
       )}

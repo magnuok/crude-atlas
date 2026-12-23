@@ -7,7 +7,7 @@ export const SHORTCUTS: { keys: string; action: ShortcutAction; label: string }[
   { keys: '/', action: 'search', label: 'Search' },
   { keys: 'E', action: 'explore', label: 'Explore' },
   { keys: 'C', action: 'companies', label: 'Companies' },
-  { keys: 'M', action: 'mine', label: 'Mine (saved and near me)' },
+  { keys: 'M', action: 'mine', label: 'Saved, and near me' },
   { keys: 'F', action: 'full', label: 'Full page: open or close the panel as one' },
   { keys: 'L', action: 'layers', label: 'Layers' },
   { keys: 'T', action: 'tour', label: 'Start or end the tour' },

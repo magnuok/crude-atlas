@@ -6,13 +6,15 @@ import { fmt, msm3ToKboed } from '../lib/format';
 import { fmtCutoff } from '../lib/sourceCredits';
 import type { Company } from '../types';
 import RowButton from './RowButton';
-import type { CompanyInPlace, CompanyMetric } from '../../shared/placeCore.ts';
+import { Term } from './Hint';
+import { HINTS, hint } from '../lib/glossary.ts';
+import { companyPeriod, type CompanyInPlace, type CompanyMetric } from '../../shared/placeCore.ts';
 
 type Metric = CompanyMetric;
-const METRICS: { id: Metric; label: string; sub?: string; unit: string; conv: (v: number) => number; hint: string }[] = [
-  { id: 'equity12', label: 'Equity', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Field production × licence share, last 12 months' },
-  { id: 'operated12', label: 'Operated', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365), hint: 'Gross production from fields the company operates' },
-  { id: 'remainingNet', label: 'Net reserves', sub: 'Norwegian shelf only', unit: 'MSm³ o.e.', conv: (v) => v, hint: 'Remaining reserves × licence share, whole Norwegian shelf' },
+const METRICS: { id: Metric; label: string; sub?: string; unit: string; conv: (v: number) => number }[] = [
+  { id: 'equity12', label: 'Equity', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365) },
+  { id: 'operated12', label: 'Operated', unit: 'kboe/d', conv: (v) => msm3ToKboed(v, 365) },
+  { id: 'remainingNet', label: 'Net reserves', sub: 'Norwegian shelf only', unit: 'MSm³ o.e.', conv: (v) => v },
 ];
 const valueOf = (x: CompanyInPlace, m: Metric) => (m === 'equity12' ? x.equity : m === 'operated12' ? x.operated : x.reserves);
 
@@ -23,7 +25,7 @@ export function companyColor(rank: number) {
 /** List / treemap of the companies in the panel's place: who are the big players vs the long tail? */
 const RANK_MAX = 150;
 
-export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, note, onPick }: {
+export function CompanyList({ ranked, placeName, world, basis, basisKind, metrics, cutoff, note, onPick }: {
   /** the companies with their numbers in the place; null while loading */
   ranked: CompanyInPlace[] | null;
   /** "Norway", "Map area · …" */
@@ -31,6 +33,8 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
   world: boolean;
   /** what the numbers rest on ("Reported data: Sodir") */
   basis: string;
+  /** how much of the place is reported month by month (placeCore dataBasis) */
+  basisKind: Parameters<typeof companyPeriod>[0];
   /** the measures the place has data for */
   metrics: Metric[];
   cutoff: string;
@@ -64,16 +68,18 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
 
   return (
     <div className="panel-body companies-list">
-      <h2 className="companies-title">Who produces {world ? 'in the world' : `in ${placeName}`}? <span className="muted small">{m.unit}</span></h2>
+      <h2 className="companies-title">Who produces {world ? 'in the world' : `in ${placeName}`}? <span className="muted small"><Term k={m.id === 'remainingNet' ? 'msm3' : 'kboed'}>{m.unit}</Term></span></h2>
       {metrics.length > 1 && (
         <div className="seg full metric-seg">
           {METRICS.filter((x) => metrics.includes(x.id)).map((x) => (
-            <button key={x.id} className={metric === x.id ? 'on' : ''} onClick={() => setMetric(x.id)}>
+            <button key={x.id} className={metric === x.id ? 'on' : ''} onClick={() => setMetric(x.id)} {...hint(x.id, { note: x.id === 'remainingNet' ? undefined : companyPeriod(basisKind, x.id === 'equity12') })}>
               {x.label}{x.sub && <span className="seg-sub">{x.sub}</span>}
             </button>
           ))}
         </div>
       )}
+      {/* always there: phones have no hover, and the difference decides what the list says */}
+      <p className="metric-means small muted">{HINTS[metric].text}</p>
 
       {list.length === 0 ? (
         <p className="muted">No company numbers for this place in the data. {basis ? `${basis}.` : ''}</p>
@@ -97,7 +103,7 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
             })}
           </ol>
           {list.length > RANK_MAX && <p className="small muted">Top {RANK_MAX} of {list.length} – search for any company by name.</p>}
-          <p className="muted small" title={`Latest month per source: ${cutoff}`}>{m.hint}. {basis ? `${basis}. ` : ''}{latestData(cutoff)}</p>
+          <p className="muted small" title={`Latest month per source: ${cutoff}`}>{metric === 'remainingNet' ? '' : `${companyPeriod(basisKind, metric === 'equity12')} `}{basis ? `${basis}. ` : ''}{latestData(cutoff)}</p>
           <div className="tiles">
             <div className="tile big">
               <div className="tile-v">{fmt(top(3) * 100, 0)} %</div>
@@ -203,11 +209,11 @@ export function CompanyDetail({
       <div className="tiles">
         <div className="tile big">
           <div className="tile-v">{fmt(msm3ToKboed(c.equity12, 365), 1)}</div>
-          <div className="tile-l">kboe/d equity (last 12 mo)</div>
+          <div className="tile-l"><Term k="kboed">kboe/d</Term> <Term k="equity12">equity</Term></div>
         </div>
         <div className="tile">
           <div className="tile-v">{fmt(msm3ToKboed(c.operated12, 365), 0)}</div>
-          <div className="tile-l">kboe/d operated</div>
+          <div className="tile-l">kboe/d <Term k="operated12">operated</Term></div>
         </div>
         {c.remainingNet > 0 && (
           <div className="tile">

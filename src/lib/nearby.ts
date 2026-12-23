@@ -4,6 +4,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { PMTiles } from 'pmtiles';
 import { loadTileIndex, tilesUrl } from './tiles';
+import { mediumLabel } from '../config/colors';
 import type { BaseProps, FeatureKind } from '../types';
 
 /** A position fix from the device (browser Geolocation API – GPS, Wi-Fi or cell). */
@@ -211,7 +212,7 @@ function describe(p: BaseProps): string {
     case 'field': return join([s(p.hc) ?? s(p.hcType), s(p.status)]) || 'Field';
     case 'discovery': return join(['Discovery', s(p.hc) ?? s(p.hcType)]);
     case 'facility': return join([s(p.category) === 'subsea' ? 'Subsea' : s(p.type) ?? s(p.category) ?? 'Facility', s(p.phase)]);
-    case 'pipeline': return join(['Pipeline', s(p.medium)]);
+    case 'pipeline': return join(['Pipeline', p.medium ? mediumLabel(String(p.medium)) : null]);
     default: return p.kind;
   }
 }

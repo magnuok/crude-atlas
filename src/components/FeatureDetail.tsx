@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Charts from './Charts';
 import { extraSource } from '../lib/extras';
-import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS } from '../config/colors';
+import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS, mediumLabel } from '../config/colors';
 import { regionById } from '../config/regions';
 import { loadFieldDetail } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
@@ -75,7 +75,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
         {p.phase ? <Badge>{nice(p.phase)}</Badge> : null}
         {p.hc ? <Badge color={color}>{HC_LABELS[String(p.hc)] ?? nice(p.hc)}</Badge> : null}
         {p.type ? <Badge>{nice(p.type)}</Badge> : null}
-        {p.medium ? <Badge color={color}>{String(p.medium)}</Badge> : null}
+        {p.medium ? <Badge color={color}>{mediumLabel(String(p.medium))}</Badge> : null}
       </div>
 
       {p.kind === 'field' && <FieldBody wide={wide} p={p} region={region} index={index} onPick={onPick} onPickCompany={onPickCompany} />}
@@ -363,7 +363,7 @@ function PipelineBody({ p }: { p: BaseProps }) {
         ['Pipeline no.', p.pipelineNo],
         ['From', niceName(p.from) || '–'],
         ['To', niceName(p.to) || '–'],
-        ['Medium', p.medium],
+        ['Medium', p.medium && mediumLabel(String(p.medium))],
         ['Diameter', p.dimension ? `${p.dimension}"` : null],
         ['Length', p.lengthKm ? `${fmt(p.lengthKm, 0)} km` : null],
         ['Capacity', p.capacity],

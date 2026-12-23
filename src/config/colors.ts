@@ -25,6 +25,9 @@ export const PIPE_COLORS: Record<string, string> = {
   'Co2 injection': '#a78bfa',
 };
 
+/** What the interface calls a pipeline's medium, where the data's own word will not do. */
+export const mediumLabel = (medium: string): string => (medium === 'Co2 injection' ? 'CO₂ injection' : medium);
+
 export const FACILITY_COLORS: Record<string, string> = {
   fixed: '#38bdf8',
   ship: '#f472b6',

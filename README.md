@@ -20,9 +20,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   ranking in `src/lib/searchCore.ts`, `node --test scripts/search.test.mjs`.
 * **Chips under the search box**: Oil / Gas / Producing filters and the most used layers (fields – outlines and
   production bubbles together –, platforms, pipelines, gas flaring, wells) one tap away; everything else is under **Layers** (top right).
-* **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *Mine* and, on
-  desktop, *Tour*, *History* and *Settings* (phones: under *More*). The lenses (Oil & gas, Energy & trade, Emissions)
-  are chips under the search box; one of them, *Explore* or ✕ leads back from History to today. The panel opens only when there is something to show – a tab, a click on the map, a search
+* **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *Saved* and, on
+  desktop, *Tour*, *History* and *Settings* (phones: under *More*). The map buttons (*Fields & infrastructure*, *Countries & trade*, *Emissions*; "lenses" in the code)
+  are under the search box; one of them, *Explore* or ✕ leads back from History to today. The panel opens only when there is something to show – a tab, a click on the map, a search
   result – and closes with ✕ or by pressing the same rail button again; the map comes first.
 * **Full page and panel width** (desktop): *Full page* at the top of every panel and fact box (or `F`) opens it across
   the window – a company profile, a field, a pipeline, a list; for a country or basin it is their report. Two columns
@@ -31,9 +31,12 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   across the map it becomes the full page (`src/lib/panelCore.ts`, `node --test scripts/panel.test.mjs`).
 * **Selected pipeline**: a pipeline clicked on the map or picked from a list is drawn thick with a contrasting edge and
   a glow, the other pipelines fade, and from a list the map flies out to show the whole of it.
-* **Mine (★)**: a ☆ in every fact box, a tanker's, a company profile and the country chip keeps it on this device
-  (`localStorage`, no account). *Mine → Saved* lists them by kind with their latest production (and the change since
-  they were saved) or a tanker's AIS position and destination; *Mine → Near me* is the Near me list below. `?tab=mine`.
+* **Hints** (desktop): resting on, or tabbing to, a map button, a tab, a layer switch, a measure (*Equity*, *Operated*), a unit
+  or a hard word in the legend explains it. The texts are in `src/lib/glossary.ts`, the card in `src/components/Hint.tsx`;
+  `node --test scripts/hints.test.mjs`.
+* **Saved (★)**: a ☆ in every fact box, a tanker's, a company profile and the country chip keeps it on this device
+  (`localStorage`, no account). *Saved* lists them by kind with their latest production (and the change since
+  they were saved) or a tanker's AIS position and destination; *Saved → Near me* is the Near me list below. `?tab=mine`.
 * **Share**: next to ☆ in every fact box, a tanker's, a company profile, a country or basin report and the country
   chip. It makes a short link that opens just that thing for anyone – `?id=<feature id>` (a tanker: `?id=ais-<mmsi>`),
   `?company=<id>`, `?report=NO` / `?report=b:permian`, `?where=c:NO`; the app flies there by itself, so no camera is
@@ -45,9 +48,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   `shared/ogCore.mjs`, `node --test scripts/preview.test.mjs scripts/og.test.mjs`) – docs/DEPLOY.md step 6e.
 * **Tour**: everything but the map is hidden and it flies from the whole world through the 12 largest producing
   basins, west to east, 9 s each, with a caption (production, fields, countries, largest fields). ‹ ❚❚ ›, full screen,
-  Esc or a click ends it. It switches to Oil & gas (with the fields on) and drops a company or country in focus. `?tour` starts it – for a screen on a wall.
+  Esc or a click ends it. It switches to Fields & infrastructure (with the fields on) and drops a company or country in focus. `?tour` starts it – for a screen on a wall.
 * **Map menu**: right-click the map (long-press on a phone) for the coordinates, the five nearest fields, platforms,
-  pipelines or discoveries within 50 km, *Save this spot* (Mine → Places) and a link to the spot.
+  pipelines or discoveries within 50 km, *Save this spot* (Saved → Places) and a link to the spot.
 * **Emissions figures**: with the whole world in view they are the totals of the data (`totals` in `tiles/index.json`,
   added up by `build-tiles.mjs`); in a part of the map they are the sources drawn there, marked *larger sources* until
   all are in the tiles (zoom 7). Data published before the totals shows *larger sources* for the world too
@@ -55,10 +58,10 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Unfinished years**: a year still being reported is left out of yearly volumes and of a company's history, with a
   note under the chart; kboe/d keeps it, as an average of the months so far (`src/lib/yearsCore.ts`,
   `node --test scripts/years.test.mjs`).
-* **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `F` full page · `?` the list (also under
+* **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Saved · `L` Layers · `T` Tour · `F` full page · `?` the list (also under
   Settings). Tab reaches every list row (`RowButton`) and layer switch. The empty search box offers *Jump to* the eight largest basins (the basin becomes Explore's place).
 * **Country and basin report**: a full-width page about one country (*Country report* in Explore when the place is a
-  country, *Report ›* on the country chip, a saved country in Mine; `?report=NO`) or basin (*Basin report* in Explore
+  country, *Report ›* on the country chip, a saved country; `?report=NO`) or basin (*Basin report* in Explore
   when the place is a basin, *Basin report ›* in the Tour's caption; `?report=b:permian` – its countries by share in
   place of the history). *Overview*: a lead sentence, production, producing fields and the
   peak year, production since the first year (oil and gas, TWh, from `history.json`) and the largest fields with their
