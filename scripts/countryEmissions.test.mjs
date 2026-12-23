@@ -100,7 +100,7 @@ test('production: only an estimate is the newest one; next to nothing is null', 
 });
 
 test('reportedNote: only for the four countries, by the map’s ISO2', () => {
-  assert.equal(reportedNote(file, 'NO'), 'Norway reports 9.6 Mt CO₂e for all its offshore oil and gas in 2024. Climate TRACE’s estimate for the country is 45 Mt.');
+  assert.equal(reportedNote(file, 'NO'), 'Norway reports 9.6 Mt CO₂e for all its offshore oil and gas in 2024 (OSPAR). Climate TRACE’s estimate for the country is 45 Mt.');
   assert.equal(reportedNote(file, 'US'), null);
 });
 
@@ -125,6 +125,6 @@ test('small and estimated figures: never 0 for something, no decimals an estimat
 
 test('reportedNote: names with an article, and no word of an estimate there is none of', () => {
   const uk = { code: 'GBR', name: 'United Kingdom', from: 2024, oil: [1], gas: [1], flaring: [1], reported: { from: 2024, co2: [9.033], ch4: [19.337] } };
-  assert.equal(reportedNote({ ...file, countries: [uk] }, 'UK'), 'The UK reports 9.6 Mt CO₂e for all its offshore oil and gas in 2024.');
+  assert.equal(reportedNote({ ...file, countries: [uk] }, 'UK'), 'The UK reports 9.6 Mt CO₂e for all its offshore oil and gas in 2024 (OSPAR).');
   assert.equal(reportedNote(file, 'UK'), null, 'not in the file');
 });

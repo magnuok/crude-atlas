@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { companyCountries, countryReport, historyOf, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.ts';
+import { companyCountries, countryReport, historyOf, iso3Of, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.ts';
 
 const field = (id, oe12, extra = {}) => ({ id, name: id.toUpperCase(), country: 'NO', basin: 'northsea', op: 'Equinor', hc: 'OIL', oe12, start: 2000, disc: 1990, ...extra });
 
@@ -101,4 +101,13 @@ test('the lead gives the official production when there is one', () => {
 test("a company's countries by its equity production", () => {
   const c = { fields: [{ id: 'a', oe12: 10, share: 50 }, { id: 'b', oe12: 30, share: 50 }, { id: 'c', oe12: 5, share: 0 }, { id: 'x', oe12: 5, share: 100 }] };
   assert.deepEqual(companyCountries(c, new Map([['a', 'NO'], ['b', 'BR'], ['c', 'US']])), [{ code: 'BR', v: 15, fields: 1, share: 0.75 }, { code: 'NO', v: 5, fields: 1, share: 0.25 }]);
+});
+
+test('iso3Of: the app\'s own pairs first, else the country with that name', () => {
+  const pairs = new Map([['GBR', 'UK'], ['NOR', 'NO']]);
+  const countries = [{ code: 'SSD', name: 'South Sudan' }, { code: 'SDN', name: 'Sudan' }, { code: 'NOR', name: 'Norway' }];
+  assert.equal(iso3Of('UK', 'United Kingdom', pairs, countries), 'GBR');
+  assert.equal(iso3Of('SD', 'Sudan', pairs, countries), 'SDN', 'no production in the data: not among the pairs');
+  assert.equal(iso3Of('CD', 'Congo - Kinshasa', pairs, countries), 'COD', 'another name at the EIA');
+  assert.equal(iso3Of('TF', 'French Southern Territories', pairs, countries), undefined);
 });

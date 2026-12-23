@@ -79,5 +79,5 @@ export function reportedNote(file: CountryEmissionsFile, iso2: string): string |
   const country = who && file.countries.find((c) => c.code === who.code);
   const p = country && productionEmissions(country);
   if (!p?.reported) return null;
-  return `${who.name} reports ${mt(p.reported.co2e)} Mt CO₂e for all its offshore oil and gas in ${p.year}.${p.estimate != null ? ` Climate TRACE’s estimate for the country is ${estimateMt(p.estimate)} Mt.` : ''}`;
+  return `${who.name} reports ${mt(p.reported.co2e)} Mt CO₂e for all its offshore oil and gas in ${p.year} (OSPAR).${p.estimate != null ? ` Climate TRACE’s estimate for the country is ${estimateMt(p.estimate)} Mt.` : ''}`;
 }

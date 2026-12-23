@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
-import Charts from './Charts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import StackedAreas from './StackedAreas';
+import { EmissionsTab } from './CountryEmissions';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
-import { fmt, msm3ToKboed } from '../lib/format';
+import { fmt, msm3ToKboed, pct } from '../lib/format';
 import type { BrowseRow } from '../../shared/browseCore.ts';
 import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.ts';
 import { coverageText, gasText, oeText as kboe, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
-import type { HistorySeries } from '../types';
+import type { CountryEmissions, CountryEmissionsFile, HistorySeries } from '../types';
 import RowButton from './RowButton';
 
-type ReportTab = 'overview' | 'fields' | 'records';
+export type ReportTab = 'overview' | 'fields' | 'records' | 'emissions';
 const TABS: { id: ReportTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'fields', label: 'Fields & companies' },
   { id: 'records', label: 'Records' },
+  { id: 'emissions', label: 'Emissions' }, // countries only
 ];
 
 interface Props {
@@ -29,6 +31,10 @@ interface Props {
   historySource: string;
   /** the country's official production (EIA); null for a basin or a country EIA has no volumes for */
   official: OfficialProduction | null;
+  /** the country's emissions from oil and gas; the file is null while loading, 'missing' when not published yet */
+  emissions: CountryEmissionsFile | null | 'missing';
+  emissionsOf: CountryEmissions | null;
+  initialTab?: ReportTab;
   /** a basin: the countries in it whose field numbers are far from official figures */
   check?: string;
   basinName: (id: string) => string;
@@ -41,14 +47,19 @@ interface Props {
 }
 
 const kboeOf = (msm3: number) => kboe(msm3ToKboed(msm3, 365));
-const pct = (s: number) => (s > 0 && s < 0.001 ? '< 0.1 %' : `${fmt(s * 100, s < 0.01 ? 1 : 0)} %`);
 const twh = (v: number) => `${fmt(v, v < 10 ? 1 : 0)} TWh`;
 const colorOf = (hc: unknown) => HC_COLORS[String(hc).toUpperCase()] ?? HC_FALLBACK;
 
 /** A country's or basin's oil and gas on one page over the map: the lead, its fields and operators, its history and records. */
-export default function PlaceReport({ kind, name, basis, fields, discoveries, history, historySource, official, check = '', basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
+export default function PlaceReport({ kind, name, basis, fields, discoveries, history, historySource, official, emissions, emissionsOf, initialTab = 'overview', check = '', basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
   const basin = kind === 'basin';
-  const [tab, setTab] = useState<ReportTab>('overview');
+  const [tab, setTab] = useState<ReportTab>(basin ? 'overview' : initialTab);
+  // on a phone the tabs are wider than the screen
+  const tabs = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = tabs.current, on = nav?.querySelector<HTMLElement>('.on');
+    if (nav && on) nav.scrollLeft = on.offsetLeft + on.offsetWidth - nav.offsetLeft - nav.clientWidth;
+  }, [tab]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -99,14 +110,16 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
             </span>
           </div>
           {basis && <div className="small muted">{basis}</div>}
-          <nav className="report-tabs" role="tablist">
-            {TABS.map((t) => (
+          <nav ref={tabs} className="report-tabs" role="tablist">
+            {TABS.filter((t) => !basin || t.id !== 'emissions').map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
             ))}
           </nav>
         </header>
 
-        {fields === 'missing' ? (
+        {tab === 'emissions' ? (
+          <EmissionsTab name={name} file={emissions} country={emissionsOf} />
+        ) : fields === 'missing' ? (
           <p className="muted">The numbers for a country arrive with the next data update.</p>
         ) : loading ? (
           <p className="muted">Loading…</p>
@@ -193,7 +206,7 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
             <Record label="Fields in the data" value={`${fmt(report.producing, 0)} producing · ${fmt(report.notProducing, 0)} not producing`} />
           </dl>
         )}
-        <p className="small muted report-foot">Field numbers are the fields in the data, last 12 months of production in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). {!basin && <>The history is national totals: {(historySource || 'not loaded').replace(/\.+$/, '')}.</>}</p>
+        {tab !== 'emissions' && <p className="small muted report-foot">Field numbers are the fields in the data, last 12 months of production in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). {!basin && <>The history is national totals: {(historySource || 'not loaded').replace(/\.+$/, '')}.</>}</p>}
       </div>
     </div>
   );
@@ -211,34 +224,12 @@ function Record({ label, value, row, note, onPick }: { label: string; value?: st
   );
 }
 
-/** Oil and gas a year, stacked. The two colours are the map's; their names stand beside the chart. */
-function HistoryChart({ rows }: { rows: HistoryRow[] }) {
-  const data = rows.map((r) => ({ y: r.year, oil: Math.round(r.oil * 10) / 10, gas: Math.round(r.gas * 10) / 10 }));
-  return (
-    <div className="report-chart">
-      <div className="report-legend small" aria-hidden>
-        <span><i style={{ background: HC_COLORS.OIL }} />Oil</span>
-        <span><i style={{ background: HC_COLORS.GAS }} />Gas</span>
-        <span className="muted">TWh a year</span>
-      </div>
-      <Charts height={220}>
-        {({ Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
-          <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="y" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={28} />
-              <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44} unit="" />
-              <Tooltip
-                contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
-                labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
-                formatter={(v: number, n: string) => [`${fmt(v, v < 10 ? 1 : 0)} TWh`, n]}
-              />
-              <Area type="monotone" stackId="1" dataKey="oil" name="Oil" stroke="var(--panel-solid)" strokeWidth={2} fill={HC_COLORS.OIL} fillOpacity={0.75} isAnimationActive={false} />
-              <Area type="monotone" stackId="1" dataKey="gas" name="Gas" stroke="var(--panel-solid)" strokeWidth={2} fill={HC_COLORS.GAS} fillOpacity={0.6} isAnimationActive={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        )}
-      </Charts>
-    </div>
-  );
-}
+/** Oil and gas a year, stacked, in the map's two colours. */
+const HistoryChart = ({ rows }: { rows: HistoryRow[] }) => (
+  <StackedAreas
+    rows={rows.map((r) => ({ y: r.year, oil: Math.round(r.oil * 10) / 10, gas: Math.round(r.gas * 10) / 10 }))}
+    series={[{ key: 'oil', name: 'Oil', color: HC_COLORS.OIL, opacity: 0.75 }, { key: 'gas', name: 'Gas', color: HC_COLORS.GAS, opacity: 0.6 }]}
+    unit="TWh a year"
+    text={(v) => twh(v ?? 0)}
+  />
+);

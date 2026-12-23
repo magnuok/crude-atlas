@@ -6,7 +6,8 @@ import { regionById } from '../config/regions';
 import { loadFieldDetail } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { fmt, msm3ToKboed, nice, niceName, niceOperator } from '../lib/format';
-import type { BaseProps, FieldDetail } from '../types';
+import { reportedNote } from '../lib/countryEmissions.ts';
+import type { BaseProps, CountryEmissionsFile, FieldDetail } from '../types';
 import ProductionChart from './ProductionChart';
 import Gallery from './Gallery';
 import { iconDataUrl } from '../map/icons';
@@ -25,6 +26,8 @@ interface Props {
   onPick: (id: string) => void;
   onPickCompany: (id: string) => void;
   onClose: () => void;
+  /** emissions per country, for the fact box of a Climate TRACE basin */
+  emissions?: CountryEmissionsFile | null | 'missing';
   /** ☆ in the head (Mine) */
   star?: ReactNode;
   /** a wide panel or a full page: larger charts (the two columns are CSS) */
@@ -42,7 +45,7 @@ const KIND_LABEL: Record<string, string> = {
   emission: 'Greenhouse-gas emissions',
 };
 
-export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview', star, wide = false }: Props) {
+export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview', star, wide = false, emissions }: Props) {
   const color =
     p.kind === 'facility'
       ? FACILITY_COLORS[String(p.category)] ?? FACILITY_COLORS.other
@@ -85,7 +88,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
       {p.kind === 'wellbore' && <WellboreBody p={p} />}
       {p.kind === 'licence' && <LicenceBody p={p} />}
       {p.kind === 'flare' && <FlareBody p={p} />}
-      {p.kind === 'emission' && <EmissionBody p={p} />}
+      {p.kind === 'emission' && <EmissionBody p={p} emissions={emissions} />}
       <SourceNote src={p.src} />
 
       <OpenInMaps p={p} geometry={index.get(p.id)?.geometry} />
@@ -467,7 +470,8 @@ function FlareBody({ p }: { p: BaseProps }) {
   );
 }
 
-function EmissionBody({ p }: { p: BaseProps }) {
+function EmissionBody({ p, emissions }: { p: BaseProps; emissions: Props['emissions'] }) {
+  const reported = p.basin && emissions && emissions !== 'missing' ? reportedNote(emissions, String(p.country)) : null;
   const vols = (Array.isArray(p.vols) ? p.vols : []) as number[];
   const from = Number(p.from);
   const rows = vols.map((v, i) => ({ year: String(from + i), v }));
@@ -505,6 +509,7 @@ function EmissionBody({ p }: { p: BaseProps }) {
           ['Location', p.basin ? (p.offshore ? 'Offshore basin' : 'Basin') : null],
         ]}
       />
+      {reported && <p className="small">{reported}</p>}
       <p className="muted small">
         {p.basin
           ? 'A modelled estimate for the whole basin (oil & gas production and transport, incl. methane leaks, venting and flaring), placed at its centre – not a single field. Climate TRACE rates the confidence of these estimates as low.'
