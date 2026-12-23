@@ -17,23 +17,26 @@
  *                              into .cache/ (e.g. inputs/ei/EI-Stats-Review-ALL-data-2026.xlsx → .cache/ei/)
  *
  * Commands
- *   node scripts/r2.mjs publish [--dry-run] [--local <dir>]   upload v<version>/ + snapshot/, then current.json
- *   node scripts/r2.mjs pull                                  download snapshot/ into public/data and inputs/ into .cache
- *   node scripts/r2.mjs prune [--keep 3]                      delete all but the newest version folders
- *   node scripts/r2.mjs pull-live | push-live [--local <dir>] live/ais/* ⇄ public/data/ais (previous run in, new run out)
+ *   node scripts/r2.mjs publish [--dry-run]    upload v<version>/ + snapshot/, then current.json; then delete from
+ *                                              snapshot/ what its source no longer has
+ *   node scripts/r2.mjs pull                   download snapshot/ into public/data (each source as a whole) and
+ *                                              inputs/ into .cache
+ *   node scripts/r2.mjs prune [--keep 3]       delete all but the newest version folders
+ *   node scripts/r2.mjs pull-live | push-live  live/ais/* ⇄ public/data/ais (previous run in, new run out)
  *
  * Configuration (environment; in GitHub: repository secrets/variables)
  *   R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
- * `--local <dir>` writes the same objects to a folder instead (for testing without credentials).
+ * `--local <dir>` uses a folder as the bucket instead (for testing without credentials).
  *
  * JSON/GeoJSON is stored gzip-compressed with Content-Encoding: gzip (browsers decompress it); the
  * .pmtiles archives are stored as they are – their tiles are already compressed and are read in ranges.
  */
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { makeLog } from './lib.mjs';
+import { ALL_SOURCES, SOURCES } from './sources.mjs';
 
 const log = makeLog('r2');
 const DATA = path.resolve('public/data');
@@ -102,12 +105,20 @@ function localStore(dir) {
       const p = path.join(dir, key);
       return existsSync(p) ? readFile(p) : null;
     },
-    async list() {
-      return { keys: [], prefixes: [] };
+    async list(prefix, delimiter) {
+      const all = (existsSync(dir) ? await walk(dir) : []).filter((k) => k.startsWith(prefix));
+      const folder = (k) => k.slice(0, k.indexOf(delimiter, prefix.length) + 1);
+      return delimiter
+        ? { keys: all.filter((k) => !folder(k)), prefixes: [...new Set(all.map(folder).filter(Boolean))] }
+        : { keys: all, prefixes: [] };
     },
-    async del() {},
+    async del(key) {
+      await rm(path.join(dir, key), { force: true });
+    },
   };
 }
+
+const openStore = () => (opt('--local') ? localStore(path.resolve(opt('--local'))) : r2());
 
 // ---- helpers -------------------------------------------------------------------------------
 
@@ -141,6 +152,15 @@ const APP_FILE = (rel) =>
   /^[a-z-]+\/(summary|companies)\.json$/.test(rel) ||
   /^(countries\.json|countries\.geojson|trade\.json|history\.json|manifest\.json)$/.test(rel);
 
+/** The source a file of public/data comes from, and the output (folder or file) it is in; null for the manifest etc. */
+function originOf(rel) {
+  for (const source of Object.values(ALL_SOURCES)) {
+    const out = source.outputs.find((o) => rel === o || rel.startsWith(`${o}/`));
+    if (out) return { source, out };
+  }
+  return null;
+}
+
 async function pool(items, n, fn) {
   let i = 0, done = 0;
   const total = items.length;
@@ -159,7 +179,7 @@ async function publish() {
   const indexFile = path.join(DATA, 'tiles', 'index.json');
   if (!existsSync(indexFile)) throw new Error('public/data/tiles is missing – run npm run data:tiles first');
   const { version } = JSON.parse(await readFile(indexFile, 'utf8'));
-  const store = opt('--local') ? localStore(path.resolve(opt('--local'))) : flag('--dry-run') ? null : await r2();
+  const store = flag('--dry-run') ? null : await openStore();
   const files = (await walk(DATA)).filter((rel) => !rel.startsWith('.') && !rel.includes('/.'));
   const appFiles = files.filter(APP_FILE);
   const snapshotFiles = files.filter((rel) => !rel.startsWith('tiles/') && !rel.startsWith('ais/'));
@@ -185,10 +205,28 @@ async function publish() {
   const current = { version, base: prefix, publishedAt: new Date().toISOString() };
   await store.put('current.json', Buffer.from(JSON.stringify(current)), { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, max-age=0' });
   log(`current.json → ${prefix}`);
+  if (!flag('--no-snapshot')) await dropStale(store, new Set(snapshotFiles));
+}
+
+/**
+ * Deletes from snapshot/ what is no longer in public/data: files a source stopped writing (a field that is gone) and
+ * sources that were removed – the next refresh would bring them back. A source with nothing here at all is kept: this
+ * checkout does not have it, which does not mean that it is gone.
+ */
+async function dropStale(store, local) {
+  const here = new Set([...local].map((rel) => originOf(rel)?.out));
+  const stale = (await store.list('snapshot/')).keys.filter((key) => {
+    const rel = key.slice('snapshot/'.length);
+    if (local.has(rel)) return false;
+    const origin = originOf(rel);
+    return !origin || !SOURCES[origin.source.id] || here.has(origin.out);
+  });
+  await pool(stale, 16, (key) => store.del(key));
+  if (stale.length) log(`deleted ${stale.length} outdated files from snapshot/: ${stale.slice(0, 5).join(', ')}${stale.length > 5 ? ' …' : ''}`);
 }
 
 async function pull() {
-  const store = await r2();
+  const store = await openStore();
   const inputs = (await store.list('inputs/')).keys.filter((k) => !k.endsWith('/'));
   for (const key of inputs) {
     const p = path.resolve('.cache', key.slice('inputs/'.length));
@@ -196,7 +234,12 @@ async function pull() {
     await writeFile(p, await store.get(key));
   }
   if (inputs.length) log(`pulled ${inputs.length} hand-provided input(s): ${inputs.join(', ')}`);
-  const { keys } = await store.list('snapshot/');
+  // a source that was switched off or removed in sources.mjs does not come back (manifest etc. belong to none, but have no folder)
+  const keys = (await store.list('snapshot/')).keys.filter((key) => {
+    const rel = key.slice('snapshot/'.length);
+    const origin = originOf(rel);
+    return origin ? SOURCES[origin.source.id] : !rel.includes('/');
+  });
   if (!keys.length) return log('no snapshot in the bucket yet – keeping the snapshots in public/data');
   await pool(keys, 16, async (key) => {
     const buf = await store.get(key);
@@ -207,11 +250,17 @@ async function pull() {
     await writeFile(p, buf[0] === 0x1f && buf[1] === 0x8b ? (await import('node:zlib')).gunzipSync(buf) : buf);
   });
   log(`pulled ${keys.length} snapshot files into public/data`);
+  // the committed (older) copy of a source can have files the live one no longer has
+  const live = new Set(keys.map((key) => key.slice('snapshot/'.length)));
+  const inBucket = new Set([...live].map((rel) => originOf(rel)?.out).filter(Boolean));
+  const stale = (await walk(DATA)).filter((rel) => !live.has(rel) && inBucket.has(originOf(rel)?.out));
+  await pool(stale, 16, (rel) => rm(path.join(DATA, rel)));
+  if (stale.length) log(`removed ${stale.length} files the live snapshot no longer has`);
 }
 
 async function prune() {
   const keep = Number(opt('--keep', 3));
-  const store = await r2();
+  const store = await openStore();
   const current = JSON.parse((await store.get('current.json'))?.toString() ?? '{}');
   const { prefixes } = await store.list('v', '/');
   const versions = prefixes.map((p) => p.replace(/\/$/, '')).sort().reverse();
@@ -227,7 +276,7 @@ async function prune() {
 const LIVE_FILES = ['ais/vessels.json', 'ais/tracks.json'];
 
 async function pullLive() {
-  const store = opt('--local') ? localStore(path.resolve(opt('--local'))) : await r2();
+  const store = await openStore();
   for (const rel of LIVE_FILES) {
     const buf = await store.get(`live/${rel}`);
     if (!buf) continue;
@@ -239,7 +288,7 @@ async function pullLive() {
 }
 
 async function pushLive() {
-  const store = opt('--local') ? localStore(path.resolve(opt('--local'))) : await r2();
+  const store = await openStore();
   // tracks first: the app reads vessels.json and fetches tracks.json only when needed
   for (const rel of [...LIVE_FILES].reverse()) {
     const p = path.join(DATA, rel);
@@ -252,7 +301,7 @@ async function pushLive() {
 
 const COMMANDS = { publish, pull, prune, 'pull-live': pullLive, 'push-live': pushLive };
 if (!COMMANDS[cmd]) {
-  console.error('usage: node scripts/r2.mjs publish [--dry-run] [--local <dir>] [--no-snapshot] | pull | prune [--keep 3] | pull-live | push-live');
+  console.error('usage: node scripts/r2.mjs publish [--dry-run] [--no-snapshot] | pull | prune [--keep 3] | pull-live | push-live  [--local <dir>]');
   process.exit(2);
 }
 COMMANDS[cmd]().catch((e) => {

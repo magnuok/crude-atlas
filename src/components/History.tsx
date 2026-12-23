@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import Charts from './Charts';
 import { HC_COLORS } from '../config/colors';
 import { EVENT_KIND_COLORS, EVENT_KIND_LABELS, HISTORY_EVENTS } from '../config/historyEvents';
 import { FUEL_LABELS, fmtEnergy, rankProducers, twhToBcm, twhToMbd, worldValue } from '../lib/history';
@@ -98,25 +98,29 @@ export default function History({ data, error, state, event, onChange, onPickEve
 
       <h3>World production <span className="muted small">(click to jump)</span></h3>
       <div className="chart">
-        <ResponsiveContainer width="100%" height={150}>
-          <AreaChart
-            data={chart}
-            margin={{ top: 6, right: 4, left: -10, bottom: 0 }}
-            onClick={(e) => { const y = Number((e as { activeLabel?: string | number } | null)?.activeLabel); if (Number.isFinite(y) && y > 0) onChange({ year: y, eventId: null, playing: false }); }}
-          >
-            <CartesianGrid stroke="var(--grid)" vertical={false} />
-            <XAxis dataKey="y" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={28} />
-            <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={40} />
-            <Tooltip
-              contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
-              labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
-              formatter={(v: number, name: string, item: { payload?: { bcm?: number } }) => [name === 'Oil' ? `${v.toFixed(1)} million b/d` : `${v.toFixed(1)} million boe/d (${Math.round(item.payload?.bcm ?? 0).toLocaleString('en')} bcm/yr)`, name]}
-            />
-            <Area type="monotone" dataKey="oil" name="Oil" stroke={HC_COLORS.OIL} fill={HC_COLORS.OIL} fillOpacity={0.45} strokeWidth={1.2} isAnimationActive={false} />
-            <Area type="monotone" dataKey="gas" name="Gas" stroke={HC_COLORS.GAS} fill={HC_COLORS.GAS} fillOpacity={0.35} strokeWidth={1.2} isAnimationActive={false} />
-            <ReferenceLine x={year} stroke="var(--accent)" strokeWidth={1.5} />
-          </AreaChart>
-        </ResponsiveContainer>
+        <Charts height={150}>
+          {({ Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+            <ResponsiveContainer width="100%" height={150}>
+              <AreaChart
+                data={chart}
+                margin={{ top: 6, right: 4, left: -10, bottom: 0 }}
+                onClick={(e) => { const y = Number((e as { activeLabel?: string | number } | null)?.activeLabel); if (Number.isFinite(y) && y > 0) onChange({ year: y, eventId: null, playing: false }); }}
+              >
+                <CartesianGrid stroke="var(--grid)" vertical={false} />
+                <XAxis dataKey="y" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={28} />
+                <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={40} />
+                <Tooltip
+                  contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
+                  formatter={(v: number, name: string, item: { payload?: { bcm?: number } }) => [name === 'Oil' ? `${v.toFixed(1)} million b/d` : `${v.toFixed(1)} million boe/d (${Math.round(item.payload?.bcm ?? 0).toLocaleString('en')} bcm/yr)`, name]}
+                />
+                <Area type="monotone" dataKey="oil" name="Oil" stroke={HC_COLORS.OIL} fill={HC_COLORS.OIL} fillOpacity={0.45} strokeWidth={1.2} isAnimationActive={false} />
+                <Area type="monotone" dataKey="gas" name="Gas" stroke={HC_COLORS.GAS} fill={HC_COLORS.GAS} fillOpacity={0.35} strokeWidth={1.2} isAnimationActive={false} />
+                <ReferenceLine x={year} stroke="var(--accent)" strokeWidth={1.5} />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </Charts>
         <div className="chart-legend">
           <span><i style={{ background: HC_COLORS.OIL }} />Oil</span>
           <span><i style={{ background: HC_COLORS.GAS }} />Gas</span>

@@ -240,10 +240,18 @@ export function metaTags({ title, description, url, image }) {
 /** The share parameters of a target (the inverse of previewTarget), for the picture's address. */
 export function targetQuery(target) {
   const q = new URLSearchParams();
-  if (target.kind === 'feature' || target.kind === 'vessel') q.set('id', target.id);
+  if (target.kind === 'feature') q.set('id', target.id);
+  else if (target.kind === 'vessel') q.set('id', `ais-${target.mmsi}`);
   else if (target.kind === 'company') q.set('company', target.id);
   else if (target.kind === 'report') q.set('report', target.country);
   else if (target.kind === 'basin') q.set('report', `b:${target.id}`);
   else if (target.kind === 'country') q.set('where', `c:${target.country}`);
   return q.toString().replace(/%3A/gi, ':');
 }
+
+/**
+ * The address a preview is cached under: only what it shows (and the data version, for the picture). Anything else in
+ * the shared address – a tracking parameter, a made-up version – would otherwise have the same picture drawn again.
+ */
+export const cacheKey = (origin, name, target, version) =>
+  `${origin}/__${name}?${targetQuery(target)}${version ? `&v=${encodeURIComponent(version)}` : ''}`;

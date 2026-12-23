@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import Charts from './Charts';
 import { SERIES } from '../config/colors';
 import { daysInMonth, fmt, msm3ToKboed } from '../lib/format';
 import { chartYears, unfinishedYear } from '../lib/yearsCore.mjs';
@@ -111,25 +111,29 @@ export default function ProductionChart({
           <button className={unit === 'sm3' ? 'on' : ''} onClick={() => setUnit('sm3')} title="Million standard cubic metres oil equivalent">MSm³</button>
         </div>
       </div>
-      <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data} margin={{ top: 6, right: 4, left: -6, bottom: 0 }}>
-          <CartesianGrid stroke="var(--grid)" vertical={false} />
-          <XAxis dataKey="t" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={24}
-            tickFormatter={(t: string) => (res === 'monthly' && series ? t.slice(0, 4) : t)} />
-          <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44}
-            tickFormatter={(v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)}k` : fmt(v, v < 10 ? 1 : 0))} />
-          <Tooltip
-            contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
-            labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
-            formatter={(v: number, name: string) => [`${fmt(v, unit === 'kboed' ? 1 : 3)} ${unitLabel}`, name]}
-            labelFormatter={(t: string, p) => (p?.[0]?.payload?.partial ? `${t} (partial year)` : t)}
-          />
-          {visibleKeys.map((k) => (
-            <Area key={k.key} type="monotone" dataKey={k.key} name={k.label} stackId="1" stroke={k.color} fill={k.color}
-              fillOpacity={0.55} strokeWidth={1.2} isAnimationActive={false} />
-          ))}
-        </AreaChart>
-      </ResponsiveContainer>
+      <Charts height={height}>
+        {({ Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+          <ResponsiveContainer width="100%" height={height}>
+            <AreaChart data={data} margin={{ top: 6, right: 4, left: -6, bottom: 0 }}>
+              <CartesianGrid stroke="var(--grid)" vertical={false} />
+              <XAxis dataKey="t" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={24}
+                tickFormatter={(t: string) => (res === 'monthly' && series ? t.slice(0, 4) : t)} />
+              <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44}
+                tickFormatter={(v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)}k` : fmt(v, v < 10 ? 1 : 0))} />
+              <Tooltip
+                contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
+                labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
+                formatter={(v: number, name: string) => [`${fmt(v, unit === 'kboed' ? 1 : 3)} ${unitLabel}`, name]}
+                labelFormatter={(t: string, p) => (p?.[0]?.payload?.partial ? `${t} (partial year)` : t)}
+              />
+              {visibleKeys.map((k) => (
+                <Area key={k.key} type="monotone" dataKey={k.key} name={k.label} stackId="1" stroke={k.color} fill={k.color}
+                  fillOpacity={0.55} strokeWidth={1.2} isAnimationActive={false} />
+              ))}
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
+      </Charts>
       <div className="chart-legend">
         {visibleKeys.map((k) => (
           <span key={k.key}><i style={{ background: k.color }} />{k.label}</span>

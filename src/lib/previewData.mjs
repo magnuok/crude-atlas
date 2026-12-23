@@ -18,6 +18,15 @@ export async function dataBase(dataUrl, getText) {
   return { root, base: `${root}/${cur.base}`, version: cur.version ?? cur.base };
 }
 
+const vessels = async (root, getText) => JSON.parse(await getText(`${root}/live/ais/vessels.json`, 900));
+const vesselVersion = (version, file) => `${version}-${file.generatedAt ?? ''}`;
+
+/** What the preview of a target is made from: the data version – for a tanker also when the positions were read. */
+export async function versionOf(target, { dataUrl, getText }) {
+  const { root, version } = await dataBase(dataUrl, getText);
+  return target.kind === 'vessel' ? vesselVersion(version, await vessels(root, getText)) : version;
+}
+
 /**
  * A company's fields with their equity production and position, and the box around the fields that make up
  * `share` of it – Equinor is the Norwegian shelf, not the world from Brazil to Azerbaijan.
@@ -73,9 +82,9 @@ export async function resolveTarget(target, { dataUrl, getText, withFields = fal
     return { d, version, geo: { country: iso3Of(target.country), countryCode: target.country, base } };
   }
   if (target.kind === 'vessel') {
-    const file = JSON.parse(await getText(`${root}/live/ais/vessels.json`, 900));
+    const file = await vessels(root, getText);
     const v = file.vessels?.find((x) => x.m === target.mmsi);
-    return { d: describeVessel(v, target.mmsi), version: `${version}-${file.generatedAt ?? ''}`, geo: v ? { bbox: [v.lon, v.lat, v.lon, v.lat], vessel: v, zoom: 8, base } : null };
+    return { d: describeVessel(v, target.mmsi), version: vesselVersion(version, file), geo: v ? { bbox: [v.lon, v.lat, v.lon, v.lat], vessel: v, zoom: 8, base } : null };
   }
   if (target.kind === 'basin') {
     const file = JSON.parse(await getText(`${base}/tiles/lookup/basins.json`));

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import Charts from './Charts';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { BrowseRow } from '../lib/browseCore.mjs';
@@ -221,20 +221,24 @@ function HistoryChart({ rows }: { rows: HistoryRow[] }) {
         <span><i style={{ background: HC_COLORS.GAS }} />Gas</span>
         <span className="muted">TWh a year</span>
       </div>
-      <ResponsiveContainer width="100%" height={220}>
-        <AreaChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="var(--grid)" vertical={false} />
-          <XAxis dataKey="y" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={28} />
-          <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44} unit="" />
-          <Tooltip
-            contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
-            labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
-            formatter={(v: number, n: string) => [`${fmt(v, v < 10 ? 1 : 0)} TWh`, n]}
-          />
-          <Area type="monotone" stackId="1" dataKey="oil" name="Oil" stroke="var(--panel-solid)" strokeWidth={2} fill={HC_COLORS.OIL} fillOpacity={0.75} isAnimationActive={false} />
-          <Area type="monotone" stackId="1" dataKey="gas" name="Gas" stroke="var(--panel-solid)" strokeWidth={2} fill={HC_COLORS.GAS} fillOpacity={0.6} isAnimationActive={false} />
-        </AreaChart>
-      </ResponsiveContainer>
+      <Charts height={220}>
+        {({ Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+          <ResponsiveContainer width="100%" height={220}>
+            <AreaChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid stroke="var(--grid)" vertical={false} />
+              <XAxis dataKey="y" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={28} />
+              <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44} unit="" />
+              <Tooltip
+                contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
+                labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
+                formatter={(v: number, n: string) => [`${fmt(v, v < 10 ? 1 : 0)} TWh`, n]}
+              />
+              <Area type="monotone" stackId="1" dataKey="oil" name="Oil" stroke="var(--panel-solid)" strokeWidth={2} fill={HC_COLORS.OIL} fillOpacity={0.75} isAnimationActive={false} />
+              <Area type="monotone" stackId="1" dataKey="gas" name="Gas" stroke="var(--panel-solid)" strokeWidth={2} fill={HC_COLORS.GAS} fillOpacity={0.6} isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
+      </Charts>
     </div>
   );
 }

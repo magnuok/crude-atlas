@@ -11,7 +11,8 @@
  *    /share/ (static files of the site)
  *
  * A picture takes ~0.2–0.3 s of CPU, more than the Workers Free plan's 10 ms – it needs Workers Paid. Each one is
- * cached for a week per URL (the URL changes with the data version), so it is drawn once per place and version.
+ * cached for a week per place and data version (cacheKey), so it is drawn once for each – whatever else the address
+ * says. The `v` in the address is for the caches of the chat apps, which keep a picture per address.
  * Anything that fails sends the generic /og.png instead, so a preview never loses its picture.
  */
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
@@ -19,8 +20,8 @@ import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
-import { previewTarget } from '../src/lib/previewCore.mjs';
-import { resolveTarget } from '../src/lib/previewData.mjs';
+import { cacheKey, previewTarget } from '../src/lib/previewCore.mjs';
+import { resolveTarget, versionOf } from '../src/lib/previewData.mjs';
 import {
   ATLAS_MAX_ZOOM, COLORS, H, POINT_ZOOM, W, composeSvg, countryBbox, drawBasemap, drawFeatures, fitZoom, marker,
   companyBubbles, outlinePath, placeLabels, shipMarker, tilesFor, toImage, viewOf,
@@ -219,7 +220,9 @@ export async function onRequestGet(context) {
   if (!target) return fallback();
 
   const cache = caches.default;
-  const key = new Request(url.href);
+  // the version the data has now, not the one the address claims (a made-up one would draw the picture again)
+  const version = await versionOf(target, { dataUrl: env.DATA_URL, getText }).catch(() => url.searchParams.get('v'));
+  const key = new Request(cacheKey(url.origin, 'share-image/1', target, version));
   try {
     const hit = await cache.match(key);
     if (hit) return hit;

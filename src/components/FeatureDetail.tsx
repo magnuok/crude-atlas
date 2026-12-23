@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import Charts from './Charts';
 import { extraSource } from '../lib/extras';
 import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS } from '../config/colors';
 import { regionById } from '../config/regions';
@@ -438,14 +438,18 @@ function FlareBody({ p }: { p: BaseProps }) {
       </div>
       {rows.length > 1 && (
         <div style={{ height: 150 }}>
-          <ResponsiveContainer>
-            <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-              <XAxis dataKey="year" tick={{ fontSize: 10 }} interval={2} />
-              <YAxis tick={{ fontSize: 10 }} />
-              <Tooltip formatter={(v: number) => [`${fmt(v, 1)} million m³`, 'Flared']} />
-              <Bar dataKey="v" fill={FLARE_COLOR} />
-            </BarChart>
-          </ResponsiveContainer>
+          <Charts height="100%">
+            {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+              <ResponsiveContainer>
+                <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+                  <XAxis dataKey="year" tick={{ fontSize: 10 }} interval={2} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip formatter={(v: number) => [`${fmt(v, 1)} million m³`, 'Flared']} />
+                  <Bar dataKey="v" fill={FLARE_COLOR} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </Charts>
         </div>
       )}
       <Facts
@@ -480,14 +484,18 @@ function EmissionBody({ p }: { p: BaseProps }) {
       </div>
       {rows.length > 1 && (
         <div style={{ height: 150 }}>
-          <ResponsiveContainer>
-            <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-              <XAxis dataKey="year" tick={{ fontSize: 10 }} />
-              <YAxis tick={{ fontSize: 10 }} />
-              <Tooltip formatter={(v: number) => [`${fmt(v, 2)} Mt CO₂e`, 'Emissions']} />
-              <Bar dataKey="v" fill={EMISSION_COLOR} />
-            </BarChart>
-          </ResponsiveContainer>
+          <Charts height="100%">
+            {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+              <ResponsiveContainer>
+                <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+                  <XAxis dataKey="year" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip formatter={(v: number) => [`${fmt(v, 2)} Mt CO₂e`, 'Emissions']} />
+                  <Bar dataKey="v" fill={EMISSION_COLOR} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </Charts>
         </div>
       )}
       <Facts
