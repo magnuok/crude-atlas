@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byScore, matchRank, mergeNearby } from '../src/lib/searchCore.mjs';
+import { byScore, matchRank, mergeNearby } from '../src/lib/searchCore.ts';
 
 test('matchRank: exact, start, word start, anywhere', () => {
   assert.equal(matchRank('troll', 'troll'), 0);

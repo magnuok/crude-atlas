@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fillSnaps, isSaved, parseMine, removeSaved, toggleSaved, type SavedItem, type SavedKind } from './mineCore.mjs';
+import { fillSnaps, isSaved, parseMine, removeSaved, toggleSaved, type SavedItem, type SavedKind } from './mineCore.ts';
 
 const KEY = 'crude-atlas.mine';
 

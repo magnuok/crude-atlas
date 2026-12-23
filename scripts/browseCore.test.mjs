@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inWhere, listRows, rowsOf, queryFromParams, queryToParams, SORTS, TOP_LISTS } from '../src/lib/browseCore.mjs';
+import { inWhere, listRows, rowsOf, queryFromParams, queryToParams, SORTS, TOP_LISTS } from '../shared/browseCore.ts';
 
 const file = {
   cols: { fields: ['id', 'name', 'country', 'basin', 'hc', 'status', 'oe12', 'start', 'lon', 'lat'], facilities: ['id', 'name', 'country', 'basin', 'type', 'cap', 'start', 'active', 'lon', 'lat'] },

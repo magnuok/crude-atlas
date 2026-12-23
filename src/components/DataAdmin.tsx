@@ -87,23 +87,17 @@ export default function DataAdmin({ onRefreshed }: Props) {
     <div className="panel-body data-admin">
       <h3 className="data-admin-title">Data sources</h3>
       <p className="muted small">
-        The map reads static snapshots from <code>public/data/</code>. Nothing updates by itself – rebuild a source here when you want newer figures.
-        A rebuild is staged and only replaces the published snapshot once it passes the sanity checks, so the map keeps working meanwhile.
+        The map reads the snapshots in <code>public/data/</code> on this computer. Rebuild a source here when you want newer figures:
+        it only replaces the snapshot once it passes the sanity checks, so the map keeps working meanwhile.
       </p>
 
-      {!status.available ? (
-        <p className="data-notice small">
-          Refreshing is available when the app runs locally (<code>npm run dev</code> or <code>npm run preview</code>). Showing the status of the published snapshots.
-        </p>
-      ) : (
-        <div className="data-actions">
-          <button className="btn primary" disabled={!!job} onClick={() => run(['all'])}>Refresh all</button>
-          {job && <button className="btn" onClick={cancel}>Cancel</button>}
-          <label className="small muted data-force" title="Accept a snapshot even if it has far fewer features or an older production cut-off than the current one (build.mjs --force)">
-            <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> accept sanity-check failures
-          </label>
-        </div>
-      )}
+      <div className="data-actions">
+        <button className="btn primary" disabled={!!job} onClick={() => run(['all'])}>Refresh all</button>
+        {job && <button className="btn" onClick={cancel}>Cancel</button>}
+        <label className="small muted data-force" title="Accept a snapshot even if it has far fewer features or an older production cut-off than the current one (build.mjs --force)">
+          <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> accept sanity-check failures
+        </label>
+      </div>
       {error && <p className="data-error small">{error}</p>}
       {staleCount > 0 && !job && (
         <p className="small muted">{staleCount} {staleCount === 1 ? 'source is' : 'sources are'} older than its usual update interval.</p>

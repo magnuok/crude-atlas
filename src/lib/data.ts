@@ -1,5 +1,5 @@
 import { DATA_BASE } from '../config/regions';
-import { createLoader } from './loadCore.mjs';
+import { createLoader } from './loadCore.ts';
 import type { CompaniesFile, CountriesFile, CountryOutlineProps, DataManifest, FieldDetail, HistoryFile, Summary, TradeFile } from '../types';
 
 const load = createLoader();

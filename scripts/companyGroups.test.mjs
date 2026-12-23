@@ -1,7 +1,7 @@
 // node --test scripts/companyGroups.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupOf } from '../src/lib/companyGroups.mjs';
+import { groupOf } from '../shared/companyGroups.ts';
 
 const cases = {
   equinor: ['Equinor Energy AS', 'Equinor UK Limited', 'Equinor Canada', 'Equinor ASA', 'Statoil ASA'],

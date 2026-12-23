@@ -11,11 +11,10 @@
  *     start year, status, water depth), licences (operator).
  *   - Ownership: the DEA publishes operators only – licensee shares are taken from Global Energy Monitor
  *     where GEM has the field, otherwise the operator is shown with 100 %.
- *   - Pipelines: Global Energy Monitor (shared helper from fetch-gem.mjs).
+ *   - Pipelines: Global Energy Monitor (gemInfrastructure.mjs).
  *
  * Usage: node scripts/fetch-ens.mjs   (normally via scripts/build.mjs dk)
  */
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -25,7 +24,9 @@ import {
 import { readXlsx, zipEntries } from './xlsx.mjs';
 import { readShapefile, toWgs84, utmToWgs84 } from './shapefile.mjs';
 import { dissolve } from './fetch-boem.mjs';
-import { fieldName as gemFieldName, gemPipelines, gemUnits, parseOwners, splitCountries } from './fetch-gem.mjs';
+import { gemUnits } from './gemFeeds.mjs';
+import { gemPipelines } from './gemInfrastructure.mjs';
+import { fieldName as gemFieldName, parseOwners, splitCountries } from './gemText.mjs';
 import { nationalCountryNames } from './sources.mjs';
 
 const log = makeLog('ens');
@@ -89,6 +90,7 @@ const ALIASES = { 'SYD ARNE': 'SOUTH ARNE', 'TYRA SE': 'TYRA SOUTHEAST' };
 /** "South Arne - western part", "Halfdan (Igor area)", "Hejre - 1/06 part" → the field they belong to */
 const baseName = (s) => String(s ?? '').replace(/\s*-\s*.*part$/i, '').replace(/\s*\(.*area\)$/i, '').trim();
 const key = (s) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+/** @type {[RegExp, string][]} */
 const COMPANY_ALIASES = [[/TOTAL/i, 'TotalEnergies'], [/^BP\b/i, 'BP'], [/NOVA ?SEA|ORLEN/i, 'Orlen'], [/PERSEUS/i, 'Persefone'], [/NORECO/i, 'BlueNord'], [/INEOS/i, 'INEOS'], [/NORDS(Ø|O|OE)FONDEN/i, 'Nordsøfonden'], [/BLUENORD|NOREco/i, 'BlueNord'], [/WINTERSHALL|HARBOUR/i, 'Harbour Energy'], [/CROWN/i, 'Crown Energy']];
 const company = (s) => {
   const t = String(s ?? '').trim();

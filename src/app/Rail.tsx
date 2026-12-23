@@ -1,0 +1,69 @@
+import Logo from '../components/Logo';
+import { HistoryIcon, TourIcon } from '../components/icons';
+import { GearIcon, MOBILE_TABS, TABS, TAB_HINTS, TAB_ICONS, TAB_LABELS, type Tab } from './tabs';
+
+interface RailProps {
+  /** whether the panel shows this tab, or would when opened */
+  tabShown: (t: Tab) => boolean;
+  panelOpen: boolean;
+  /** a feature's fact box is open over the tab */
+  detailOpen: boolean;
+  historyShown: boolean;
+  settingsOpen: boolean;
+  tourReady: boolean;
+  onTab: (t: Tab) => void;
+  onTour: () => void;
+  onHistory: () => void;
+  onSettings: () => void;
+}
+
+/** Desktop: the bar of buttons along the left edge. */
+export function Rail({ tabShown, panelOpen, detailOpen, historyShown, settingsOpen, tourReady, onTab, onTour, onHistory, onSettings }: RailProps) {
+  const historyIsOn = historyShown && panelOpen && !detailOpen;
+  return (
+    <nav className="rail" aria-label="Main">
+      <button className="rail-logo" onClick={() => onTab('explore')} title="Crude Atlas – the world's oil & gas, on one map" aria-label="Crude Atlas">
+        <Logo size={30} />
+      </button>
+      {TABS.map((t) => {
+        const here = tabShown(t);
+        const on = panelOpen && here && !detailOpen;
+        return (
+          <button key={t} className={`rail-btn${on ? ' on' : ''}${here && panelOpen ? ' current' : ''}`} onClick={() => onTab(t)} title={TAB_HINTS[t]} aria-pressed={on}>
+            {TAB_ICONS[t]}
+            <span>{TAB_LABELS[t]}</span>
+          </button>
+        );
+      })}
+      <span className="rail-sep" aria-hidden />
+      <button className="rail-btn" onClick={onTour} disabled={!tourReady} title="Tour: the world's largest oil & gas basins, one after another (T)">
+        <TourIcon />
+        <span>Tour</span>
+      </button>
+      <button className={`rail-btn${historyIsOn ? ' on' : ''}`} onClick={onHistory} title="History: a century and a half of oil and gas, year by year" aria-pressed={historyIsOn}>
+        <HistoryIcon />
+        <span>History</span>
+      </button>
+      <button className={`rail-btn rail-bottom${settingsOpen ? ' on' : ''}`} onClick={onSettings} title="Settings, feedback and about the data" aria-expanded={settingsOpen}>
+        <GearIcon />
+        <span>Settings</span>
+      </button>
+    </nav>
+  );
+}
+
+/** Phones: the tabs at the head of the bottom sheet. */
+export function TabBar({ tabShown, onTab }: Pick<RailProps, 'tabShown' | 'onTab'>) {
+  return (
+    <div className="toolbar">
+      <div className="tabs" role="tablist">
+        {MOBILE_TABS.map((t) => (
+          <button key={t} role="tab" aria-selected={tabShown(t)} className={tabShown(t) ? 'on' : ''} onClick={() => onTab(t)} title={TAB_HINTS[t]}>
+            {TAB_ICONS[t]}
+            <span>{TAB_LABELS[t]}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

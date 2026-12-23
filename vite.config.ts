@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { dataAdmin } from './scripts/data-admin-plugin.mjs';
 import { headersFile } from './scripts/headers.mjs';
+import { DEFAULT_DATA } from './shared/previewData.mjs';
 
 // `base` can be overridden for GitHub Pages, e.g. BASE=/crude-atlas/ npm run build
 const base = process.env.BASE ?? '/';
@@ -12,11 +14,20 @@ const site = process.env.SITE_URL?.replace(/\/$/, '') ?? '';
 /** Cloudflare Web Analytics site token (public, cookie-free beacon) – only set for the production deploy */
 const beacon = process.env.CF_BEACON_TOKEN?.trim() ?? '';
 
+/** Without data of its own (npm run data:pull) the app reads the published data */
+if (!process.env.VITE_DATA_URL && !existsSync('public/data/manifest.json')) {
+  process.env.VITE_DATA_URL = DEFAULT_DATA;
+  console.log(`[data] no snapshots in public/data – using the published data at ${DEFAULT_DATA}`);
+}
+/** The bucket only answers http://localhost:5173 and :4173. From another port, or a phone, the app takes this way around (src/lib/dataRoot.ts) */
+const mirror = process.env.VITE_DATA_URL && { '/mirror/data': { target: process.env.VITE_DATA_URL, changeOrigin: true, rewrite: (p: string) => p.replace('/mirror/data', '') } };
+
 /** What the app needs from the start, but changes far less often than the app: files of their own, which stay in the browser's cache */
 const VENDORS = { react: /node_modules\/(react|react-dom|scheduler)\/|commonjsHelpers/, maplibre: /node_modules\/maplibre-gl\/.*\.js$/ };
 
 export default defineConfig({
   base,
+  server: { proxy: mirror || undefined },
   build: {
     chunkSizeWarningLimit: 1100, // MapLibre alone is about 1 MB
     rollupOptions: { output: { manualChunks: (id) => Object.entries(VENDORS).find(([, files]) => files.test(id))?.[0] } },

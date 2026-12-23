@@ -106,7 +106,7 @@ const ym = (i) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')
  * byOperator: Map<operator id, Map<month index, o.e. m3>>, wells: Set<WA number> }>, from FIRST_YEAR.
  * `operatorOf` maps a WA number to its operator id; `skip` (operator id → true) leaves wells out.
  */
-export function productionByArea(files, { operatorOf = () => null, skip = () => false } = {}) {
+export function productionByArea(files, { operatorOf = (_well) => /** @type {string | null} */ (null), skip = (_operator) => /** @type {boolean} */ (false) } = {}) {
   const areas = new Map();
   for (const buf of files) {
     const t = bcerCsv(buf);
@@ -238,7 +238,7 @@ async function outlines(log) {
 }
 
 /** Everything bcFields needs, read from the BCER's downloads and DataBC. */
-export async function bcProduction({ log } = {}) {
+export async function bcProduction({ log = null } = {}) {
   const drill = zipEntries(await cached(URLS.drill, log));
   const need = (name) => {
     const e = drill.get(name);

@@ -10,6 +10,7 @@
  * One build job runs at a time (build.mjs owns manifest.json); the app disables its buttons meanwhile.
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +94,8 @@ export function dataAdmin() {
   function install(server) {
     root = server.config.root;
     server.middlewares.use('/__data', async (req, res, next) => {
+      // the app shows the published data (vite.config.ts): nothing here to refresh
+      if (!existsSync(path.join(root, 'public/data/manifest.json'))) return next();
       const url = new URL(req.url ?? '/', 'http://localhost');
       try {
         if (req.method === 'GET' && url.pathname === '/status') return send(res, 200, await status());

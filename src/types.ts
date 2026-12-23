@@ -91,7 +91,7 @@ export interface WorldLayers {
 /** What the map shows: regional infrastructure, the global energy layers, or both on top of each other. */
 export type MapMode = 'regions' | 'world' | 'both';
 
-/** The app's main views – the chips under the search box (src/lib/lensCore.mjs). */
+/** The app's main views – the chips under the search box (shared/lensCore.ts). */
 export type Lens = 'oilgas' | 'energy' | 'emissions' | 'history';
 /** The switches of the Layers panel; several map layers can hang on one (Facilities = platforms, plants, subsea, glow). */
 export type Toggle = 'fields' | 'discoveries' | 'facilities' | 'pipelines' | 'wells' | 'licences' | 'ships' | 'flaring' | 'emissions' | 'countries' | 'flows';
@@ -150,9 +150,9 @@ export interface Company {
   operatedFields: number;
   fields: CompanyField[];
   yearly: { y: number; oe: number }[];
-  /** the last year its sources have reported in full (src/lib/yearsCore.mjs) */
+  /** the last year its sources have reported in full (src/lib/yearsCore.ts) */
   yearlyThrough?: number;
-  /** the names this company appears under in the sources (merged into one group, src/lib/companyGroups.mjs) */
+  /** the names this company appears under in the sources (merged into one group, shared/companyGroups.ts) */
   members?: string[];
 }
 export interface CompaniesFile {

@@ -1,11 +1,11 @@
 /**
  * The browse index (tiles/lookup/browse.json): one compact row per named field, discovery, facility of a
  * browsable type and pipeline of every region – what the Explore lists rank, filter by place and sort
- * (src/lib/browseCore.mjs). Loaded only when a list is opened, so it carries just what a list row shows.
+ * (shared/browseCore.ts). Loaded only when a list is opened, so it carries just what a list row shows.
  */
 import { basinOf } from './basins.mjs';
-import { groupOf } from '../src/lib/companyGroups.mjs';
-import { niceName } from '../src/lib/names.mjs';
+import { groupOf } from '../shared/companyGroups.ts';
+import { niceName } from '../shared/names.ts';
 
 /** Facility categories → the types of the Explore lists; other categories (subsea, compressors …) are not listed. */
 export const FACILITY_TYPE = { floater: 'ships', ship: 'ships', fixed: 'platforms', onshore: 'onshore', lng: 'lng', refinery: 'refinery', terminal: 'terminal', gasplant: 'gasplant' };

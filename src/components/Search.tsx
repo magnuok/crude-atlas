@@ -1,9 +1,9 @@
-import { niceName } from '../lib/names.mjs';
+import { niceName } from '../../shared/names.ts';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { REGIONS } from '../config/regions';
 import { countryName } from '../lib/countryNames';
 import { norm, type SearchEntry } from '../lib/search';
-import { byScore, matchRank, mergeNearby } from '../lib/searchCore.mjs';
+import { byScore, matchRank, mergeNearby } from '../lib/searchCore.ts';
 import type { BaseProps } from '../types';
 
 /** What a search result leads to. */

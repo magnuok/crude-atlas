@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SHORTCUTS, shortcutAction } from '../src/lib/shortcutsCore.mjs';
+import { SHORTCUTS, shortcutAction } from '../src/lib/shortcutsCore.ts';
 
 test('one key per action', () => {
   assert.equal(shortcutAction({ key: '/' }), 'search');

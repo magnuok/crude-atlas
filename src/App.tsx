@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import MapView from './map/MapView';
 import { clusteredView } from './map/layers';
-import { isOn, normalizeLens, resolveLayers, setToggle } from './lib/lensCore.mjs';
+import { isOn, resolveLayers, setToggle } from '../shared/lensCore.ts';
 import LayerControl from './components/LayerControl';
 import PlaceBar from './components/PlaceBar';
 import PlaceSummary from './components/PlaceSummary';
@@ -16,196 +16,74 @@ import AboutData from './components/AboutData';
 import LensChips from './components/LensChips';
 import MapLegend from './components/MapLegend';
 import MoreMenu from './components/MoreMenu';
-import { HistoryIcon, TourIcon } from './components/icons';
 import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
-import { queryFromParams, rowsOf, type BrowseFile, type BrowseQuery, type BrowseRow } from './lib/browseCore.mjs';
+import { queryFromParams, rowsOf, type BrowseQuery, type BrowseRow } from '../shared/browseCore.ts';
 import { useSwipeBack } from './lib/swipeBack';
-import { createUrlWriter, paramsFromState, shouldPush, stateFromParams, type NavState } from './lib/navCore.mjs';
-import { areaCountries, companiesInPlace, countryRatios, dataBasis, deviatingCountries, deviationText, isWorldView, metricsFor, officialProduction, placeLabel, placeRows, viewPlace, viewTotals, type Place } from './lib/placeCore.mjs';
-import { PANEL_W, RAIL_W, clampPanelWidth, isWidePanel } from './lib/panelCore.mjs';
+import { paramsFromState, type NavState } from './lib/navCore.ts';
+import { areaCountries, companiesInPlace, countryRatios, dataBasis, deviatingCountries, deviationText, isWorldView, metricsFor, officialProduction, placeLabel, placeRows, viewPlace, viewTotals, type Place } from '../shared/placeCore.ts';
+import { PANEL_W, RAIL_W, clampPanelWidth, isWidePanel } from './lib/panelCore.ts';
 import FullButton from './components/FullButton';
 import PanelResizer from './components/PanelResizer';
-import Logo from './components/Logo';
 import Nearby from './components/Nearby';
 import VesselDetail from './components/VesselDetail';
 import { VESSEL_LABELS, estimatePosition, useVessels } from './lib/ais';
 import Mine, { MineSwitch, type MineLive } from './components/Mine';
 import StarButton from './components/StarButton';
 import ShareButton from './components/ShareButton';
-import type { ShareTarget } from './lib/shareCore.mjs';
+import type { ShareTarget } from './lib/shareCore.ts';
 import { useMine } from './lib/mine';
-import type { SavedItem } from './lib/mineCore.mjs';
-import { niceName } from './lib/names.mjs';
-import { completeThrough } from './lib/yearsCore.mjs';
+import type { SavedItem } from './lib/mineCore.ts';
+import { niceName } from '../shared/names.ts';
 import Tour from './components/Tour';
 import Shortcuts from './components/Shortcuts';
 import PlaceReport from './components/PlaceReport';
-import { companyCountries, parseReportKey } from './lib/reportCore.mjs';
-import { savedEntry } from './lib/mineCore.mjs';
+import { companyCountries, parseReportKey } from './lib/reportCore.ts';
+import { savedEntry } from './lib/mineCore.ts';
 import StatusLine from './components/StatusLine';
-import { shortcutAction } from './lib/shortcutsCore.mjs';
+import { shortcutAction } from './lib/shortcutsCore.ts';
 import MapMenu, { type MenuPoint } from './components/MapMenu';
-import { formatLatLon, placeId } from './lib/mapMenuCore.mjs';
-import { TOUR_STEP_MS, largestBasins, stepTour, tourStops } from './lib/tourCore.mjs';
-import { compass as compassPoint, formatKm, useGeolocation, type NearbyItem } from './lib/nearby';
-import { useCompass } from './lib/compass';
-import { requestNotifications, useProximityAlerts } from './lib/proximity';
+import { formatLatLon, placeId } from './lib/mapMenuCore.ts';
+import { largestBasins } from './lib/tourCore.ts';
+import { type NearbyItem } from './lib/nearby';
 import { CompanyDetail, CompanyList } from './components/Companies';
-import { REGIONS, regionById, resolveDataBase } from './config/regions';
-import { HISTORY_EVENTS, HISTORY_EVENTS_BY_ID } from './config/historyEvents';
-import { FIRST_EVENT_YEAR, latestEventUpTo } from './lib/history';
+import { regionById } from './config/regions';
+import { HISTORY_EVENTS_BY_ID } from './config/historyEvents';
 import { useIsMobile } from './lib/useMobile';
 import { useSheet } from './lib/sheet';
-import { loadExtraSources, type ExtraSource } from './lib/extras';
 import { countryName, type CountryOption } from './lib/countryNames';
-import { loadBasins, loadBrowse, loadLookup, loadTileIndex, lookupFeature, tilesUrl, type TileIndex, type TileProblem } from './lib/tiles';
-import type { BasinsFile } from './map/basins';
-import { keepTrying, loadMap } from './lib/loadCore.mjs';
-import { loadSearchMain, loadSearchMore, searchEntry, type SearchEntry } from './lib/search';
-import { groupOf } from './lib/companyGroups.mjs';
+import { tilesUrl } from './lib/tiles';
+import { searchEntry, type SearchEntry } from './lib/search';
+import { groupOf } from '../shared/companyGroups.ts';
 import { fmt, msm3ToKboed } from './lib/format';
 import type { MapFocus } from './map/focus';
-import { invalidateData, loadCompanies, loadCountries, loadCountryOutlines, loadHistory, loadSummary } from './lib/data';
-import type { BaseProps, CompaniesFile, Company, CountriesFile, HistoryFile, HistoryState, LayerState, Lens, Summary, Toggle, ViewStats, WorldLayers } from './types';
+import { loadCountryOutlines } from './lib/data';
+import type { BaseProps, LayerState, Lens, Toggle, ViewStats, WorldLayers } from './types';
+import { bbox, coreBox, PHONE_WORLD, phonePortrait, ALL_REGION_IDS, REGION_SOURCES, regionOfId, startBounds, worldFly, type FlyTo } from './app/boxes';
+import { loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
+import { mergeCompanies } from './app/mergeCompanies';
+import ProximityToast from './app/ProximityToast';
+import { Rail, TabBar } from './app/Rail';
+import { LENS_TITLES, TAB_LABELS, type Tab } from './app/tabs';
+import { useLookups } from './app/useLookups';
+import { useBrowseFile, useCompanyFiles, useMapData } from './app/useMapData';
+import { useNearMe } from './app/useNearMe';
+import { usePlaceReport } from './app/usePlaceReport';
+import { useSearchIndex } from './app/useSearchIndex';
+import { useTimeline } from './app/useTimeline';
+import { useTour } from './app/useTour';
+import { useUrlState } from './app/useUrlState';
 
-const DEFAULT_LAYERS: LayerState = {
-  lens: 'oilgas',
-  extra: {},
-  // mode, visible, world.countries/flows and tankers.on are derived from lens + extra (resolveLayers)
-  mode: 'regions',
-  visible: {
-    density: true,
-    fields: true,
-    bubbles: true,
-    discoveries: true,
-    facilities: true,
-    downstream: false,
-    subsea: false,
-    flaring: false,
-    emissions: false,
-    pipelines: true,
-    wellbores: false,
-    licences: false,
-    grid: false,
-  },
-  fieldColor: 'hc',
-  showInactive: false,
-  basemap: 'light',
-  sources: {},
-  countries: [],
-  imagery: 'map',
-  minProductionKboed: 0,
-  minAreaKm2: 0,
-  hcFilter: 'all',
-  producingOnly: false,
-  world: { countries: true, flows: true, metric: 'balance', fuel: 'total', minFlowMtoe: 5 },
-  tankers: { on: true, cats: { shuttle: true, crude: true, lng: true, lpg: false, product: false }, tracks: false },
-};
-
-const WORLD_BBOX: [number, number, number, number] = [-170, -55, 180, 75];
-/**
- * A portrait phone cannot show the whole world: the map never zooms out further than the world's height, and
- * fitting WORLD_BBOX centred it on 0°, cut the Americas and filled the bottom with Antarctica. Phones start
- * a little closer, from the Americas to the Gulf, further north (a point with a zoom, as flyTo takes it).
- */
-const PHONE_WORLD = { center: [-32, 22] as [number, number], zoom: 0.45 };
-const phonePortrait = () => window.innerWidth <= 800 && window.innerHeight > window.innerWidth;
-const worldBbox = (): [number, number, number, number] =>
-  phonePortrait() ? [PHONE_WORLD.center[0], PHONE_WORLD.center[1], PHONE_WORLD.center[0], PHONE_WORLD.center[1]] : WORLD_BBOX;
-/** "Show the whole world" as a flyTo target */
-const worldFly = () => ({ bbox: worldBbox(), key: Date.now(), ...(phonePortrait() ? { zoom: PHONE_WORLD.zoom } : {}) });
-const ALL_REGION_IDS = REGIONS.filter((r) => r.available).map((r) => r.id);
-
-/** The panel's tabs; the Explore tab shows the panel of the lens that is on (Oil & gas, Energy & trade …). */
-type Tab = 'explore' | 'companies' | 'mine' | 'nearby' | 'more';
-/** Near me lives under Mine (Saved · Near me): it has no rail button of its own */
-const TABS: Tab[] = ['explore', 'companies', 'mine'];
-/** phones have no rail: settings, about the data and feedback get a tab of their own */
-const MOBILE_TABS: Tab[] = [...TABS, 'more'];
-const TAB_LABELS: Record<Tab, string> = { explore: 'Explore', companies: 'Companies', mine: 'Mine', nearby: 'Mine', more: 'More' };
-const TAB_HINTS: Record<Tab, string> = {
-  explore: 'What is in view – for the lens that is on',
-  companies: 'Who produces: companies ranked by production and reserves',
-  mine: 'Saved fields, companies, countries, tankers and places – and what is near you',
-  nearby: 'What is near your current location',
-  more: 'Tour, history, theme, about the data, feedback',
-};
-/** Panel title of the Explore tab per lens */
-const LENS_TITLES: Record<Lens, string> = { oilgas: 'Explore', energy: 'Energy & trade', emissions: 'Emissions', history: 'History' };
 /** Panel shown over the current tab – on phones – the map layers. */
 type Overlay = 'layers';
 /** what pick() is told about a feature it has not loaded yet: a search entry, its box when known */
 type PickEntry = Omit<SearchEntry, 'bbox'> & { bbox?: SearchEntry['bbox'] };
-const svg = (d: React.ReactNode) => (
-  <svg className="tab-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>
-);
-const TAB_ICONS: Record<Tab, React.ReactNode> = {
-  explore: svg(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>),
-  nearby: svg(<><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>),
-  mine: svg(<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />),
-  companies: svg(<><rect x="4" y="3" width="10" height="18" rx="1" /><path d="M14 9h6v12h-6M7 7h4M7 11h4M7 15h4" /></>),
-  more: svg(<><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></>),
-};
 /** room the Tour's caption takes at the bottom of a phone's screen (px) */
 const TOUR_CAPTION_H = 200;
-const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const GearIcon = () => svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>);
+/** ISO3 → the ISO2 the infrastructure data uses, where the country names differ between the two sources */
+const ISO3_EXCEPTIONS: Record<string, string> = { GBR: 'UK', CIV: 'CI', COG: 'CG', MMR: 'MM', TUR: 'TR', BIH: 'BA', TTO: 'TT' };
 /** What a saved feature is, in Mine */
 const KIND_NAMES: Record<string, string> = { field: 'Field', discovery: 'Discovery', facility: 'Facility', pipeline: 'Pipeline', wellbore: 'Wellbore', licence: 'Licence', flare: 'Gas flaring site', emission: 'Emission site' };
-/** How long playback lingers on a year that has a storyline event (ms) */
-const EVENT_HOLD_MS = 2500;
-
-/**
- * Layer choices from the last visit (the user's changes to the lenses, filters, theme). The app always starts on
- * Oil & gas unless a link names another lens; prefs from before lenses (no `extra`) start without changes.
- */
-function loadLayerPrefs(lens: Lens): LayerState {
-  try {
-    const s = JSON.parse(localStorage.getItem('ogm.layers') ?? 'null');
-    if (s) return { ...DEFAULT_LAYERS, ...s, lens, extra: s.extra && typeof s.extra === 'object' ? s.extra : {}, visible: { ...DEFAULT_LAYERS.visible, ...s.visible }, world: { ...DEFAULT_LAYERS.world, ...s.world }, tankers: { ...DEFAULT_LAYERS.tankers, ...s.tankers, cats: { ...DEFAULT_LAYERS.tankers.cats, ...s.tankers?.cats } }, sources: { ...s.sources }, countries: Array.isArray(s.countries) ? s.countries : [] };
-  } catch {
-    /* ignore */
-  }
-  return { ...DEFAULT_LAYERS, lens };
-}
-
-/** The lens a link asks for: ?lens=, or the older ?country= / ?tab=countries (World energy) and ?year= (History). */
-function startLens(params: URLSearchParams): Lens {
-  if (params.get('lens')) return normalizeLens(params.get('lens'));
-  if (params.get('country') || params.get('tab') === 'countries') return 'energy';
-  if (params.get('year') || params.get('tab') === 'history') return 'history';
-  return 'oilgas';
-}
-
-/** The switch a feature belongs to – turned on when the feature is opened from search, Near me or a list. */
-function toggleOf(kind: string): Toggle {
-  switch (kind) {
-    case 'field': return 'fields';
-    case 'discovery': return 'discoveries';
-    case 'pipeline': return 'pipelines';
-    case 'wellbore': return 'wells';
-    case 'flare': return 'flaring';
-    case 'emission': return 'emissions';
-    case 'licence': return 'licences';
-    case 'vessel': return 'ships';
-    default: return 'facilities';
-  }
-}
-
-/** Region of a feature id ("no-field-43506" → "no"); OGIM / flaring ids carry no region. */
-const regionOfId = (id: string) => {
-  const r = id.split('-')[0];
-  return ALL_REGION_IDS.includes(r) ? r : null;
-};
-
-/** Where the map starts without a #map= position: old ?region= links frame those regions, else the world. */
-function startBounds(params: URLSearchParams): [number, number, number, number] {
-  const requested = (params.get('region') ?? '').split(',').filter((id) => ALL_REGION_IDS.includes(id));
-  if (!requested.length) return worldBbox();
-  return requested.map((id) => regionById(id).bbox).reduce((b, r) => [Math.min(b[0], r[0]), Math.min(b[1], r[1]), Math.max(b[2], r[2]), Math.max(b[3], r[3])]);
-}
-
 export default function App() {
   const params = new URLSearchParams(location.search);
   const [initialBounds] = useState(() => startBounds(params));
@@ -215,12 +93,7 @@ export default function App() {
   const lens = layers.lens;
   /** Turn one switch on or off (kept as a change to the lens default). */
   const setLayerOn = useCallback((t: Toggle, on: boolean) => setLayers((l) => (isOn(l.lens, l.extra, t) === on ? l : { ...l, extra: setToggle(l.lens, l.extra, t, on) })), []);
-  /** summary.json of every region – small, loaded at start (region statistics, country filter) */
-  const [summaries, setSummaries] = useState<Record<string, Summary>>({});
-  /** companies.json per region – loaded when the Companies tab or a company is opened */
-  const [companyFiles, setCompanyFiles] = useState<Record<string, CompaniesFile> | null>(null);
-  const [countryData, setCountryData] = useState<CountriesFile | null>(null);
-  const [countryDataError, setCountryDataError] = useState<string | null>(null);
+  const { dataVersion, refresh, extraSources, summaries, tileIndex, tileProblem, basins, countryData, countryDataError } = useMapData();
   const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse') || params.get('where') || params.get('stats'));
   const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' || params.get('tab') === 'mine' ? (params.get('tab') as Tab) : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
@@ -263,17 +136,15 @@ export default function App() {
   /** country in focus on the map – the place, when it is a country: its infrastructure in colour, the rest dimmed */
   const focusCountry = place.where.startsWith('c:') ? place.where.slice(2) : null;
   const [selectedId, setSelectedId] = useState<string | null>(() => params.get('id'));
-  const [flyTo, setFlyTo] = useState<{ bbox: [number, number, number, number]; key: number; zoom?: number; instant?: boolean } | null>(null);
-  const [historyData, setHistoryData] = useState<HistoryFile | null>(null);
-  const [historyError, setHistoryError] = useState<string | null>(null);
-  const [hist, setHist] = useState<HistoryState>(() => ({
-    year: Number(params.get('year')) || FIRST_EVENT_YEAR,
-    fuel: 'oil',
-    eventId: null,
-    playing: false,
-    speed: 2,
-    follow: true,
-  }));
+  const [flyTo, setFlyTo] = useState<FlyTo | null>(null);
+  const historyOn = lens === 'history';
+  const { historyData, historyError, reloadHistory, hist, setHist, patchHist, activeEvent, timelineFrom, timelineTo } = useTimeline({
+    historyOn,
+    wanted: historyOn || reportKey?.kind === 'country',
+    startYear: Number(params.get('year')),
+    setFlyTo,
+    onPlay: () => setSelectedId(null),
+  });
   const [hover, setHover] = useState<{ name: string; sub: string; x: number; y: number } | null>(null);
   const [view, setView] = useState<ViewStats | null>(null);
   const viewRef = useRef(view);
@@ -283,12 +154,21 @@ export default function App() {
   const mobile = useIsMobile();
   /** what the user saved (Mine), on this device */
   const mine = useMine();
+  const { fill: fillMine } = mine;
   const minesHas = (kind: SavedItem['kind']) => mine.items.some((x) => x.kind === kind);
-  /** the Tour: which stop, playing or paused; null when not touring. ?tour starts it once the basins are in. */
-  const [tour, setTour] = useState<{ i: number; playing: boolean } | null>(null);
-  const tourOnLoad = useRef(params.has('tour'));
-  const historyOn = lens === 'history';
-  const touring = !!tour;
+  /** the tour is about the basins: Oil & gas with the fields on, and no company, country or selection in the way */
+  const clearForTour = useCallback(() => {
+    setLayersOpenDesktop(false);
+    setMenuOpen(false);
+    setHover(null);
+    setLayers((l) => ({ ...l, lens: 'oilgas', extra: setToggle('oilgas', l.extra, 'fields', true) }));
+    setHist((h) => (h.playing ? { ...h, playing: false } : h));
+    setSelectedId(null);
+    setCompanyId(null);
+    setPlaceState({ where: 'world' });
+  }, [setHist]);
+  /** ?tour starts it once the basins are in */
+  const { tour, touring, stops, startTour, endTour, step: stepTo, togglePlaying } = useTour({ basins, onLoad: params.has('tour'), onStart: clearForTour, setFlyTo });
   /** the map menu (right-click / long press), where it was opened */
   const [mapMenu, setMapMenu] = useState<MenuPoint | null>(null);
   const closeMapMenu = useCallback(() => setMapMenu(null), []);
@@ -325,13 +205,6 @@ export default function App() {
   const full = fullWanted && canFull;
   useEffect(() => { if (fullWanted && !canFull) setFull(false); }, [fullWanted, canFull]);
   const wide = !mobile && (full || isWidePanel(panelW));
-  /** Bumped when a data snapshot was rebuilt from Settings – everything derived from public/data reloads. */
-  const [dataVersion, setDataVersion] = useState(0);
-  // supplementary layer sources from the manifest; the user can switch each one off (layers.sources)
-  const [extraSources, setExtraSources] = useState<ExtraSource[]>([]);
-  useEffect(() => {
-    loadExtraSources().then(setExtraSources).catch(() => setExtraSources([]));
-  }, [dataVersion]);
   const activeExtras = useMemo(() => extraSources.filter((e) => layers.sources[e.id] !== false), [extraSources, layers.sources]);
   const disabledSources = useMemo(() => extraSources.filter((e) => layers.sources[e.id] === false).map((e) => e.id), [extraSources, layers.sources]);
 
@@ -349,112 +222,15 @@ export default function App() {
     return { names: layers.countries.map((c) => countryOptions.find((o) => o.code === c)?.name ?? countryName(c)) };
   }, [layers.countries, countryOptions]);
 
-  // vector tiles + lookup files (scripts/build-tiles.mjs); the version is part of every URL
-  const [tileIndex, setTileIndex] = useState<TileIndex | null>(null);
-  const [basins, setBasins] = useState<BasinsFile | null>(null);
-  useEffect(() => {
-    if (tileIndex) return keepTrying(() => loadBasins(tileIndex), { done: setBasins });
-  }, [tileIndex]);
-  const [tileProblem, setTileProblem] = useState<TileProblem | null>(null);
-  useEffect(() => {
-    loadTileIndex().then((t) => {
-      const ok = typeof t !== 'string';
-      setTileIndex(ok ? t : null);
-      setTileProblem(ok ? null : t);
-    });
-  }, [dataVersion]);
-  // no data: look again now and then, and as soon as the connection is back
-  useEffect(() => {
-    if (tileProblem !== 'unreachable') return;
-    let busy = false;
-    const again = async () => {
-      if (busy) return;
-      busy = true;
-      if (await resolveDataBase() && typeof (await loadTileIndex()) !== 'string') window.location.reload();
-      busy = false;
-    };
-    const t = window.setInterval(again, 15000);
-    window.addEventListener('online', again);
-    return () => { window.clearInterval(t); window.removeEventListener('online', again); };
-  }, [tileProblem]);
-  const index = useRef(new Map<string, GeoJSON.Feature>());
-  const [indexVersion, setIndexVersion] = useState(0);
-  const pendingFly = useRef<string | null>(selectedId);
-  /** props of the feature last clicked on the map / picked in search – shown until the lookup with all properties is in */
-  const clicked = useRef<BaseProps | null>(null);
-
-  // --- lookups: full properties of the features of a region, fetched when one of them is opened --------
-  const loadedLookups = useRef(new Set<string>());
-  /** Rejects when a file did not come and is worth another try; the ones that came are in use. */
-  const ensureLookups = useCallback(async (regions: string[], wells = false) => {
-    if (!tileIndex) return;
-    const loaded = loadedLookups.current;
-    const wanted = regions.flatMap((r) => [r, ...(wells ? [`${r}.wells`] : [])]).filter((k) => !loaded.has(k) && k in tileIndex.lookupBytes);
-    if (!wanted.length) return;
-    const { loaded: lists, error } = await loadMap(wanted, (k) => loadLookup(tileIndex, k.replace(/\.wells$/, ''), k.endsWith('.wells')));
-    if (loadedLookups.current !== loaded) return; // another data version meanwhile
-    // someone else may have asked for the same file and been first
-    const fresh = Object.entries(lists).filter(([k]) => !loaded.has(k));
-    if (fresh.length) {
-      for (const [k, list] of fresh) {
-        loaded.add(k);
-        for (const rec of list) index.current.set(rec.p.id, lookupFeature(rec));
-      }
-      setIndexVersion((v) => v + 1);
-      if (pendingFly.current && index.current.has(pendingFly.current)) {
-        const f = index.current.get(pendingFly.current)!;
-        pendingFly.current = null;
-        // a shared link jumps straight there; later picks fly
-        setFlyTo({ bbox: bbox(f.geometry), key: Date.now(), instant: !viewRef.current });
-      }
-    }
-    if (error) throw error;
-  }, [tileIndex]);
-  useEffect(() => {
-    loadedLookups.current = new Set();
-    index.current.clear();
-  }, [tileIndex]);
-  // the selected feature's region (OGIM / flaring ids: from the clicked props or the search index)
-  useEffect(() => {
-    if (!selectedId || !tileIndex) return;
-    const well = selectedId.includes('-wellbore-');
-    const direct = (clicked.current?.id === selectedId && typeof clicked.current.region === 'string' ? clicked.current.region : null) ?? regionOfId(selectedId);
-    return keepTrying(async () => {
-      const region = direct ?? (await searchEntry(tileIndex, selectedId))?.region;
-      if (region) await ensureLookups([region], well);
-    });
-  }, [selectedId, tileIndex, ensureLookups]);
+  const { index, indexVersion, pendingFly, clicked, ensureLookups } = useLookups({ tileIndex, selectedId, viewRef, setFlyTo });
 
   // --- global search index --------------------------------------------------------------------------
-  const [searchEntries, setSearchEntries] = useState<SearchEntry[]>([]);
-  const [searchMoreLoading, setSearchMoreLoading] = useState(false);
-  const searchEntriesRef = useRef(searchEntries);
-  searchEntriesRef.current = searchEntries;
-  /** the search box has been used */
-  const [searchWanted, setSearchWanted] = useState(false);
-  useEffect(() => {
-    if (!searchWanted || !tileIndex) return;
-    let active = true;
-    setSearchMoreLoading(true);
-    const stop = keepTrying(async () => {
-      const main = await loadSearchMain(tileIndex);
-      if (active) setSearchEntries(main);
-      return [...main, ...(await loadSearchMore(tileIndex))];
-    }, {
-      done: (all) => { setSearchEntries(all); setSearchMoreLoading(false); },
-      failed: (_, again) => { if (!again) setSearchMoreLoading(false); },
-    });
-    return () => { active = false; stop(); };
-  }, [searchWanted, tileIndex]);
+  const { entries: searchEntries, entriesRef: searchEntriesRef, loadingMore: searchMoreLoading, want: wantSearch } = useSearchIndex(tileIndex);
   const wells = useMemo(
     () => (mapLayers.visible.wellbores ? [...index.current.values()].map((f) => f.properties as BaseProps).filter((p) => p.kind === 'wellbore') : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [indexVersion, mapLayers.visible.wellbores],
   );
-
-  useEffect(() => {
-    return keepLoadingRegions(loadSummary, setSummaries);
-  }, [dataVersion]);
 
   /** the map shows only some countries (Layers → Filters) */
   const filtered = layers.countries.length > 0;
@@ -462,24 +238,15 @@ export default function App() {
   const worldInView = !!view && !filtered && !companyId && !focusCountry && isWorldView(view.bounds);
   const worldOfficial = useMemo(() => (countryData?.world ? officialProduction(countryData.world, countryData.world) : null), [countryData]);
   const viewOfficial = worldInView ? worldOfficial : null;
-  // the browse index (tiles/lookup/browse.json): loaded the first time a list needs it
-  const [browseFile, setBrowseFile] = useState<BrowseFile | 'missing' | null>(null);
   // the summary needs it for any place; Companies for a place that is not the world (equity of the fields in it)
   // the status line counts the panel's own rows: what the tiles hold depends on the zoom, and never adds up to quite the same
   const statusWantsRows = !!view && !historyOn && !touring && !(worldInView && (viewOfficial || !countryData && !countryDataError));
   const browseWanted = statusWantsRows || full || !!browseList || !!report || snapWanted || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
-  useEffect(() => {
-    if (!browseWanted || !tileIndex || browseFile) return;
-    return keepTrying(() => loadBrowse(tileIndex), { done: (f) => setBrowseFile(f ?? 'missing'), failed: (_, again) => { if (!again) setBrowseFile('missing'); } });
-  }, [browseWanted, tileIndex, browseFile]);
-  useEffect(() => setBrowseFile(null), [tileIndex]);
+  const browseFile = useBrowseFile(tileIndex, browseWanted);
 
   // company files (equity per field) are only needed for the Companies tab
   const companiesWanted = tab === 'companies' || !!companyId || browseList?.what === 'companies' || (tab === 'mine' && minesHas('company'));
-  useEffect(() => {
-    if (!companiesWanted) return;
-    return keepLoadingRegions(loadCompanies, setCompanyFiles);
-  }, [dataVersion, companiesWanted]);
+  const companyFiles = useCompanyFiles(companiesWanted, dataVersion);
   const allCompanies = useMemo(() => (companyFiles ? mergeCompanies(Object.values(companyFiles)) : null), [companyFiles]);
 
   // --- The place: its fields, name and data basis ---------------------------------------------------
@@ -506,15 +273,6 @@ export default function App() {
     const src = regionById(r).sourceShort;
     return src && src !== 'Global Energy Monitor' && summaries[r] ? { region: r, label: `Production history and reserves (${src})` } : null;
   }, [place.where, placeRegions, summaries]);
-  // links from before company groups name a legal entity (?company=equinor-energy-as): go to its group
-  useEffect(() => {
-    if (!companyId || !companyFiles || !allCompanies || allCompanies.companies.some((c) => c.id === companyId)) return;
-    const entity = Object.values(companyFiles).flatMap((f) => f.companies).find((c) => c.id === companyId);
-    if (!entity) return;
-    // the same page under its group's name: in place of the history entry
-    replaceNext.current = true;
-    setCompanyId(groupOf(entity.name).id);
-  }, [companyId, companyFiles, allCompanies]);
   /** the companies with their numbers in the place (the world: their totals) */
   const companiesRanked = useMemo(() => {
     if (!allCompanies) return null;
@@ -523,22 +281,10 @@ export default function App() {
     return placeFields ? companiesInPlace(allCompanies.companies, placeFields) : null;
   }, [allCompanies, place.where, placeFields, browseFile]);
 
-  useEffect(() => {
-    return keepTrying(loadCountries, {
-      done: (data) => { setCountryData(data); setCountryDataError(null); },
-      failed: (error, again) => {
-        console.error('Unable to load country energy data', error);
-        setCountryData(null);
-        setCountryDataError(`Country energy data could not be loaded. ${again ? 'Trying again …' : 'Refresh the data snapshot and try again.'}`);
-      },
-    });
-  }, [dataVersion]);
-
   const onDataRefreshed = useCallback((sources: string[]) => {
-    invalidateData();
-    if (sources.includes('history')) setHistoryData(null);
-    setDataVersion((v) => v + 1);
-  }, []);
+    refresh();
+    if (sources.includes('history')) reloadHistory();
+  }, [refresh, reloadHistory]);
 
   useEffect(() => {
     try {
@@ -548,85 +294,35 @@ export default function App() {
     }
   }, [layers]);
 
-  // The panel in the URL, so it can be shared (the camera is in #map=), and its pages in the browser's history:
-  // a new page is pushed, so the system's back, the browser's back and the panel's "←" all go back to it; a change
-  // within a page (sort, place, a map click from one feature to the next) replaces.
   const navState: NavState = {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
     focus: null, country: countryCode, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full,
   };
-  const navRef = useRef(navState);
-  navRef.current = navState;
-  const prevNav = useRef<NavState | null>(null);
-  /** the next change was a click on the map (feature → feature replaces) */
-  const lastPickFromMap = useRef(false);
-  /** the next change restores or goes back to a page: replace, never push */
-  const replaceNext = useRef(false);
-  /** history writes that cannot fail the app, a run of replaces (the timeline's years) coalesced */
-  const [urlWriter] = useState(() =>
-    createUrlWriter(history, {
-      // the map writes its camera into #map= by itself – a delayed write keeps the current one
-      freshen: (url) => {
-        const u = new URL(url, location.href);
-        u.hash = location.hash;
-        return u;
-      },
-    }),
-  );
+  const { goBack, replaceNext, lastPickFromMap } = useUrlState(navState, (s) => {
+    setTab(s.tab);
+    setLayers((l) => (l.lens === s.lens ? l : { ...l, lens: s.lens as Lens }));
+    setPlaceState((p) => (p.where === s.where ? p : s.where === 'view' && viewRef.current ? viewPlace(viewRef.current.bounds, filteredRef.current) : { where: s.where }));
+    setBrowse(s.browse);
+    setSelectedId(s.id);
+    setCompanyId(s.company);
+    setAboutOpen(s.about);
+    setCountryCode(s.country);
+    setOverviewRegion(s.stats ?? null);
+    setReport(s.report ?? null);
+    setFull(!!s.full);
+    if (s.year != null) setHist((h) => ({ ...h, year: s.year as number, playing: false }));
+    if (s.id || s.company || s.browse || s.stats || s.tab !== 'explore') setPanelOpenDesktop(true);
+  });
+
+  // links from before company groups name a legal entity (?company=equinor-energy-as): go to its group
   useEffect(() => {
-    const u = new URL(location.href);
-    u.search = new URLSearchParams(paramsFromState(navState)).toString();
-    const st = history.state as { ca?: boolean; depth?: number } | null;
-    const depth = st?.ca && typeof st.depth === 'number' ? st.depth : 0;
-    const prev = prevNav.current;
-    if (prev && !replaceNext.current && u.search !== location.search && shouldPush(prev, navState, { fromMap: lastPickFromMap.current })) {
-      urlWriter.push({ ca: true, depth: depth + 1 }, u);
-    } else urlWriter.replace({ ca: true, depth }, u);
-    prevNav.current = navState;
-    replaceNext.current = false;
-    lastPickFromMap.current = false;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, companyId, place.where, countryCode, tab, lens, navState.year, aboutOpen, browse, overviewRegion, report, full]);
-  // the browser's back and forward: the page the URL names (the map stays where it is)
-  useEffect(() => {
-    const onPop = () => {
-      // a replace still waiting belongs to the entry the browser has left
-      urlWriter.cancel();
-      const s = stateFromParams(new URLSearchParams(location.search), navRef.current);
-      replaceNext.current = true;
-      // a popstate that changes nothing leaves no effect run to clear the mark
-      requestAnimationFrame(() => { replaceNext.current = false; });
-      setTab(s.tab);
-      setLayers((l) => (l.lens === s.lens ? l : { ...l, lens: s.lens as Lens }));
-      setPlaceState((p) => (p.where === s.where ? p : s.where === 'view' && viewRef.current ? viewPlace(viewRef.current.bounds, filteredRef.current) : { where: s.where }));
-      setBrowse(s.browse);
-      setSelectedId(s.id);
-      setCompanyId(s.company);
-      setAboutOpen(s.about);
-      setCountryCode(s.country);
-      setOverviewRegion(s.stats ?? null);
-      setReport(s.report ?? null);
-      setFull(!!s.full);
-      if (s.year != null) setHist((h) => ({ ...h, year: s.year as number, playing: false }));
-      if (s.id || s.company || s.browse || s.stats || s.tab !== 'explore') setPanelOpenDesktop(true);
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-  /**
-   * A panel "←": back in the browser's history when the page came from this visit; on the page a link opened,
-   * `parent` (what "←" did before), in place of the link's entry so the system's back still leaves the site.
-   */
-  const goBack = useCallback((parent: () => void) => {
-    const st = history.state as { ca?: boolean; depth?: number } | null;
-    if (st?.ca && (st.depth ?? 0) > 0) {
-      urlWriter.flush();
-      history.back();
-      return;
-    }
+    if (!companyId || !companyFiles || !allCompanies || allCompanies.companies.some((c) => c.id === companyId)) return;
+    const entity = Object.values(companyFiles).flatMap((f) => f.companies).find((c) => c.id === companyId);
+    if (!entity) return;
+    // the same page under its group's name: in place of the history entry
     replaceNext.current = true;
-    parent();
-  }, []);
+    setCompanyId(groupOf(entity.name).id);
+  }, [companyId, companyFiles, allCompanies, replaceNext]);
 
   // --- Full page ----------------------------------------------------------------
   /** the page (URL) the full page was opened from: back to it when nothing else changed since */
@@ -647,26 +343,6 @@ export default function App() {
   };
 
   // --- History timeline -------------------------------------------------------
-  useEffect(() => {
-    // the timeline, or a country report's production history
-    if ((!historyOn && reportKey?.kind !== 'country') || historyData) return;
-    return keepTrying(loadHistory, {
-      done: (data) => {
-        setHistoryData(data);
-        setHistoryError(null);
-        // first time the timeline opens: the story is global, so start from the whole world
-        if (historyOn) setFlyTo(worldFly());
-      },
-      failed: (error, again) => {
-        console.error('Unable to load history data', error);
-        setHistoryError(`Historical production data could not be loaded. ${again ? 'Trying again …' : 'Run `npm run fetch:history` and try again.'}`);
-      },
-    });
-  }, [historyOn, historyData, reportKey?.kind]);
-  const timelineFrom = Math.min(FIRST_EVENT_YEAR, historyData?.from ?? FIRST_EVENT_YEAR);
-  const timelineTo = historyData?.to ?? new Date().getFullYear();
-  const patchHist = useCallback((patch: Partial<HistoryState>) => setHist((h) => ({ ...h, ...patch })), []);
-  const activeEvent = (hist.eventId ? HISTORY_EVENTS_BY_ID.get(hist.eventId) : undefined) ?? latestEventUpTo(hist.year);
   /** Jump the timeline to an event, show its story and fly there. */
   const pickEvent = useCallback((id: string) => {
     const e = HISTORY_EVENTS_BY_ID.get(id);
@@ -677,103 +353,10 @@ export default function App() {
     setPanelOpen(true);
     limitSheet('half');
     setFlyTo({ bbox: [e.lon, e.lat, e.lon, e.lat], key: Date.now(), zoom: e.zoom ?? 4.5 });
-  }, [setPanelOpen, limitSheet]);
-  // playback: one year per tick, lingering on years with a storyline event (and flying there when following)
-  const histRef = useRef(hist);
-  histRef.current = hist;
-  useEffect(() => {
-    if (!historyOn || !hist.playing) return;
-    // the story card should be visible while the story plays
-    setSelectedId(null);
-    let timer = 0;
-    const tick = () => {
-      const h = histRef.current;
-      if (h.year >= timelineTo) {
-        setHist((x) => ({ ...x, playing: false }));
-        return;
-      }
-      const year = h.year + 1;
-      const event = HISTORY_EVENTS.find((e) => e.year === year);
-      if (event && h.follow) setFlyTo({ bbox: [event.lon, event.lat, event.lon, event.lat], key: Date.now(), zoom: event.zoom ?? 4.5 });
-      setHist((x) => ({ ...x, year, eventId: event?.id ?? null }));
-      timer = window.setTimeout(tick, 1000 / h.speed + (event ? EVENT_HOLD_MS : 0));
-    };
-    timer = window.setTimeout(tick, 1000 / hist.speed);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyOn, hist.playing, timelineTo]);
-  useEffect(() => {
-    if (!historyOn) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('input, select, textarea, button, a')) return;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        const step = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1);
-        setHist((h) => ({ ...h, year: Math.min(timelineTo, Math.max(timelineFrom, h.year + step)), eventId: null, playing: false }));
-        e.preventDefault();
-      } else if (e.key === ' ') {
-        setHist((h) => ({ ...h, playing: !h.playing }));
-        e.preventDefault();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [historyOn, timelineFrom, timelineTo]);
+  }, [setPanelOpen, limitSheet, setHist]);
   // --- Tour ----------------------------------------------------------------------------------------
-  const stops = useMemo(() => (basins ? tourStops(basins.basins, { world: worldBbox() }) : []), [basins]);
   /** the empty search box: fly to one of the largest basins */
   const jumps = useMemo(() => (basins ? largestBasins(basins.basins, 8) : []), [basins]);
-  const startTour = useCallback(() => {
-    if (stops.length < 2) return;
-    setLayersOpenDesktop(false);
-    setMenuOpen(false);
-    setHover(null);
-    // the tour is about the basins: Oil & gas with the fields on, and no company, country or selection in the way
-    setLayers((l) => ({ ...l, lens: 'oilgas', extra: setToggle('oilgas', l.extra, 'fields', true) }));
-    setHist((h) => (h.playing ? { ...h, playing: false } : h));
-    setSelectedId(null);
-    setCompanyId(null);
-    setPlaceState({ where: 'world' });
-    setTour({ i: 0, playing: true });
-  }, [stops.length]);
-  const endTour = useCallback(() => {
-    setTour(null);
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    if (tourOnLoad.current && stops.length >= 2) {
-      tourOnLoad.current = false;
-      startTour();
-    }
-  }, [stops.length, startTour]);
-  // fly to the stop: the whole world first, then each basin
-  useEffect(() => {
-    if (!tour) return;
-    const stop = stops[tour.i];
-    if (!stop) return;
-    if (stop.world) setFlyTo({ ...worldFly(), instant: reducedMotion() });
-    else setFlyTo({ bbox: stop.bbox, key: Date.now(), instant: reducedMotion() });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tour?.i, touring]);
-  useEffect(() => {
-    if (!tour?.playing || stops.length < 2) return;
-    const t = window.setTimeout(() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x)), TOUR_STEP_MS);
-    return () => window.clearTimeout(t);
-  }, [tour?.i, tour?.playing, stops.length]);
-  useEffect(() => {
-    if (!touring) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') endTour();
-      else if (e.key === 'ArrowRight') setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x));
-      else if (e.key === 'ArrowLeft') setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, -1) } : x));
-      else if (e.key === ' ') {
-        e.preventDefault();
-        setTour((x) => (x ? { ...x, playing: !x.playing } : x));
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [touring, endTour, stops.length]);
-
   const openTab = (next: Tab) => {
     // Explore is about today: it leaves the timeline, which has a button of its own
     if (next === 'explore' && historyOn) setLens('oilgas');
@@ -797,7 +380,7 @@ export default function App() {
       setPlaceState({ where: 'world' });
     } else setHist((h) => (h.playing ? { ...h, playing: false } : h));
     if (next !== lens && ((next === 'history' && historyData) || next === 'energy')) setFlyTo(worldFly());
-  }, [lens, historyData]);
+  }, [lens, historyData, setHist]);
   /** History shows in the Explore panel but has its own button in the rail; on phones it is under More. */
   const historyShown = historyOn && tab === 'explore';
   const tabShown = (t: Tab) => (historyShown ? mobile && t === 'more' : tab === t || (t === 'mine' && tab === 'nearby'));
@@ -834,7 +417,7 @@ export default function App() {
     lastPickFromMap.current = true;
     setSelectedId(p?.id ?? null);
     if (p) setPanelOpen(true);
-  }, [setPanelOpen]);
+  }, [setPanelOpen, clicked, lastPickFromMap]);
 
   /** Infrastructure opened while its switch is off: to the lens it belongs to, rather than one more change on top of a lens about something else. */
   const showLayerOf = useCallback((kind: string, well = false) => {
@@ -854,7 +437,7 @@ export default function App() {
     // a point (a field's bubble, a platform): close enough to see it among its neighbours
     if (box) setFlyTo({ bbox: box, key: Date.now(), zoom: box[0] === box[2] && box[1] === box[3] ? (f ? 11 : 8) : undefined });
     else pendingFly.current = id;
-  }, [setPanelOpen, limitSheet]);
+  }, [setPanelOpen, limitSheet, clicked, index, pendingFly]);
 
   const rankById = new Map((allCompanies?.companies ?? []).map((c, i) => [c.id, i] as const));
   const company = companyId ? allCompanies?.companies.find((c) => c.id === companyId) ?? null : null;
@@ -881,47 +464,14 @@ export default function App() {
   );
 
   // --- Near me ------------------------------------------------------------------
-  const geo = useGeolocation();
-  const compass = useCompass();
-  const [alertKm, setAlertKmState] = useState(() => {
-    try { return Number(localStorage.getItem('ogm.alertKm')) || 0; } catch { return 0; }
+  const { geo, compass, alertKm, setAlertKm, nearPromptDismissed, dismissNearPrompt, proximity, nearbyRadius, setNearbyRadius, centerOnMe, startLocating } = useNearMe({
+    dataVersion,
+    limitSheet,
+    setFlyTo,
+    // near me is about infrastructure: from Energy & trade or the timeline back to Oil & gas
+    onFirstFix: () => setLayers((l) => (l.lens === 'energy' || l.lens === 'history' ? { ...l, lens: 'oilgas' } : l)),
   });
-  const setAlertKm = useCallback((km: number) => {
-    setAlertKmState(km);
-    try { localStorage.setItem('ogm.alertKm', String(km)); } catch { /* ignore */ }
-    if (km > 0) void requestNotifications();
-  }, []);
-  const [nearPromptDismissed, setNearPromptDismissed] = useState(() => {
-    try { return localStorage.getItem('ogm.nearPrompt') === 'off'; } catch { return false; }
-  });
-  const dismissNearPrompt = useCallback(() => {
-    setNearPromptDismissed(true);
-    try { localStorage.setItem('ogm.nearPrompt', 'off'); } catch { /* ignore */ }
-  }, []);
-  const proximity = useProximityAlerts(geo.status === 'off' ? null : geo.location, alertKm, dataVersion);
   const toggleImagery = useCallback(() => setLayers((l) => ({ ...l, imagery: l.imagery === 'satellite' ? 'map' : 'satellite' })), []);
-  /** fly to the first fix after the user asked for their location */
-  const centerOnFix = useRef(false);
-  const [nearbyRadius, setNearbyRadiusState] = useState(() => {
-    try { return Number(localStorage.getItem('ogm.nearbyRadius')) || 50; } catch { return 50; }
-  });
-  /** Centre on the user with the whole search circle in view. */
-  const centerOnMe = useCallback((km = nearbyRadius) => {
-    const loc = geo.location;
-    if (!loc) return;
-    limitSheet('half');
-    setFlyTo({ bbox: circleBbox(loc.lon, loc.lat, km), key: Date.now() });
-  }, [geo.location, nearbyRadius, limitSheet]);
-  /** Changing the radius also zooms the map so the whole circle is in view. */
-  const setNearbyRadius = useCallback((km: number) => {
-    setNearbyRadiusState(km);
-    try { localStorage.setItem('ogm.nearbyRadius', String(km)); } catch { /* ignore */ }
-    centerOnMe(km);
-  }, [centerOnMe]);
-  const startLocating = useCallback(() => {
-    centerOnFix.current = true;
-    geo.start();
-  }, [geo.start]);
   /** Map button: start tracking, or (when already tracking) re-centre; either way show the Near me list. */
   const onLocate = useCallback(() => {
     setTab('nearby');
@@ -933,14 +483,6 @@ export default function App() {
       if (geo.status === 'on') centerOnMe();
     } else startLocating();
   }, [geo.status, centerOnMe, startLocating, setPanelOpen]);
-  useEffect(() => {
-    if (!geo.location || !centerOnFix.current) return;
-    centerOnFix.current = false;
-    // near me is about infrastructure: from Energy & trade or the timeline back to Oil & gas
-    setLayers((l) => (l.lens === 'energy' || l.lens === 'history' ? { ...l, lens: 'oilgas' } : l));
-    centerOnMe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [geo.location]);
   const pickNearby = useCallback(
     (item: NearbyItem) => {
       const need = toggleOf(item.kind);
@@ -949,7 +491,7 @@ export default function App() {
       clicked.current = { ...item.props, region: item.region }; // shown at once; the lookup with all properties follows
       pick(item.id);
     },
-    [pick, setLayerOn],
+    [pick, setLayerOn, clicked],
   );
 
   // a saved tanker on Mine needs its latest position even with the Tankers layer off
@@ -985,10 +527,10 @@ export default function App() {
   useEffect(() => {
     if (!snapWanted || !allFieldRows) return;
     // a copy: the update runs after the set is cleared
-    mine.fill(new Set(snapsWaiting.current), (id) => fieldOe12.get(id));
+    fillMine(new Set(snapsWaiting.current), (id) => fieldOe12.get(id));
     snapsWaiting.current.clear();
     setSnapWanted(false);
-  }, [snapWanted, allFieldRows, fieldOe12, mine.fill]);
+  }, [snapWanted, allFieldRows, fieldOe12, fillMine]);
   const featureStar = (p: BaseProps) => {
     const f = index.current.get(p.id);
     const snap = p.kind === 'field' ? fieldOe12.get(p.id) : undefined;
@@ -1143,7 +685,7 @@ export default function App() {
       if (box) setFlyTo({ bbox: box, key: Date.now() });
       else flyToCountry(iso3);
     },
-    [setPanelOpen, limitSheet, flyToCountry, iso2ByIso3, countryOptions, pickCountry],
+    [setPanelOpen, limitSheet, flyToCountry, iso2ByIso3, countryOptions, pickCountry, searchEntriesRef],
   );
   const flyRegion = useCallback((id: string) => {
     limitSheet('half');
@@ -1175,7 +717,7 @@ export default function App() {
       const b = basins?.basins.find((x) => x.id === where.slice(2));
       if (b) setFlyTo({ bbox: b.bbox, key: Date.now() });
     }
-  }, [browseFile, basins, limitSheet]);
+  }, [browseFile, basins, limitSheet, searchEntriesRef]);
   // a list link with a place but no #map= position (typed by hand): to the place once its data is in
   const placeOnLoad = useRef(!/map=/.test(location.hash) && /^[cb]:/.test(place.where) ? place.where : null);
   useEffect(() => {
@@ -1191,27 +733,7 @@ export default function App() {
     if (where.startsWith('c:') || where.startsWith('b:')) showPlace(where);
   }, [showPlace]);
   // --- Country report ----------------------------------------------------------------------------
-  /** the report's place: a country's or a basin's rows */
-  const inReport = useCallback((f: BrowseRow) => (reportKey?.kind === 'basin' ? f.basin === reportKey.id : f.country === reportKey?.id), [reportKey?.kind, reportKey?.id]);
-  const reportFields = useMemo(() => (reportKey && allFieldRows ? allFieldRows.filter(inReport) : null), [reportKey, allFieldRows, inReport]);
-  const reportDiscoveries = useMemo(() => (reportKey && browseFile && browseFile !== 'missing' ? rowsOf(browseFile, 'discoveries').filter(inReport) : []), [reportKey, browseFile, inReport]);
-  const reportBasis = useMemo(() => {
-    if (!reportFields) return '';
-    const regions = [...new Set(reportFields.filter((f) => Number(f.oe12) > 0).map((f) => String(f.region ?? '')).filter(Boolean))];
-    return regions.length ? dataBasis(regions, REGION_SOURCES).text : '';
-  }, [reportFields]);
-  const reportOfficial = useMemo(() => {
-    if (reportKey?.kind !== 'country' || !countryData) return null;
-    return officialProduction(countryData.countries.find((c) => iso2ByIso3.get(c.code) === reportKey.id), countryData.world);
-  }, [reportKey?.kind, reportKey?.id, countryData, iso2ByIso3]);
-  /** the report's production history: undefined while loading, null when the file has no series for it */
-  const reportHistory = useMemo(() => {
-    if (reportKey?.kind !== 'country') return null;
-    if (historyError) return null;
-    if (!historyData || !countryData) return undefined;
-    const iso3 = [...iso2ByIso3].find(([, v]) => v === reportKey.id)?.[0];
-    return (iso3 && historyData.countries.find((c) => c.code === iso3)) || null;
-  }, [reportKey?.kind, reportKey?.id, historyData, historyError, countryData, iso2ByIso3]);
+  const { reportFields, reportDiscoveries, reportBasis, reportOfficial, reportHistory } = usePlaceReport({ reportKey, allFieldRows, browseFile, countryData, historyData, historyError, iso2ByIso3 });
   /** Open the report of a country (ISO2) or a basin (b:<id>). */
   const openReport = useCallback((key: string) => {
     setMapMenu(null);
@@ -1239,7 +761,7 @@ export default function App() {
       setPanelOpen(true);
       flyRegion(p.id);
     }
-  }, [pick, pickCompany, focusOnCountry, flyRegion, setPanelOpen]);
+  }, [pick, pickCompany, focusOnCountry, flyRegion, setPanelOpen, showLayerOf]);
 
   const selectedRegion = selected && typeof selected.region === 'string' ? selected.region : (selectedId && regionOfId(selectedId)) || 'no';
 
@@ -1311,7 +833,6 @@ export default function App() {
     enabled: mobile && sheet.snap !== 'peek' && !!panelParent && !overlay,
     onBack: () => { if (panelParent) goBack(panelParent); },
   });
-  const overlayShown = false;
   const placeBar = (
     <PlaceBar
       place={place}
@@ -1410,34 +931,18 @@ export default function App() {
       )}
 
       {!mobile && (
-        <nav className="rail" aria-label="Main">
-          <button className="rail-logo" onClick={() => railTab('explore')} title="Crude Atlas – the world's oil & gas, on one map" aria-label="Crude Atlas">
-            <Logo size={30} />
-          </button>
-          {TABS.map((t) => {
-            const here = tabShown(t);
-            const on = panelOpen && here && !overlayShown && !selected;
-            return (
-              <button key={t} className={`rail-btn${on ? ' on' : ''}${here && panelOpen ? ' current' : ''}`} onClick={() => railTab(t)} title={TAB_HINTS[t]} aria-pressed={on}>
-                {TAB_ICONS[t]}
-                <span>{TAB_LABELS[t]}</span>
-              </button>
-            );
-          })}
-          <span className="rail-sep" aria-hidden />
-          <button className="rail-btn" onClick={startTour} disabled={stops.length < 2} title="Tour: the world's largest oil & gas basins, one after another (T)">
-            <TourIcon />
-            <span>Tour</span>
-          </button>
-          <button className={`rail-btn${historyShown && panelOpen && !overlayShown && !selected ? ' on' : ''}`} onClick={openHistory} title="History: a century and a half of oil and gas, year by year" aria-pressed={historyShown && panelOpen && !overlayShown && !selected}>
-            <HistoryIcon />
-            <span>History</span>
-          </button>
-          <button className={`rail-btn rail-bottom${menuOpen ? ' on' : ''}`} onClick={toggleSettings} title="Settings, feedback and about the data" aria-expanded={menuOpen}>
-            <GearIcon />
-            <span>Settings</span>
-          </button>
-        </nav>
+        <Rail
+          tabShown={tabShown}
+          panelOpen={panelOpen}
+          detailOpen={!!selected}
+          historyShown={historyShown}
+          settingsOpen={menuOpen}
+          tourReady={stops.length >= 2}
+          onTab={railTab}
+          onTour={startTour}
+          onHistory={openHistory}
+          onSettings={toggleSettings}
+        />
       )}
 
       <div className="topbar">
@@ -1453,7 +958,7 @@ export default function App() {
           jumps={jumps}
           onJump={(j) => { setBrowse(null); setPlace(`b:${j.id}`); }}
           onFocus={() => {
-            setSearchWanted(true);
+            wantSearch();
             if (mapLayers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true).catch(() => undefined);
           }}
         />
@@ -1490,22 +995,13 @@ export default function App() {
         )}
       </div>
 
-      <aside className={`sidebar ${panelOpen ? 'open' : 'closed'}${selected ? ' has-detail' : ''}${overlayShown ? ' has-overlay' : ''}`} aria-hidden={!panelOpen}>
+      <aside className={`sidebar ${panelOpen ? 'open' : 'closed'}${selected ? ' has-detail' : ''}`} aria-hidden={!panelOpen}>
         {mobile ? (
           <>
             <div className="sheet-handle" {...sheet.handleProps} role="button" aria-label="Resize panel" title="Drag or tap to resize">
               <span />
             </div>
-            <div className="toolbar">
-              <div className="tabs" role="tablist">
-                {MOBILE_TABS.map((t) => (
-                  <button key={t} role="tab" aria-selected={tabShown(t) && !overlayShown} className={tabShown(t) && !overlayShown ? 'on' : ''} onClick={() => openTab(t)} title={TAB_HINTS[t]}>
-                    {TAB_ICONS[t]}
-                    <span>{TAB_LABELS[t]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <TabBar tabShown={tabShown} onTab={openTab} />
           </>
         ) : (
           panelTitle && (
@@ -1714,31 +1210,7 @@ export default function App() {
         />
       )}
 
-      {proximity.alert && (
-        <div className={`proximity-toast${proximity.alert.initial ? ' initial' : ''}`} role="status" key={proximity.alert.key}>
-          <div className="proximity-text">
-            {proximity.alert.initial ? (
-              <>
-                <b>Alerts on</b> · {proximity.alert.more + 1} field{proximity.alert.more ? 's' : ''}/platform{proximity.alert.more ? 's' : ''} already within {alertKm} km – you'll be told about new ones.
-              </>
-            ) : (
-              <>
-                {proximity.alert.item.inside ? 'You are above ' : 'Approaching '}
-                <b>{proximity.alert.item.name}</b>
-                {!proximity.alert.item.inside && ` · ${formatKm(proximity.alert.item.km)} ${proximity.alert.item.bearing != null ? compassPoint(proximity.alert.item.bearing) : ''}`}
-                <div className="muted small">
-                  {proximity.alert.item.detail}
-                  {proximity.alert.more ? ` · +${proximity.alert.more} more` : ''}
-                </div>
-              </>
-            )}
-          </div>
-          {!proximity.alert.initial && (
-            <button className="btn small primary" onClick={() => { pickNearby(proximity.alert!.item); proximity.dismiss(); }}>Show</button>
-          )}
-          <button className="proximity-close" onClick={proximity.dismiss} aria-label="Dismiss">✕</button>
-        </div>
-      )}
+      {proximity.alert && <ProximityToast alert={proximity.alert} alertKm={alertKm} onShow={(item) => { pickNearby(item); proximity.dismiss(); }} onDismiss={proximity.dismiss} />}
 
       {/* over the map while touring: a click or tap anywhere ends the tour, and the map can't be dragged off course */}
       {tour && <div className="tour-catcher" onClick={endTour} aria-hidden />}
@@ -1748,9 +1220,9 @@ export default function App() {
           index={tour.i}
           count={stops.length}
           playing={tour.playing}
-          onPrev={() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, -1) } : x))}
-          onNext={() => setTour((x) => (x ? { ...x, i: stepTour(x.i, stops.length, 1) } : x))}
-          onPlay={() => setTour((x) => (x ? { ...x, playing: !x.playing } : x))}
+          onPrev={() => stepTo(-1)}
+          onNext={() => stepTo(1)}
+          onPlay={togglePlaying}
           onExit={endTour}
           onReport={stops[tour.i].world ? undefined : () => { const id = stops[tour.i].id; endTour(); openReport(`b:${id}`); }}
         />
@@ -1799,102 +1271,7 @@ export default function App() {
   );
 }
 
-function bbox(g: GeoJSON.Geometry): [number, number, number, number] {
-  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-  const walk = (c: unknown): void => {
-    if (Array.isArray(c) && typeof c[0] === 'number') {
-      const [x, y] = c as number[];
-      if (x < w) w = x;
-      if (x > e) e = x;
-      if (y < s) s = y;
-      if (y > n) n = y;
-    } else if (Array.isArray(c)) c.forEach(walk);
-  };
-  if (g.type === 'GeometryCollection') g.geometries.forEach((x) => walk('coordinates' in x ? x.coordinates : []));
-  else walk(g.coordinates);
-  return [w, s, e, n];
-}
-
-/**
- * The companies of several regions as one list, with every company merged into its group: "Equinor Energy
- * AS", "Equinor UK Limited" and "Equinor Canada" become one "Equinor". A field held by two members of a
- * group counts once, with their shares added.
- */
-function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
-  const merged = new Map<string, Company & { byField: Map<string, Company['fields'][number]>; years: Map<number, number>; cutoffs: string[] }>();
-  for (const file of files) {
-    for (const company of file.companies) {
-      const g = groupOf(company.name);
-      if (!g.id) continue;
-      let m = merged.get(g.id);
-      if (!m) {
-        m = { id: g.id, name: g.name, short: g.name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], members: [], byField: new Map(), years: new Map(), cutoffs: [] };
-        merged.set(g.id, m);
-      }
-      m.cutoffs.push(file.cutoff);
-      m.equity12 += company.equity12;
-      m.operated12 += company.operated12;
-      m.remainingNet += company.remainingNet;
-      if (!m.members!.includes(company.name)) m.members!.push(company.name);
-      for (const row of company.yearly) m.years.set(row.y, (m.years.get(row.y) ?? 0) + row.oe);
-      for (const f of company.fields) {
-        const prev = m.byField.get(f.id);
-        m.byField.set(f.id, prev ? { ...prev, share: Math.min(100, prev.share + f.share), operator: prev.operator || f.operator } : { ...f });
-      }
-    }
-  }
-  const companies: Company[] = [...merged.values()].map(({ byField, years, cutoffs, ...c }) => {
-    const fields = [...byField.values()].sort((a, b) => b.oe12 * b.share - a.oe12 * a.share);
-    return {
-      ...c,
-      fields,
-      operatedFields: fields.filter((f) => f.operator).length,
-      yearly: [...years.entries()].sort((a, b) => a[0] - b[0]).map(([y, oe]) => ({ y, oe })),
-      yearlyThrough: completeThrough(cutoffs),
-    };
-  });
-  return {
-    cutoff: [...new Set(files.map((file) => file.cutoff))].join(' / '),
-    note: [...new Set(files.map((file) => file.note))].join(' '),
-    companies: companies.sort((a, b) => b.equity12 - a.equity12),
-  };
-}
-
-/** The box around most of `boxes` – the outer 3 % on each side left out, so a far-off outlier doesn't count. */
-/** Region id → the short name of its source (Sodir, NSTA …), for the place's data line. */
-const REGION_SOURCES: Record<string, string> = Object.fromEntries(ALL_REGION_IDS.map((id) => [id, regionById(id).sourceShort ?? id]));
-
-function coreBox(boxes: [number, number, number, number][]): [number, number, number, number] | null {
-  if (!boxes.length) return null;
-  const q = (i: number, p: number) => {
-    const v = boxes.map((b) => b[i]).sort((a, b) => a - b);
-    return v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))];
-  };
-  return [q(0, 0.03), q(1, 0.03), q(2, 0.97), q(3, 0.97)];
-}
-
-/** ISO3 → the ISO2 the infrastructure data uses, where the country names differ between the two sources */
-const ISO3_EXCEPTIONS: Record<string, string> = { GBR: 'UK', CIV: 'CI', COG: 'CG', MMR: 'MM', TUR: 'TR', BIH: 'BA', TTO: 'TT' };
-
 /** "1.4 Mboe/d" / "85 kboe/d" */
 function fmtKboed(v: number): string {
   return v >= 1000 ? `${fmt(v / 1000, 1)} Mboe/d` : `${fmt(v, 0)} kboe/d`;
-}
-
-/** Bounding box of a circle of `km` around a point. */
-function circleBbox(lon: number, lat: number, km: number): [number, number, number, number] {
-  const dLat = km / 110.574;
-  const dLon = km / (111.32 * Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
-  return [lon - dLon, lat - dLat, lon + dLon, lat + dLat];
-}
-
-/** Loads a file of every region and keeps asking for those that did not come; `use` gets what there is so far. Returns the stop function. */
-function keepLoadingRegions<T>(load: (region: string) => Promise<T>, use: (files: Record<string, T>) => void): () => void {
-  let active = true;
-  const stop = keepTrying(async () => {
-    const { loaded, error } = await loadMap(ALL_REGION_IDS, load);
-    if (active) use(loaded);
-    if (error) throw error;
-  });
-  return () => { active = false; stop(); };
 }

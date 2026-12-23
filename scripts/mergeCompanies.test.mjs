@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mergeCompanies } from '../src/app/mergeCompanies.ts';
+
+const company = (name, over = {}) => ({ id: name, name, short: name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], ...over });
+const file = (companies, over = {}) => ({ cutoff: '2025-12', note: 'n', companies, ...over });
+
+test('the companies of a group become one, over the regions, with their volumes added', () => {
+  const { companies } = mergeCompanies([
+    file([company('Equinor Energy AS', { equity12: 5, yearly: [{ y: 2024, oe: 5 }] })]),
+    file([company('Equinor UK Limited', { equity12: 2, yearly: [{ y: 2024, oe: 2 }, { y: 2023, oe: 1 }] }), company('Shell Something', { equity12: 9 })]),
+  ]);
+  const equinor = companies.find((c) => c.name === 'Equinor');
+  assert.equal(equinor.equity12, 7);
+  assert.deepEqual(equinor.members, ['Equinor Energy AS', 'Equinor UK Limited']);
+  assert.deepEqual(equinor.yearly, [{ y: 2023, oe: 1 }, { y: 2024, oe: 7 }]);
+  assert.ok(companies[0].equity12 >= companies[1].equity12, 'largest first');
+});
+
+test('a field held by two members of a group counts once, with their shares added', () => {
+  const f = (share, operator) => ({ id: 'no-field-1', name: 'F', share, operator, oe12: 1 });
+  const { companies } = mergeCompanies([file([company('Equinor Energy AS', { fields: [f(40, false)] }), company('Equinor ASA', { fields: [f(20, true)] })])]);
+  assert.equal(companies.length, 1);
+  assert.equal(companies[0].fields.length, 1);
+  assert.equal(companies[0].fields[0].share, 60);
+  assert.equal(companies[0].operatedFields, 1);
+});

@@ -89,7 +89,7 @@ export function eitiBlocks(rows) {
 
 /** All of a country's EITI project production rows (cached in .cache/eiti; when the database cannot be read the cache
  * is used, else the snapshot committed in scripts/data/eiti). */
-export async function eitiProduction(country, { log } = {}) {
+export async function eitiProduction(country, { log = null } = {}) {
   await mkdir(CACHE, { recursive: true });
   const file = path.join(CACHE, `${country.toLowerCase().replace(/[^a-z]+/g, '-')}.json`);
   let rows;

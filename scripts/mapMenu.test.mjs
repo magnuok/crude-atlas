@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatLatLon, clampMenu, placeId } from '../src/lib/mapMenuCore.mjs';
+import { formatLatLon, clampMenu, placeId } from '../src/lib/mapMenuCore.ts';
 
 test('formatLatLon names the hemispheres', () => {
   assert.equal(formatLatLon(59.61751, 5.50312), '59.6175° N, 5.5031° E');

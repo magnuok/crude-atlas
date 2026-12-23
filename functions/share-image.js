@@ -7,7 +7,7 @@
  *    roads and place names (the raster tiles want an API key; attribution in the picture)
  *  - on top: our own vector tiles (tiles/atlas.pmtiles of the current data version, read with range requests):
  *    fields, pipelines, production bubbles and platforms, the shared feature highlighted
- *  - the drawing is SVG (src/lib/ogCore.mjs), turned into a PNG by resvg (WebAssembly), with Inter from
+ *  - the drawing is SVG (shared/ogCore.mjs), turned into a PNG by resvg (WebAssembly), with Inter from
  *    /share/ (static files of the site)
  *
  * A picture takes ~0.2–0.3 s of CPU, more than the Workers Free plan's 10 ms – it needs Workers Paid. Each one is
@@ -20,12 +20,12 @@ import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
-import { cacheKey, previewTarget } from '../src/lib/previewCore.mjs';
-import { resolveTarget, versionOf } from '../src/lib/previewData.mjs';
+import { cacheKey, previewTarget } from '../shared/previewCore.mjs';
+import { resolveTarget, versionOf } from '../shared/previewData.mjs';
 import {
   ATLAS_MAX_ZOOM, COLORS, H, POINT_ZOOM, W, composeSvg, countryBbox, drawBasemap, drawFeatures, fitZoom, marker,
   companyBubbles, outlinePath, placeLabels, shipMarker, tilesFor, toImage, viewOf,
-} from '../src/lib/ogCore.mjs';
+} from '../shared/ogCore.mjs';
 
 const WEEK = 7 * 24 * 3600;
 /** the style that names the current CARTO vector tiles (the same one the app loads) */
@@ -236,7 +236,7 @@ export async function onRequestGet(context) {
     console.error('share-image', url.search, e?.stack ?? e);
   }
   if (!png) return fallback();
-  const res = new Response(png, {
+  const res = new Response(/** @type {any} */ (png), {
     headers: {
       'content-type': 'image/png',
       'cache-control': `public, max-age=${WEEK}`,

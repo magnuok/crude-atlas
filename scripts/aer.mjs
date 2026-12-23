@@ -190,14 +190,14 @@ async function workbook(url, log) {
   return readXls(await readFile(file));
 }
 
-const mergeMonthly = (lists, key) => {
+const mergeMonthly = (lists) => {
   const by = new Map();
   for (const list of lists) for (const x of list) by.set(`${x.y}-${x.m}`, x); // later lists (newer workbooks) win
   return [...by.values()].sort((a, b) => a.y - b.y || a.m - b.m);
 };
 
 /** Mines (ST39) and in-situ schemes (ST53) of the current and the previous year, months merged. */
-export async function oilSands({ log } = {}) {
+export async function oilSands({ log = null } = {}) {
   const st39Links = await workbookLinks(PAGES.st39, /ST39(-\d{4})?\.xls$/);
   const st53Links = await workbookLinks(PAGES.st53, /ST53_(Current|\d{4})(-12)?\.xls$/);
   const thisYear = new Date().getUTCFullYear();

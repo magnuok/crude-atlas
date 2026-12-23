@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { statusParts } from '../lib/statusCore.mjs';
+import { statusParts } from '../lib/statusCore.ts';
 
 interface Props {
   /** null: not counted yet */

@@ -107,7 +107,7 @@ async function workbook(link, log) {
 }
 
 /** Every oil and gas row of every year: { oil: rows[], gas: rows[], years } (rows as anhSheet gives them). */
-export async function anhProduction({ log } = {}) {
+export async function anhProduction({ log = null } = {}) {
   const links = workbookLinks(await fetchText(PAGE));
   if (!links.some((l) => l.kind === 'oil') || !links.some((l) => l.kind === 'gas')) throw new Error(`ANH: no production workbooks found on ${PAGE} – page changed?`);
   const out = { oil: [], gas: [], years: { oil: [], gas: [] } };

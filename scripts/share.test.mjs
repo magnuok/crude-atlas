@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shareParams, shareUrl, shareTitle } from '../src/lib/shareCore.mjs';
-import { stateFromParams } from '../src/lib/navCore.mjs';
+import { shareParams, shareUrl, shareTitle } from '../src/lib/shareCore.ts';
+import { stateFromParams } from '../src/lib/navCore.ts';
 
 const base = 'https://crudeatlas.app/';
 const fallback = { tab: 'explore', lens: 'oilgas', where: 'world', browse: null, id: null, company: null, about: false, focus: null, country: null, year: null };

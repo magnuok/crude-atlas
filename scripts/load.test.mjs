@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLoader, fetchRetry, isTransient, keepTrying, loadMap } from '../src/lib/loadCore.mjs';
+import { createLoader, fetchRetry, isTransient, keepTrying, loadMap } from '../src/lib/loadCore.ts';
 
 const json = (v, status = 200) => new Response(JSON.stringify(v), { status });
 /** a fetch that answers with `answers` in turn (an Error is thrown), and counts its calls */

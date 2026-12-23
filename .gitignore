@@ -4,11 +4,6 @@ dist
 .build
 .DS_Store
 *.log
-# vector tiles + lookups – built from public/data by scripts/build-tiles.mjs
-public/data/tiles
-public/data/.tiles-*
-# data check report – written by scripts/check-data.mjs, published with the data version
-public/data/check.json
-# live AIS positions – written by scripts/fetch-ais.mjs, published to R2 by .github/workflows/ais.yml
-public/data/ais
+# the data: published in Cloudflare R2, fetched with npm run data:pull (docs/DEPLOY.md)
+/public/data
 .wrangler

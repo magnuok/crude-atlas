@@ -17,7 +17,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Search box at the top of the map** – fields, platforms, plants, pipelines, licences, flare sites, **companies**,
   **countries** and data regions of the whole world in one list (↑/↓ + Enter work). It reads a slim global search
   index (`tiles/lookup/search.json` + `search-more.json`, ~0.4 + 0.9 MB gzipped, fetched when the box gets focus);
-  ranking in `src/lib/searchCore.mjs`, `node --test scripts/search.test.mjs`.
+  ranking in `src/lib/searchCore.ts`, `node --test scripts/search.test.mjs`.
 * **Chips under the search box**: Oil / Gas / Producing filters and the most used layers (fields – outlines and
   production bubbles together –, platforms, pipelines, gas flaring, wells) one tap away; everything else is under **Layers** (top right).
 * **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *Mine* and, on
@@ -28,7 +28,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   the window – a company profile, a field, a pipeline, a list; for a country or basin it is their report. Two columns
   where there is room; *Show map*, `F` or Esc goes back. `?full=1` keeps it in the link. The panel's right edge can
   also be dragged wider or narrower (arrow keys work too, a double click resets it, the width is remembered); dragged
-  across the map it becomes the full page (`src/lib/panelCore.mjs`, `node --test scripts/panel.test.mjs`).
+  across the map it becomes the full page (`src/lib/panelCore.ts`, `node --test scripts/panel.test.mjs`).
 * **Selected pipeline**: a pipeline clicked on the map or picked from a list is drawn thick with a contrasting edge and
   a glow, the other pipelines fade, and from a list the map flies out to show the whole of it.
 * **Mine (★)**: a ☆ in every fact box, a tanker's, a company profile and the country chip keeps it on this device
@@ -37,12 +37,12 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Share**: next to ☆ in every fact box, a tanker's, a company profile, a country or basin report and the country
   chip. It makes a short link that opens just that thing for anyone – `?id=<feature id>` (a tanker: `?id=ais-<mmsi>`),
   `?company=<id>`, `?report=NO` / `?report=b:permian`, `?where=c:NO`; the app flies there by itself, so no camera is
-  needed. On a phone or tablet it opens the system's share sheet, elsewhere it copies the link (`src/lib/shareCore.mjs`,
+  needed. On a phone or tablet it opens the system's share sheet, elsewhere it copies the link (`src/lib/shareCore.ts`,
   `node --test scripts/share.test.mjs`).
   Pasted into Slack, Teams, Messages, LinkedIn and the like, the link shows the name and key figures of what it opens
   (*Johan Sverdrup – oil field, Norway · 665 kboe/d …*) and a map picture of it: Cloudflare Pages Functions
-  (`functions/index.js` and `functions/share-image.js`, words in `src/lib/previewCore.mjs`, the picture in
-  `src/lib/ogCore.mjs`, `node --test scripts/preview.test.mjs scripts/og.test.mjs`) – docs/DEPLOY.md step 6e.
+  (`functions/index.js` and `functions/share-image.js`, words in `shared/previewCore.mjs`, the picture in
+  `shared/ogCore.mjs`, `node --test scripts/preview.test.mjs scripts/og.test.mjs`) – docs/DEPLOY.md step 6e.
 * **Tour**: everything but the map is hidden and it flies from the whole world through the 12 largest producing
   basins, west to east, 9 s each, with a caption (production, fields, countries, largest fields). ‹ ❚❚ ›, full screen,
   Esc or a click ends it. It switches to Oil & gas (with the fields on) and drops a company or country in focus. `?tour` starts it – for a screen on a wall.
@@ -51,9 +51,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Emissions figures**: with the whole world in view they are the totals of the data (`totals` in `tiles/index.json`,
   added up by `build-tiles.mjs`); in a part of the map they are the sources drawn there, marked *larger sources* until
   all are in the tiles (zoom 7). Data published before the totals shows *larger sources* for the world too
-  (`src/lib/emissionsCore.mjs`, `node --test scripts/emissions.test.mjs`).
+  (`shared/emissionsCore.ts`, `node --test scripts/emissions.test.mjs`).
 * **Unfinished years**: a year still being reported is left out of yearly volumes and of a company's history, with a
-  note under the chart; kboe/d keeps it, as an average of the months so far (`src/lib/yearsCore.mjs`,
+  note under the chart; kboe/d keeps it, as an average of the months so far (`src/lib/yearsCore.ts`,
   `node --test scripts/years.test.mjs`).
 * **Keyboard**: `/` search · `E` Explore · `C` Companies · `M` Mine · `L` Layers · `T` Tour · `F` full page · `?` the list (also under
   Settings). Tab reaches every list row (`RowButton`) and layer switch. The empty search box offers *Jump to* the eight largest basins (the basin becomes Explore's place).
@@ -152,11 +152,17 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 ## Run
 ```bash
 npm install
-npm run dev        # builds the vector tiles first if public/data/tiles is missing (~30 s)
+npm run dev        # shows the published data (data.crudeatlas.app): nothing to download first
 ```
+To work on the data itself – a source, the vector tiles, the offline copy – fetch it first (17 MB, no keys needed):
+```bash
+npm run data:pull  # the snapshots of the live version → public/data (not in git)
+npm run dev        # now shows public/data; builds its vector tiles first if they are missing (~30 s)
+```
+Delete `public/data` to go back to the published data.
 
 ## How the app loads data (built for phones)
-The snapshots in `public/data/<region>/` are the source of truth, but the app does not download them.
+The snapshots in `public/data/<region>/` (`npm run data:pull`) are the source of truth, but the app does not download them.
 `scripts/build-tiles.mjs` turns them, plus the layer sources in `public/data/extra/`, into:
 
 | File | What | When the app fetches it |
@@ -193,13 +199,13 @@ sums (Explore, region totals, hub bubbles, company equity) so they are not count
 then on the fill carries the production (stronger = more) and nothing covers the outline. Fields without an outline
 (about a third of the output: Greater Burgan, Qurna West …) keep the circle. Parts of another field (`sub`) get no
 production circle: a faint fill, or a dot where they have no outline, and their name from zoom 9. With a company in focus
-all circles stay and show its net share. The map expressions are in `src/lib/productionCore.mjs`
+all circles stay and show its net share. The map expressions are in `src/lib/productionCore.ts`
 (`node --test scripts/production.test.mjs`).
 **Company and country focus.** Searching a company or a country puts it in focus (`src/map/focus.ts`): its fields,
 the facilities and pipelines it operates or that serve its fields – or everything in the country – keep their colours,
 the rest of the map is dimmed to a backdrop and only the focus keeps its labels; *Explore* counts only the focus (a
 company's fields at its equity share). Company names from the different sources are merged into groups
-(`src/lib/companyGroups.mjs`: "Equinor Energy AS", "Equinor UK Limited", "Statoil ASA" → Equinor; a hand-made list for
+(`shared/companyGroups.ts`: "Equinor Energy AS", "Equinor UK Limited", "Statoil ASA" → Equinor; a hand-made list for
 the ~50 largest, legal suffixes stripped for the rest; `node --test scripts/companyGroups.test.mjs`). The tiles carry
 `opg` (operator group) and, for facilities, `fid` (the field they serve) for this. Links: `?company=equinor`, `?focus=NO`.
 Zoomed out, a **density** heatmap (production per 0.25° cell, plus a weaker share for active platforms & plants, log-scaled)
@@ -213,18 +219,18 @@ A new data build has a new version, so cached tiles are never mixed with newer d
 **Published data lives in Cloudflare R2** (see [docs/DEPLOY.md](docs/DEPLOY.md)): a monthly GitHub Action
 rebuilds every source, the tiles and uploads a new version folder; an app built with `VITE_DATA_URL` reads
 `current.json` from the bucket and ships without data (~2 MB). If a browser cannot reach the bucket's
-address, the app reads the same files through its own (`functions/mirror/`, see docs/DEPLOY.md). Without `VITE_DATA_URL` the app uses `public/data`.
+address, the app reads the same files through its own (`functions/mirror/`, see docs/DEPLOY.md). Without `VITE_DATA_URL` the app uses
+`public/data` when it is there, else the published data.
 
 The tiles are build output (`.gitignore`): the deploy workflow runs `npm run data:tiles`, and `build.mjs`
 rebuilds them after every successful source refresh (`--no-tiles` to skip). The writer is pure JavaScript
 (`geojson-vt` + `vt-pbf` + `scripts/pmtiles-writer.mjs`), so it runs on Windows, macOS, Linux and CI alike.
-The data snapshots in `public/data/` are committed, so the app works straight after cloning and the
-GitHub Pages deployment (`.github/workflows/deploy.yml`, on every push to `main`) ships exactly the data that
-is in the repository. Nothing refreshes automatically: rebuild a source locally when you want newer figures,
-then commit and push to publish it.
+The data is not in git: every published version holds its own snapshots (`snapshot.tar.gz`), which `npm run data:pull`
+and the monthly refresh start from.
 
 ## Refresh the data
-Open **Settings** (the ⚙ button at the bottom of the rail, ☰ in the search box on phones) → **Data sources** in the running app (`npm run dev` or `npm run preview`). It lists every source with
+The published data is refreshed by `.github/workflows/data-refresh.yml` (docs/DEPLOY.md). To do it on a computer, run
+`npm run data:pull` first. Then open **About the data** → **Refresh data (local development)** in the running app (`npm run dev` or `npm run preview`). It lists every source with
 the date it was fetched, its production cut-off and size, flags sources that are older than their usual
 update interval, and has a **Refresh** button per source, per group and for everything. The build log
 streams into the panel and the map reloads the affected layers when a snapshot is done – no restart needed.
@@ -240,7 +246,7 @@ npm run data:index               # rebuild public/data/manifest.json from the sn
 npm run data:remove ogim         # delete a source's published files + manifest entry (after enabled: false)
 npm run data:tiles               # rebuild the vector tiles + lookups from what is in public/data
 npm run data:publish             # upload a new data version to Cloudflare R2 (R2_* variables, docs/DEPLOY.md)
-npm run data:pull                # download the live snapshots from R2 into public/data
+npm run data:pull                # download the live snapshots into public/data (no keys needed)
 npm run fetch:no                 # the old fetch:* names still work and route through build.mjs
 ```
 How a refresh works (`scripts/build.mjs`):
@@ -263,7 +269,7 @@ Everything is driven by the registry in `scripts/sources.mjs`; the app reads whi
 * **National region** (replaces GEM for a country): add an entry with `kind: 'region'`, `group: 'national'`
   and `countries`; the GEM regions and the layer sources then leave those countries to it (rebuild the
   affected GEM region with `--force`, its counts drop on purpose), and add the region to `src/config/regions.ts`.
-  `fetch-gem.mjs` exports `gemPipelines()` / `gemPlatforms()` for national sources without their own
+  `gemInfrastructure.mjs` exports `gemPipelines()` / `gemPlatforms()` for national sources without their own
   pipeline or platform data.
 * **Remove**: set `enabled: false` on the entry (it disappears from builds, the Data tab and the map; a
   national region's countries go back to GEM) and run `npm run data:remove <id>`. Users can also switch
@@ -274,8 +280,10 @@ plenty; the GEM feeds and the OWID / Energy Institute series change a few times 
 (Behind an HTTPS proxy, Node ≥ 22.21 needs `NODE_USE_ENV_PROXY=1`. GEM needs Node ≥ 22.13 for the built-in
 `node:sqlite`. GEM feeds (~170 MB) and the Energy Institute workbook are cached in `.cache/`.)
 
-`npm test` runs the tests (`scripts/*.test.mjs`, a few seconds, no network) and `npm run typecheck` the type check.
-`.github/workflows/ci.yml` runs both on every pull request and before every deploy: a failing test stops the deploy.
+`npm test` runs the tests (`scripts/*.test.mjs`, a few seconds, no network), `npm run typecheck` the type check (the app with
+`tsconfig.json`, the scripts and Pages Functions with `tsconfig.node.json`) and `npm run lint` ESLint (`eslint.config.js`: rules
+that find mistakes, not matters of taste). `.github/workflows/ci.yml` runs all three on every pull request and before every
+deploy: a failure stops the deploy.
 
 The built app is fully static. Pushing to `main` deploys it to GitHub Pages (`BASE=/<repo>/ npm run build`
 in the workflow); Settings → Data sources on the published site shows the snapshot status but cannot refresh – that is
@@ -288,8 +296,10 @@ scripts/sources.mjs       registry of all data sources – add/remove/enable her
 scripts/build-tiles.mjs   snapshots + layer sources → tiles/atlas.pmtiles, wells.pmtiles, lookup/<region>.json, lookup/search*.json
 scripts/pmtiles-writer.mjs minimal PMTiles v3 writer (gzip tiles, leaf directories)
 scripts/r2.mjs            publish / pull / prune data versions in Cloudflare R2 (S3 API)
-.github/workflows/ci.yml   tests + type check: every pull request, and before each deploy
-src/lib/loadCore.mjs      downloads of the app's data files: retry, share, never remember a failure, keep asking
+.github/workflows/ci.yml   tests, type check, lint: every pull request, and before each deploy
+src/App.tsx              the app: what is open, and how map, panel and search act on each other
+src/app/                  its parts: data loading, lookups, URL and browser history, timeline, tour, Near me, reports, rail
+src/lib/loadCore.ts      downloads of the app's data files: retry, share, never remember a failure, keep asking
 .github/workflows/data-refresh.yml  monthly: fetch all sources → tiles → new version in R2
 docs/DEPLOY.md            R2 bucket, CORS, API token, GitHub secrets, Cloudflare Pages
 public/sw.js              service worker: caches tile ranges + data files within a fixed budget
@@ -306,6 +316,8 @@ scripts/xlsx.mjs          dependency-free .xlsx reader (zip + sheet XML) for the
 scripts/fetch-sodir.mjs   Sodir (NO) → normalised GeoJSON/JSON (fields, facilities, pipelines, companies …)
 scripts/fetch-nsta.mjs    NSTA (UK) → same files
 scripts/fetch-gem.mjs     Global Energy Monitor + OOGPs → one snapshot per GEM region
+scripts/gem*.mjs          its parts: gemFeeds (downloads), gemText (names, owners, shapes), gemReports (regulators' production
+                          in place of GEM's estimates), gemFields (added fields, sub-units), gemInfrastructure (pipelines, platforms)
 scripts/gem-regions.mjs   country lists of the GEM regions (ids match src/config/regions.ts)
 scripts/fetch-countries.mjs OWID/Energy Institute/EIA → annual country production & consumption
 scripts/fetch-trade.mjs   Natural Earth outlines + Energy Institute trade matrices → countries.geojson, trade.json
@@ -314,7 +326,9 @@ scripts/fetch-ais.mjs     AIS (aisstream.io / BarentsWatch) → ais/vessels.json
 src/lib/ais.ts, src/map/vessels.ts, src/components/VesselDetail.tsx   tanker layer: loading, dead reckoning, icons, fact box
 scripts/fetch-history.mjs OWID (Etemad & Luciani, EI, EIA) + EIA 1859–1899 → history.json (annual production per country)
 public/data/extra/<id>/   supplementary layer per source: <region>.geojson + index.json
-public/data/<region>/     committed data snapshot per region; countries.json, countries.geojson,
+shared/                   what both the app and the scripts or Pages Functions use: company groups, names, places, lists, lenses,
+                          link previews (TypeScript that Node runs as it is; the scripts import it with its .ts ending)
+public/data/<region>/     data snapshot per region (not in git: npm run data:pull); countries.json, countries.geojson,
                           trade.json, history.json are global; manifest.json describes all of them
 src/config/regions.ts     region registry with continent groups (add DK, NL, US-GoM … here)
 src/config/historyEvents.ts  curated storyline for the History timeline (year, place, text, Wikipedia link, field id)

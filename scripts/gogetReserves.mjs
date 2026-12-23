@@ -21,6 +21,7 @@ export const RESERVES_FILE = path.join(path.dirname(fileURLToPath(import.meta.ur
 const SHEET = 'Field-level reserves data';
 
 /** Reserve classes kept, best first. Russian classes are written with Cyrillic or Latin letters. */
+/** @type {[string, RegExp][]} */
 const CLASSES = [
   ['Remaining reserves', /^(remaining( recoverable| proved| calculated| gross 2p)? reserves|current( recoverable)? reserves|residual( recoverable)? reserves|remaining economically recoverable volumes)$/],
   ['2P reserves', /^(2p( reserves)?|proved and probable reserves)$/],
@@ -42,6 +43,7 @@ export function classOf(raw) {
   return i < 0 ? null : { label: CLASSES[i][0], rank: i };
 }
 
+/** @type {[string, RegExp][]} */
 const FUELS = [
   ['Oil', /^(crude )?oil$/],
   ['Gas', /^((non-?|un)?associated |sales |coal seam |natural )?gas$|^coal bed methane$/],

@@ -4,7 +4,7 @@ import { extraSource } from '../lib/extras';
 import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS } from '../config/colors';
 import { regionById } from '../config/regions';
 import { loadFieldDetail } from '../lib/data';
-import { keepTrying } from '../lib/loadCore.mjs';
+import { keepTrying } from '../lib/loadCore.ts';
 import { fmt, msm3ToKboed, nice, niceName, niceOperator } from '../lib/format';
 import type { BaseProps, FieldDetail } from '../types';
 import ProductionChart from './ProductionChart';

@@ -45,7 +45,7 @@ const colIndex = (ref) => {
 };
 
 /** Parses an .xlsx buffer. Returns Map<sheetName, rows[][]> where cells are string | number | null. */
-export function readXlsx(buf, { sheets: wanted } = {}) {
+export function readXlsx(buf, { sheets: wanted = null } = {}) {
   const zip = zipEntries(buf);
   const read = (name) => {
     const entry = zip.get(name);

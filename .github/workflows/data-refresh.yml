@@ -1,8 +1,8 @@
 name: Refresh data
 
 # Fetches every source again, builds the vector tiles and publishes a new data version to
-# Cloudflare R2 (scripts/r2.mjs). Nothing is committed: the bucket holds the published versions
-# and the latest accepted snapshots. Setup: docs/DEPLOY.md.
+# Cloudflare R2 (scripts/r2.mjs). Nothing is committed: the bucket holds the published versions, each with
+# the snapshots the next refresh starts from. Setup: docs/DEPLOY.md.
 # A source that fails keeps its previous data and the rest is published – then the run ends red, naming it. So it does
 # when a large field may be counted twice and nobody has looked at it yet.
 on:

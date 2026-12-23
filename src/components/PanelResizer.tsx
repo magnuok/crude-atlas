@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import { PANEL_W, RAIL_W, clampPanelWidth, dropEdge, maxPanelWidth } from '../lib/panelCore.mjs';
+import { PANEL_W, RAIL_W, clampPanelWidth, dropEdge, maxPanelWidth } from '../lib/panelCore.ts';
 
 interface Props {
   width: number;

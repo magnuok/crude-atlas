@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { niceName, niceText, niceOperator, sameName } from '../src/lib/names.mjs';
+import { niceName, niceText, niceOperator, sameName } from '../shared/names.ts';
 
 test('niceName', () => {
   assert.equal(niceName('EDVARD GRIEG'), 'Edvard Grieg');

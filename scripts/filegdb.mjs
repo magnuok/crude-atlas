@@ -130,8 +130,6 @@ function readGeometry(blob, g) {
   const c = new Cursor(blob);
   const t = c.varuint();
   const base = t & 0xff;
-  const hasZ = [9, 10, 11, 13, 15, 18, 19, 20].includes(base) || !!(t & 0x80000000);
-  const hasM = [11, 13, 15, 18, 20, 21, 23, 25, 28].includes(base) || !!(t & 0x40000000);
   const X = (v) => v / g.xyscale + g.xorig;
   const Y = (v) => v / g.xyscale + g.yorig;
   if ([1, 9, 11, 21, 52].includes(base)) {

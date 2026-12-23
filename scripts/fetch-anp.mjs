@@ -24,7 +24,7 @@ import {
   areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fieldPoints, labelPoint, last12Of, makeLog, monthIndex, parseCsv, round, runIfMain, slug,
   titleCase, writer, yearlyTotals,
 } from './lib.mjs';
-import { gemPipelines, gemPlatforms } from './fetch-gem.mjs';
+import { gemPipelines, gemPlatforms } from './gemInfrastructure.mjs';
 import { nationalCountryNames } from './sources.mjs';
 
 const log = makeLog('anp');
@@ -119,11 +119,13 @@ const fieldName = (s) => titleCase(String(s).trim()).replace(/\b(De|Do|Da|Dos|Da
 // ---- wells ------------------------------------------------------------------------------------
 
 /** ANP well category (CATEGORIA) → purpose in the vocabulary used for Norway / UK */
+/** @type {[RegExp, string][]} */
 const WELL_CATEGORY = [
   [/^Desenvolvimento/i, 'DEVELOPMENT'], [/^Pioneiro Adjacente/i, 'WILDCAT (ADJACENT)'], [/^Pioneiro/i, 'WILDCAT'], [/^Extens/i, 'APPRAISAL'],
   [/^Inje/i, 'INJECTION'], [/^Estratigr/i, 'STRATIGRAPHIC'], [/^Jazida Mais Profunda/i, 'DEEPER POOL TEST'], [/^Jazida Mais Rasa/i, 'SHALLOWER POOL TEST'],
   [/^Especial/i, 'SPECIAL'],
 ];
+/** @type {[RegExp, string][]} */
 const WELL_STATUS = [
   [/^PRODUZINDO/, 'Producing'], [/^INJETANDO/, 'Injecting'], [/^FECHADO/, 'Shut in'], [/^ABANDONADO PERMANENTEMENTE/, 'Plugged and abandoned'],
   [/^ABANDONADO TEMPORARIAMENTE/, 'Temporarily abandoned'], [/^ABANDONADO AGUARDANDO/, 'Awaiting abandonment'], [/^ARRASADO/, 'Abandoned (wellhead removed)'],
@@ -192,6 +194,7 @@ async function wellFeatures(fieldFeatures) {
 }
 
 /** ANP legal entity → company group used across the app (licensees are legal entities). */
+/** @type {[RegExp, string][]} */
 const COMPANY_ALIASES = [
   [/PETROBRAS|PETR[OÓ]LEO BRASILEIRO/i, 'Petrobras'], [/SHELL/i, 'Shell'], [/PETROGAL|GALP/i, 'Galp'], [/EQUINOR/i, 'Equinor'],
   [/TOTAL ?ENERGIES|TOTAL E&P/i, 'TotalEnergies'], [/REPSOL/i, 'Repsol Sinopec'], [/CNODC|CNPC/i, 'CNPC'], [/CNOOC/i, 'CNOOC'],

@@ -1,4 +1,4 @@
-import { niceName } from '../lib/names.mjs';
+import { niceName } from '../../shared/names.ts';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { Summary } from '../types';

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   cacheKey, isPreviewBot, previewTarget, findSearchRow, findLookupRecord, describeFeature, describeCompany,
   describeCountry, describeBasin, describeVessel, metaTags, niceName, kboed,
-} from '../src/lib/previewCore.mjs';
-import { versionOf } from '../src/lib/previewData.mjs';
+} from '../shared/previewCore.mjs';
+import { versionOf } from '../shared/previewData.mjs';
 
 const P = (q) => previewTarget(new URLSearchParams(q));
 

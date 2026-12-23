@@ -1,4 +1,4 @@
-import { niceName } from '../lib/names.mjs';
+import { niceName } from '../../shared/names.ts';
 import { useMemo, useState, type ReactNode } from 'react';
 import Charts from './Charts';
 import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
@@ -6,7 +6,7 @@ import { fmt, msm3ToKboed } from '../lib/format';
 import { fmtCutoff } from '../lib/sourceCredits';
 import type { Company } from '../types';
 import RowButton from './RowButton';
-import type { CompanyInPlace, CompanyMetric } from '../lib/placeCore.mjs';
+import type { CompanyInPlace, CompanyMetric } from '../../shared/placeCore.ts';
 
 type Metric = CompanyMetric;
 const METRICS: { id: Metric; label: string; sub?: string; unit: string; conv: (v: number) => number; hint: string }[] = [
@@ -137,7 +137,7 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 function TreeCell(props: any) {
   const { x, y, width, height, name, fill, id, size, onPick, total } = props;
   if (width <= 0 || height <= 0) return null;

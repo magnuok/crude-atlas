@@ -56,11 +56,11 @@ export function parseOilSheet(rows) {
 /** One month's parsed sheet, cached (the three newest months are fetched again after a week – late amendments). */
 async function month(wb, recent, log) {
   const file = path.join(CACHE, `${wb.file.replace(/\.xlsx$/, '')}.json.gz`);
-  if (existsSync(file) && (!recent || Date.now() - (await stat(file)).mtimeMs < STALE_MS)) return JSON.parse(gunzipSync(await readFile(file)));
+  if (existsSync(file) && (!recent || Date.now() - (await stat(file)).mtimeMs < STALE_MS)) return JSON.parse(gunzipSync(await readFile(file)).toString());
   const r = await fetchRetry(`${BASE}${wb.file}`, { headers: UA });
   if (!r.ok) throw new Error(`NDIC ${wb.file}: HTTP ${r.status}`);
   const sheets = readXlsx(Buffer.from(await r.arrayBuffer()), { sheets: (n) => n === 'Oil' });
-  const rows = sheets instanceof Map ? sheets.get('Oil') : sheets.Oil;
+  const rows = sheets.get('Oil');
   if (!rows) throw new Error(`NDIC ${wb.file}: no "Oil" sheet – format changed?`);
   const parsed = parseOilSheet(rows);
   log?.(`NDIC: ${wb.file} – ${parsed.length} wells`);
@@ -70,7 +70,7 @@ async function month(wb, recent, log) {
 }
 
 /** North Dakota's wells over the newest `months` workbooks: [{ api, field, group, operator, point, prod }] (statewells.mjs). */
-export async function ndicProduction({ log, months = 14 } = {}) {
+export async function ndicProduction({ log = null, months = 14 } = {}) {
   const r = await fetchRetry(PAGE, { headers: UA });
   if (!r.ok) throw new Error(`${PAGE}: HTTP ${r.status}`);
   const list = listWorkbooks(await r.text()).slice(-months);

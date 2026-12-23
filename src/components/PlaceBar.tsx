@@ -1,7 +1,7 @@
 import type { CountryOption } from '../lib/countryNames';
 import { countryName } from '../lib/countryNames';
 import type { BasinsFile } from '../map/basins';
-import type { Place } from '../lib/placeCore.mjs';
+import type { Place } from '../../shared/placeCore.ts';
 
 interface Props {
   place: Place;

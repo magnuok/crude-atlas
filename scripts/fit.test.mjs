@@ -1,7 +1,7 @@
 // Run: node --test scripts/fit.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitPadding } from '../src/lib/fitCore.mjs';
+import { fitPadding } from '../src/lib/fitCore.ts';
 
 const pad = (top, bottom, left = 16, right = 16) => ({ top, bottom, left, right });
 const room = (p, h) => h - p.top - p.bottom;

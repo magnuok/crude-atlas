@@ -1,8 +1,8 @@
 import { EMISSION_COLOR, FLARE_COLOR } from '../config/colors';
 import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
-import { niceName } from '../lib/names.mjs';
-import { WORLD_UNTIL, emissionFigure } from '../lib/emissionsCore.mjs';
+import { niceName } from '../../shared/names.ts';
+import { WORLD_UNTIL, emissionFigure } from '../../shared/emissionsCore.ts';
 import type { ViewSource, ViewStats } from '../types';
 import RowButton from './RowButton';
 

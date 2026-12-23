@@ -5,7 +5,7 @@ import type { CompassStatus } from '../lib/compass';
 import type { CountryOutlineProps, FeatureKind } from '../types';
 import type { BasinsFile } from '../map/basins';
 import { loadCountryOutlines } from '../lib/data';
-import { keepTrying } from '../lib/loadCore.mjs';
+import { keepTrying } from '../lib/loadCore.ts';
 import { placeName } from '../lib/place';
 import RowButton from './RowButton';
 

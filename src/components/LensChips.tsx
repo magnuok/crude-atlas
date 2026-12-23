@@ -1,4 +1,4 @@
-import { LENS_CHIPS, changedCount } from '../lib/lensCore.mjs';
+import { LENS_CHIPS, changedCount } from '../../shared/lensCore.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Lens, LayerState } from '../types';
 

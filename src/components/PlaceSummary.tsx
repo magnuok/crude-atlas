@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
-import type { BrowseQuery, BrowseRow } from '../lib/browseCore.mjs';
-import { coverageText, gasText, oeText as kboe, officialProduction, oilText, type Place } from '../lib/placeCore.mjs';
+import type { BrowseQuery, BrowseRow } from '../../shared/browseCore.ts';
+import { coverageText, gasText, oeText as kboe, officialProduction, oilText, type Place } from '../../shared/placeCore.ts';
 import type { CountryEnergy } from '../types';
 import { BrowseShortcuts } from './Browse';
 import { FullIcon } from './FullButton';

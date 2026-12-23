@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fmt } from '../lib/format';
 import { loadTrade } from '../lib/data';
-import { keepTrying } from '../lib/loadCore.mjs';
+import { keepTrying } from '../lib/loadCore.ts';
 import { FLOW_GROUP, countryBalance, countryValue, countryYear, formatFlow } from '../lib/energy';
 import type { CountriesFile, CountryEnergy, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';

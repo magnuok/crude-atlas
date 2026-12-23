@@ -151,7 +151,7 @@ async function downloadDump(listing, file, jar, log) {
   if (!r.ok || !/zip|force-download|octet/.test(r.headers.get('content-type') ?? '')) throw new Error(`RRC download: HTTP ${r.status} ${r.headers.get('content-type')} – share page changed?`);
   log?.(`downloading ${listing.name} (${Math.round(Number(r.headers.get('content-length')) / 1e9 * 10) / 10} GB, ${listing.date})`);
   await mkdir(path.dirname(file), { recursive: true });
-  await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
+  await pipeline(Readable.fromWeb(/** @type {any} */ (r.body)), createWriteStream(file));
 }
 
 /** Streams one table of the zip through `unzip -p` (the tables are larger than a Node buffer). */
@@ -170,7 +170,7 @@ function zipLines(zip, entry) {
  * The lease production summed per field, operator and month (aggregateLeases), for the dump currently on the share:
  * from the cache when it holds that dump's sum, else downloaded and summed (a few minutes).
  */
-export async function rrcProduction({ log } = {}) {
+export async function rrcProduction({ log = null } = {}) {
   const jar = new Map();
   let page;
   try {
@@ -182,13 +182,13 @@ export async function rrcProduction({ log } = {}) {
     const last = existsSync(CACHE) ? (await readdir(CACHE)).filter((f) => /^pdq-.*\.json\.gz$/.test(f)).sort().at(-1) : null;
     if (!last) throw new Error(`${e.message}${e.cause ? ` (${[e.cause.code, e.cause.message].filter(Boolean).join(' ')})` : ''} – no summed dump in .cache/rrc either: upload one (.cache/rrc/pdq-<date>.json.gz from a build that could reach the RRC) to inputs/rrc/ in the data bucket`, { cause: e.cause });
     log?.(`RRC share not read (${e.message}${e.cause?.code ? ` ${e.cause.code}` : ''}) – using the summed dump ${last}`);
-    return { ...JSON.parse(gunzipSync(await readFile(path.join(CACHE, last)))), dump: last.slice(4, 14) };
+    return { ...JSON.parse(gunzipSync(await readFile(path.join(CACHE, last))).toString()), dump: last.slice(4, 14) };
   }
   keepCookies(page, jar);
   const listing = shareListing(await page.text());
   if (!listing) throw new Error(`${SHARE}: no zip listed – share page changed?`);
   const cached = path.join(CACHE, `pdq-${listing.date}.json.gz`);
-  if (existsSync(cached)) return { ...JSON.parse(gunzipSync(await readFile(cached))), dump: listing.date };
+  if (existsSync(cached)) return { ...JSON.parse(gunzipSync(await readFile(cached)).toString()), dump: listing.date };
 
   const zip = path.join(CACHE, listing.name);
   try {

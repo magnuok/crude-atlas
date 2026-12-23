@@ -3,14 +3,14 @@
  * A link-preview fetcher (Slack, Teams, Messages, LinkedIn, WhatsApp …) gets the page with the title, description
  * and a map picture (functions/share-image.js) of the field, platform, company, country, basin or tanker the link
  * opens; everyone else gets the page untouched, without any data lookup. The data is read from the published data
- * (env DATA_URL, default https://data.crudeatlas.app) by src/lib/previewData.mjs; the words are in
- * src/lib/previewCore.mjs. The result is cached for an hour per shared thing (cacheKey).
+ * (env DATA_URL, default https://data.crudeatlas.app) by shared/previewData.mjs; the words are in
+ * shared/previewCore.mjs. The result is cached for an hour per shared thing (cacheKey).
  * Before the tags name the picture it is drawn (see warm()), so a picture that could not be drawn is never named:
  * the fetcher then gets the site's own picture instead of a broken one.
  * `wrangler pages deploy dist` (deploy.yml) bundles this folder with the site.
  */
-import { cacheKey, isPreviewBot, metaTags, previewTarget, targetQuery } from '../src/lib/previewCore.mjs';
-import { resolveTarget } from '../src/lib/previewData.mjs';
+import { cacheKey, isPreviewBot, metaTags, previewTarget, targetQuery } from '../shared/previewCore.mjs';
+import { resolveTarget } from '../shared/previewData.mjs';
 
 const TTL = 3600;
 

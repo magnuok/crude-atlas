@@ -90,7 +90,8 @@ export interface FlowFeatureProps {
 
 /** Quadratic arc bowed to the right of the travel direction so A→B and B→A do not overlap. */
 function arc(a: [number, number], b: [number, number], steps = 32): [number, number][] {
-  let [bx, by] = b;
+  const by = b[1];
+  let bx = b[0];
   const [ax, ay] = a;
   if (bx - ax > 180) bx -= 360;
   if (bx - ax < -180) bx += 360;

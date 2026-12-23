@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "checkJs": true,
+    "strict": false,
+    "noUnusedLocals": false,
+    "types": [
+      "node",
+      "vite/client",
+      "geojson"
+    ]
+  },
+  "include": [
+    "scripts",
+    "functions",
+    "workers",
+    "shared",
+    "vite.config.ts"
+  ],
+  "exclude": [
+    "scripts/*.test.mjs"
+  ]
+}

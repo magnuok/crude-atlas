@@ -176,7 +176,7 @@ async function fetchZip(county, year, log) {
 }
 
 /** New Mexico's wells (parseCounty) for this year and last year, from every producing county. */
-export async function gotechProduction({ log, today = new Date() } = {}) {
+export async function gotechProduction({ log = null, today = new Date() } = {}) {
   const year = today.getUTCFullYear();
   const byKey = new Map(); // a well's years in one (API, pool, operator)
   for (const county of COUNTIES) for (const y of [year - 1, year]) {

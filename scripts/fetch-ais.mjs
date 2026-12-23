@@ -362,7 +362,7 @@ async function collectAisstream(state, sites, { apiKey, minutes }) {
         ingestAisstream(state, msg, sites);
         if (++n % 50_000 === 0) log(`aisstream: ${n} messages, ${state.vessels.size} ships known`);
       };
-      ws.onerror = (e) => log(`aisstream: ${e.message ?? 'connection error'}`);
+      ws.onerror = (/** @type {any} */ e) => log(`aisstream: ${e.message ?? 'connection error'}`);
       ws.onclose = () => {
         clearTimeout(stop);
         resolve();
