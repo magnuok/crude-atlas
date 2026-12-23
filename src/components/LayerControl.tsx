@@ -7,6 +7,7 @@ import { ZOOM_RUNGS } from '../map/layers';
 import { VESSEL_CATEGORIES, VESSEL_HINTS, VESSEL_LABELS, ago, type AisStatus, type VesselsFile } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';
 import ByInput from './ByInput';
+import { hint } from '../lib/glossary.ts';
 
 type Ais = { data: VesselsFile | null; status: AisStatus };
 
@@ -70,7 +71,7 @@ export default function LayerControl({ state, resolved, onChange, open, onToggle
         <button className="layers-toggle" onClick={onToggle} aria-expanded={open} aria-label="Map layers and filters">
           <LayersIcon />
           <span className="layers-label">Layers</span>
-          {changed > 0 && <span className="layers-badge" title={`${changed} change${changed > 1 ? 's' : ''} from the lens default`}>{changed}</span>}
+          {changed > 0 && <span className="layers-badge" title={`${changed} change${changed > 1 ? 's' : ''} from the standard map`}>{changed}</span>}
           {open && !inline && <span className="layers-close" aria-hidden>✕</span>}
         </button>
         {open && !inline && <div className="layers-body">{panel}</div>}
@@ -91,7 +92,7 @@ export default function LayerControl({ state, resolved, onChange, open, onToggle
   );
 }
 
-/** The lens's own layers first, then the rest ("add from other lenses"), filters folded away. */
+/** The lens's own layers first, then the rest ("Also show"), filters folded away. */
 export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = [], ais, counts }: { state: LayerState; resolved: LayerState; onChange: (s: LayerState) => void; zoom: number | null; countryOptions?: CountryOption[]; ais?: Ais; counts?: Record<string, number> }) {
   const set = (patch: Partial<LayerState>) => onChange({ ...state, ...patch });
   const lens = state.lens;
@@ -109,12 +110,12 @@ export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = 
     const later = on(t) && zoom != null && z != null && zoom < z;
     const n = layerCount(t, counts, ais?.data ? ais.data.vessels.length : null);
     return (
-      <label key={t} className={`switch-row${sub ? ' sub' : ''}${n ? ' counted' : ''}`}>
+      <label key={t} className={`switch-row${sub ? ' sub' : ''}${n ? ' counted' : ''}`} {...hint(`layer-${t}`, { side: 'left', note: n ? `${n} ${t === 'ships' ? 'in the latest update' : 'in the data, worldwide'}.` : undefined })}>
         <input type="checkbox" checked={on(t)} onChange={() => flip(t)} />
         <span className="switch" />
         <span>{ROWS[t].label}</span>
         {later ? <span className="muted small zoom-hint"> zoom in to see</span> : ROWS[t].hint && <span className="muted small"> {ROWS[t].hint}</span>}
-        {n && <span className="layer-count" title={t === 'ships' ? 'tankers in the latest AIS update' : 'in the data, worldwide'}>{n}</span>}
+        {n && <span className="layer-count">{n}</span>}
       </label>
     );
   };
@@ -132,7 +133,7 @@ export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = 
       <div className="kicker">{lensLabel}</div>
       {rows(own)}
       <div className="sep" />
-      <div className="kicker">Add from other lenses</div>
+      <div className="kicker">Also show</div>
       {rows(others)}
 
       {resolved.visible.fields && (
@@ -143,7 +144,7 @@ export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = 
           <div className="seg full" role="group" aria-label="Hydrocarbon">
             {(['all', 'oil', 'gas'] as const).map((k) => (
               <button key={k} className={(state.hcFilter ?? 'all') === k ? 'on' : ''} onClick={() => set({ hcFilter: k })}>
-                {k === 'all' ? 'Oil & gas' : k === 'oil' ? 'Oil' : 'Gas'}
+                {k === 'all' ? 'All' : k === 'oil' ? 'Oil' : 'Gas'}
               </button>
             ))}
           </div>
@@ -173,7 +174,7 @@ export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = 
 
       {/* layer choices are remembered between visits – this is the way back to what the lens shows by itself */}
       {(changed > 0 || filters > 0) && (
-        <button className="link-btn layers-reset" onClick={() => set({ extra: {}, ...NO_FILTERS })}>Reset to the {lensLabel} defaults</button>
+        <button className="link-btn layers-reset" onClick={() => set({ extra: {}, ...NO_FILTERS })}>Reset to the standard map</button>
       )}
     </div>
   );

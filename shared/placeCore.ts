@@ -94,6 +94,16 @@ export function dataBasis(regionIds: string[], sources: Record<string, string>):
   return { kind: 'mixed', text: 'Reported where available, estimates elsewhere' };
 }
 
+/**
+ * The period behind the companies' production in a place, and (equity) where operators are counted as owners:
+ * only the reported regions have twelve months for every field, elsewhere many have one figure a year.
+ */
+export function companyPeriod(kind: 'reported' | 'estimates' | 'mixed', equity = true): string {
+  if (kind === 'reported') return 'Last 12 months of reported production.';
+  const period = 'The last 12 months, or the latest year with figures, depending on the field.';
+  return equity ? `${period} Where owners are not published, as in British Columbia, the operators stand in for them.` : period;
+}
+
 /** Net reserves exist for the Norwegian shelf only (Sodir): every field of the place must be Norwegian. */
 export function reservesAvailable(fields: BrowseRow[]): boolean {
   return fields.length > 0 && fields.every((f) => f.region === 'no');

@@ -28,3 +28,7 @@ test('the list names every action once', () => {
   assert.deepEqual([...new Set(actions)].sort(), ['companies', 'explore', 'full', 'help', 'layers', 'mine', 'search', 'tour']);
   assert.equal(actions.length, 8);
 });
+
+test('the list calls the tab what the menu calls it', () => {
+  assert.equal(SHORTCUTS.find((s) => s.action === 'mine').label, 'Saved, and near me');
+});

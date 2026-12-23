@@ -14,6 +14,7 @@ import { loadCountries, loadCountryOutlines, loadTrade } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { countryMetric } from '../lib/energy';
 import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, ViewSource, ViewStats } from '../types';
+import { mediumLabel } from '../config/colors';
 import { REGIONS, regionById } from '../config/regions';
 import { addFacilityIcons } from './icons';
 import { DASH_SEQUENCE, WORLD_INTERACTIVE, WORLD_LAYER_IDS, WORLD_SOURCES, addFlowArrowIcons, buildCountriesData, buildFlowsData, buildWorldLayers, type CountryFeatureProps, type FlowFeatureProps } from './world';
@@ -1025,7 +1026,7 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
   else if (p.kind === 'facility') sub += ` · ${niceText(p.type).toLowerCase()}`;
   else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'emission') sub = `${p.basin ? 'Basin emissions (estimate)' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
-  else if (p.kind === 'pipeline') sub += ` · ${p.medium ?? ''} ${p.dimension ? `${p.dimension}"` : ''}`;
+  else if (p.kind === 'pipeline') sub += ` · ${mediumLabel(String(p.medium ?? ''))} ${p.dimension ? `${p.dimension}"` : ''}`;
   else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;
   return { name: niceName(p.name), sub };
 }

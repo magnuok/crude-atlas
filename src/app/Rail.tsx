@@ -1,6 +1,7 @@
 import Logo from '../components/Logo';
+import { hint } from '../lib/glossary.ts';
 import { HistoryIcon, TourIcon } from '../components/icons';
-import { GearIcon, MOBILE_TABS, TABS, TAB_HINTS, TAB_ICONS, TAB_LABELS, type Tab } from './tabs';
+import { GearIcon, MOBILE_TABS, TABS, TAB_ICONS, TAB_LABELS, type Tab } from './tabs';
 
 interface RailProps {
   /** whether the panel shows this tab, or would when opened */
@@ -29,22 +30,22 @@ export function Rail({ tabShown, panelOpen, detailOpen, historyShown, settingsOp
         const here = tabShown(t);
         const on = panelOpen && here && !detailOpen;
         return (
-          <button key={t} className={`rail-btn${on ? ' on' : ''}${here && panelOpen ? ' current' : ''}`} onClick={() => onTab(t)} title={TAB_HINTS[t]} aria-pressed={on}>
+          <button key={t} className={`rail-btn${on ? ' on' : ''}${here && panelOpen ? ' current' : ''}`} onClick={() => onTab(t)} {...hint(`menu-${t}`, { side: 'right' })} aria-pressed={on}>
             {TAB_ICONS[t]}
             <span>{TAB_LABELS[t]}</span>
           </button>
         );
       })}
       <span className="rail-sep" aria-hidden />
-      <button className="rail-btn" onClick={onTour} disabled={!tourReady} title="Tour: the world's largest oil & gas basins, one after another (T)">
+      <button className="rail-btn" onClick={onTour} disabled={!tourReady} {...hint('menu-tour', { side: 'right' })}>
         <TourIcon />
         <span>Tour</span>
       </button>
-      <button className={`rail-btn${historyIsOn ? ' on' : ''}`} onClick={onHistory} title="History: a century and a half of oil and gas, year by year" aria-pressed={historyIsOn}>
+      <button className={`rail-btn${historyIsOn ? ' on' : ''}`} onClick={onHistory} {...hint('view-history', { side: 'right' })} aria-pressed={historyIsOn}>
         <HistoryIcon />
         <span>History</span>
       </button>
-      <button className={`rail-btn rail-bottom${settingsOpen ? ' on' : ''}`} onClick={onSettings} title="Settings, feedback and about the data" aria-expanded={settingsOpen}>
+      <button className={`rail-btn rail-bottom${settingsOpen ? ' on' : ''}`} onClick={onSettings} {...hint('menu-settings', { side: 'right' })} aria-expanded={settingsOpen}>
         <GearIcon />
         <span>Settings</span>
       </button>
@@ -58,7 +59,7 @@ export function TabBar({ tabShown, onTab }: Pick<RailProps, 'tabShown' | 'onTab'
     <div className="toolbar">
       <div className="tabs" role="tablist">
         {MOBILE_TABS.map((t) => (
-          <button key={t} role="tab" aria-selected={tabShown(t)} className={tabShown(t) ? 'on' : ''} onClick={() => onTab(t)} title={TAB_HINTS[t]}>
+          <button key={t} role="tab" aria-selected={tabShown(t)} className={tabShown(t) ? 'on' : ''} onClick={() => onTab(t)} {...hint(`menu-${t}`)}>
             {TAB_ICONS[t]}
             <span>{TAB_LABELS[t]}</span>
           </button>

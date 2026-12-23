@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { EMISSION_COLOR, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS } from '../config/colors';
+import { Term } from './Hint';
+import { EMISSION_COLOR, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS, mediumLabel } from '../config/colors';
 import { VESSEL_CATEGORIES, VESSEL_LABELS } from '../lib/ais';
+import { HINTS } from '../lib/glossary.ts';
 import { BASIN_UNTIL, basinColor } from '../map/basins';
 import { iconDataUrl, PROCESSING_RING } from '../map/icons';
 import { CLUSTER_UNTIL, ZOOM_RUNGS, darkMap, glowRamp } from '../map/layers';
@@ -11,6 +13,9 @@ import type { LayerState } from '../types';
 const KEY = 'ogm.legend';
 /** closer in, the glow is too faint to explain */
 const GLOW_SEEN_UNTIL = 6;
+
+/** a word of the legend, with its hint when the glossary has one */
+const word = (key: string, label: string) => (HINTS[key] ? <Term k={key} side="right">{label}</Term> : label);
 
 interface Props {
   /** what the map draws (resolveLayers) */
@@ -42,7 +47,7 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
   const groups: { key: string; title: string; body: ReactNode }[] = [];
 
   if (regions && basins) {
-    groups.push({ key: 'basins', title: 'Basins', body: <span><i className="dot-ring" style={{ background: basinColor(dark) }} />Producing basin · circle area ∝ oil &amp; gas output</span> });
+    groups.push({ key: 'basins', title: 'Basins', body: <span><i className="dot-ring" style={{ background: basinColor(dark) }} />Producing basin · bigger circle = more output</span> });
     if (v.facilities) {
       groups.push({
         key: 'terminals',
@@ -50,7 +55,7 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
         body: (
           <>
             <span className="legend-icon"><img src={iconDataUrl('terminal')} alt="" />Oil export terminal</span>
-            <span className="legend-icon"><img src={iconDataUrl('lng')} alt="" />LNG export plant</span>
+            <span className="legend-icon"><img src={iconDataUrl('lng')} alt="" />{word('facility-lng', 'LNG export plant')}</span>
           </>
         ),
       });
@@ -65,12 +70,12 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
           <span><i style={{ background: '#94a3b8', opacity: 0.5 }} />Oil &amp; gas field (background)</span>
         ) : (
           <>
-            {Object.entries(HC_COLORS).map(([k, c]) => <span key={k}><i style={{ background: c }} />{HC_LABELS[k]}</span>)}
+            {Object.entries(HC_COLORS).map(([k, c]) => <span key={k}><i style={{ background: c }} />{word(k.endsWith('/CONDENSATE') ? 'condensate' : '', HC_LABELS[k])}</span>)}
             {v.discoveries && <span><i className="dashed" />Discovery – not yet developed</span>}
             {v.bubbles && !history && (
               <>
                 {!company && layers.fieldColor === 'hc' && z >= CLUSTER_UNTIL && <span><i className="prod-ramp" />Production · stronger fill = more</span>}
-                <span><i className="dot-ring" />Production · circle area ∝ output</span>
+                <span><i className="dot-ring" />Production · bigger circle = more output</span>
               </>
             )}
           </>
@@ -99,14 +104,14 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
         <>
           {Object.entries(FACILITY_LABELS)
             .filter(([k]) => k !== 'other' && (k !== 'subsea' || z >= ZOOM_RUNGS.closest))
-            .map(([k, label]) => <span key={k} className="legend-icon"><img src={iconDataUrl(k)} alt="" />{label}</span>)}
-          <span className="legend-icon"><i className="ring" style={{ borderColor: PROCESSING_RING }} />Gold ring = processing</span>
+            .map(([k, label]) => <span key={k} className="legend-icon"><img src={iconDataUrl(k)} alt="" />{word(`facility-${k}`, label)}</span>)}
+          <span className="legend-icon"><i className="ring" style={{ borderColor: PROCESSING_RING }} />Gold ring = {word('processing', 'processing')}</span>
         </>
       ),
     });
   }
   if (regions && v.pipelines && z >= ZOOM_RUNGS.region) {
-    groups.push({ key: 'pipelines', title: 'Pipelines', body: Object.entries(PIPE_COLORS).map(([k, c]) => <span key={k}><i className="line" style={{ background: c }} />{k}</span>) });
+    groups.push({ key: 'pipelines', title: 'Pipelines', body: Object.entries(PIPE_COLORS).map(([k, c]) => <span key={k}><i className="line" style={{ background: c }} />{word(k === 'Condensate' ? 'condensate' : '', mediumLabel(k))}</span>) });
   }
   if (regions && v.wellbores && z >= ZOOM_RUNGS.closest) {
     groups.push({ key: 'wells', title: 'Wells', body: <span><i style={{ background: HC_COLORS.OIL, borderRadius: '50%' }} />Wellbore · colour = what it found (grey: dry)</span> });
@@ -115,7 +120,7 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
     groups.push({ key: 'licences', title: 'Licences', body: <span><i style={{ background: '#60a5fa', opacity: 0.4 }} />Production licence · grey lines: quadrants/blocks</span> });
   }
   if (regions && !history && v.flaring) {
-    groups.push({ key: 'flaring', title: 'Gas flaring', body: <span><i style={{ background: FLARE_COLOR, opacity: 0.7, borderRadius: '50%' }} />Gas flared, latest year · area ∝ volume</span> });
+    groups.push({ key: 'flaring', title: 'Gas flaring', body: <span><i style={{ background: FLARE_COLOR, opacity: 0.7, borderRadius: '50%' }} />Gas flared, latest year · bigger circle = more gas</span> });
   }
   if (regions && !history && v.emissions) {
     groups.push({
@@ -152,7 +157,7 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
         <>
           <span><i className="line" style={{ background: FLOW_COLORS.oil }} />Oil</span>
           <span><i className="line" style={{ background: FLOW_COLORS.gas }} />Gas</span>
-          <span className="muted">width ∝ volume, exporter → importer</span>
+          <span className="muted">wider line = more volume, exporter → importer</span>
         </>
       ),
     });

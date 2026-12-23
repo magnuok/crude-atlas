@@ -80,7 +80,7 @@ export default function Countries({ data, error, selected, onSelect, world, onWo
       <div className="world-card">
         <div className="kicker">On the map</div>
         <WorldControls world={world} onChange={onWorldChange} onShowWorld={onShowWorld} compact />
-        <p className="small muted keep-infra">Fields, platforms or ships on top: Layers → Add from other lenses.</p>
+        <p className="small muted keep-infra">Fields, platforms or ships on top: Layers → Also show.</p>
       </div>
 
       <div className="seg full country-rank-toggle" role="group" aria-label="Rank countries by">

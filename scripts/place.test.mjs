@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText } from '../shared/placeCore.ts';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, companyPeriod, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText } from '../shared/placeCore.ts';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };
@@ -50,6 +50,14 @@ test('dataBasis tells reported data from estimates', () => {
   assert.deepEqual(dataBasis(['no', 'me'], sources), { kind: 'mixed', text: 'Reported where available, estimates elsewhere' });
   assert.equal(dataBasis([], sources).kind, 'estimates');
   assert.deepEqual(REPORTED_REGIONS, ['no', 'uk', 'dk', 'br', 'gom']);
+});
+
+test('companyPeriod: twelve months only where production is reported', () => {
+  assert.equal(companyPeriod('reported'), 'Last 12 months of reported production.');
+  for (const kind of ['mixed', 'estimates']) {
+    assert.equal(companyPeriod(kind), 'The last 12 months, or the latest year with figures, depending on the field. Where owners are not published, as in British Columbia, the operators stand in for them.');
+  }
+  assert.doesNotMatch(companyPeriod('mixed', false), /stand in/, 'ownership does not matter for operated production');
 });
 
 test('reservesAvailable only on the Norwegian shelf', () => {

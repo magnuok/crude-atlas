@@ -25,6 +25,10 @@ test('History is a view of its own in the rail, not a chip', () => {
   assert.ok(LENSES.some((l) => l.id === 'history'), 'still a lens: Layers names it');
 });
 
+test('the map buttons say what the map shows', () => {
+  assert.deepEqual(LENS_CHIPS.map((l) => l.label), ['Fields & infrastructure', 'Countries & trade', 'Emissions']);
+});
+
 test('an addition survives a lens switch', () => {
   const extra = setToggle('oilgas', {}, 'ships', true);
   assert.deepEqual(extra, { ships: true });

@@ -1,22 +1,15 @@
 import type { ReactNode } from 'react';
 import type { Lens } from '../types';
 
-/** The panel's tabs; the Explore tab shows the panel of the lens that is on (Oil & gas, Energy & trade …). */
+/** The panel's tabs; the Explore tab shows the panel of the lens that is on (Fields & infrastructure, Countries & trade …). */
 export type Tab = 'explore' | 'companies' | 'mine' | 'nearby' | 'more';
-/** Near me lives under Mine (Saved · Near me): it has no rail button of its own */
+/** Near me lives under Saved (tab id `mine`: Saved · Near me): it has no rail button of its own */
 export const TABS: Tab[] = ['explore', 'companies', 'mine'];
 /** phones have no rail: settings, about the data and feedback get a tab of their own */
 export const MOBILE_TABS: Tab[] = [...TABS, 'more'];
-export const TAB_LABELS: Record<Tab, string> = { explore: 'Explore', companies: 'Companies', mine: 'Mine', nearby: 'Mine', more: 'More' };
-export const TAB_HINTS: Record<Tab, string> = {
-  explore: 'What is in view – for the lens that is on',
-  companies: 'Who produces: companies ranked by production and reserves',
-  mine: 'Saved fields, companies, countries, tankers and places – and what is near you',
-  nearby: 'What is near your current location',
-  more: 'Tour, history, theme, about the data, feedback',
-};
+export const TAB_LABELS: Record<Tab, string> = { explore: 'Explore', companies: 'Companies', mine: 'Saved', nearby: 'Near me', more: 'More' };
 /** Panel title of the Explore tab per lens */
-export const LENS_TITLES: Record<Lens, string> = { oilgas: 'Explore', energy: 'Energy & trade', emissions: 'Emissions', history: 'History' };
+export const LENS_TITLES: Record<Lens, string> = { oilgas: 'Explore', energy: 'Countries & trade', emissions: 'Emissions', history: 'History' };
 export const svg = (d: ReactNode) => (
   <svg className="tab-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>
 );

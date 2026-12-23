@@ -6,8 +6,8 @@
 import type { LayerState, Lens, Toggle } from '../src/types.ts';
 
 export const LENSES: { id: Lens; label: string }[] = [
-  { id: 'oilgas', label: 'Oil & gas' },
-  { id: 'energy', label: 'Energy & trade' },
+  { id: 'oilgas', label: 'Fields & infrastructure' },
+  { id: 'energy', label: 'Countries & trade' },
   { id: 'emissions', label: 'Emissions' },
   { id: 'history', label: 'History' },
 ];

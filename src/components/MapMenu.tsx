@@ -6,7 +6,7 @@ export interface MenuPoint { lon: number; lat: number; x: number; y: number }
 
 interface Props {
   at: MenuPoint;
-  /** the spot is saved in Mine */
+  /** the spot is saved */
   saved: boolean;
   onSave: () => void;
   onPick: (item: NearbyItem) => void;
@@ -77,7 +77,7 @@ export default function MapMenu({ at, saved, onSave, onPick, onClose }: Props) {
         </ul>
       )}
       <div className="map-menu-actions">
-        <button role="menuitem" onClick={onSave}>{saved ? '★ Saved in Mine' : '☆ Save this spot'}</button>
+        <button role="menuitem" onClick={onSave}>{saved ? '★ Saved' : '☆ Save this spot'}</button>
         <button role="menuitem" onClick={() => copy(link, 'link')}>{copied === 'link' ? 'Link copied' : '🔗 Copy link to this spot'}</button>
       </div>
     </div>
