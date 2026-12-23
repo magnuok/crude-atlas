@@ -10,6 +10,7 @@
  *   platforms the only platforms of the field `on` the figure is for (without: all of them)
  *   covers    completes "Covers …" where the name alone would mislead
  *   land      a plant on land: left out of the comparison with OSPAR's offshore figures
+ *   noFigure  a year the source has no figure for, looked at by a person: not reported again
  *   replaces  Climate TRACE's estimate for the same plant, which the site takes the place of
  */
 export const SITES = [
@@ -99,7 +100,7 @@ export const SITES = [
   { country: 'NL', no: '98', name: 'BP Rotterdam refinery', on: 'ogim-152', land: true, replaces: ['ctrace-3144032'] },
   { country: 'NL', no: '96', name: 'Botlek refinery', on: 'ogim-150', land: true, replaces: ['ctrace-3144034'] },
   { country: 'NL', no: '100', name: 'Zeeland refinery', on: 'ogim-155', land: true, replaces: ['ctrace-3144035'] },
-  { country: 'NL', no: '97', name: 'Gunvor Rotterdam refinery', on: 'ogim-151', land: true },
+  { country: 'NL', no: '97', name: 'Gunvor Rotterdam refinery', on: 'ogim-151', land: true, noFigure: 2025 },
   { country: 'NL', no: '101', name: 'VPR Rotterdam refinery', at: [4.2184, 51.9107], land: true, replaces: ['ctrace-3144036'] },
   { country: 'NL', no: '218240', name: 'Eemshaven LNG', on: 'ogim-123863', land: true },
   { country: 'NL', no: '406', name: 'Maasvlakte LNG peak shaver', at: [4.063, 51.944], land: true },

@@ -132,7 +132,7 @@ export function sitesOf(country, list, records, { place, previous }) {
     const coordinates = at || (on && place(on)) || (s.on && old?.geometry.coordinates) || record.at;
     if (!coordinates) { problems.push(`${s.name} has no position`); continue; }
     const before = record.years.get(year - 1)?.mt ?? 0;
-    if (before >= LARGE_MT && !record.years.has(year)) problems.push(`${s.name} has no figure for ${year}, ${before.toFixed(3)} Mt the year before`);
+    if (before >= LARGE_MT && !record.years.has(year) && s.noFigure !== year) problems.push(`${s.name} has no figure for ${year}, ${before.toFixed(3)} Mt the year before`);
     const from = Math.min(...record.years.keys()), to = Math.max(...record.years.keys());
     const span = Array.from({ length: to - from + 1 }, (_, i) => from + i);
     const modelled = span.filter((y) => record.years.get(y)?.modelled);

@@ -378,6 +378,9 @@ test('a large site that loses its figure in the latest year is reported', () => 
   const list = Array.from({ length: 12 }, (_, i) => ({ country: 'DK', no: `${i}`, name: `Site ${i}`, at: [5, 55] }));
   const records = new Map(list.map((s, i) => [`DK|${s.no}`, record(s.name, i ? { 2024: 0.1, 2025: 0.1 } : { 2024: 0.3 })]));
   assert.deepEqual(sitesOf('DK', list, records, { place: () => null, previous: [] }).problems, ['Site 0 has no figure for 2025, 0.300 Mt the year before']);
+  const seen = (year) => sitesOf('DK', list.map((s, i) => (i ? s : { ...s, noFigure: year })), records, { place: () => null, previous: [] }).problems;
+  assert.deepEqual(seen(2025), [], 'looked at by a person');
+  assert.equal(seen(2024).length, 1, 'looked at for another year');
 });
 
 test('the panel total uses kt below a million tonnes, never 0 for something', () => {
