@@ -283,6 +283,7 @@ export default function App() {
   const mobile = useIsMobile();
   /** what the user saved (Mine), on this device */
   const mine = useMine();
+  const { fill: fillMine } = mine;
   const minesHas = (kind: SavedItem['kind']) => mine.items.some((x) => x.kind === kind);
   /** the Tour: which stop, playing or paused; null when not touring. ?tour starts it once the basins are in. */
   const [tour, setTour] = useState<{ i: number; playing: boolean } | null>(null);
@@ -612,7 +613,7 @@ export default function App() {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [urlWriter]);
   /**
    * A panel "←": back in the browser's history when the page came from this visit; on the page a link opened,
    * `parent` (what "←" did before), in place of the link's entry so the system's back still leaves the site.
@@ -626,7 +627,7 @@ export default function App() {
     }
     replaceNext.current = true;
     parent();
-  }, []);
+  }, [urlWriter]);
 
   // --- Full page ----------------------------------------------------------------
   /** the page (URL) the full page was opened from: back to it when nothing else changed since */
@@ -882,6 +883,7 @@ export default function App() {
 
   // --- Near me ------------------------------------------------------------------
   const geo = useGeolocation();
+  const { start: startGeo } = geo;
   const compass = useCompass();
   const [alertKm, setAlertKmState] = useState(() => {
     try { return Number(localStorage.getItem('ogm.alertKm')) || 0; } catch { return 0; }
@@ -920,8 +922,8 @@ export default function App() {
   }, [centerOnMe]);
   const startLocating = useCallback(() => {
     centerOnFix.current = true;
-    geo.start();
-  }, [geo.start]);
+    startGeo();
+  }, [startGeo]);
   /** Map button: start tracking, or (when already tracking) re-centre; either way show the Near me list. */
   const onLocate = useCallback(() => {
     setTab('nearby');
@@ -985,10 +987,10 @@ export default function App() {
   useEffect(() => {
     if (!snapWanted || !allFieldRows) return;
     // a copy: the update runs after the set is cleared
-    mine.fill(new Set(snapsWaiting.current), (id) => fieldOe12.get(id));
+    fillMine(new Set(snapsWaiting.current), (id) => fieldOe12.get(id));
     snapsWaiting.current.clear();
     setSnapWanted(false);
-  }, [snapWanted, allFieldRows, fieldOe12, mine.fill]);
+  }, [snapWanted, allFieldRows, fieldOe12, fillMine]);
   const featureStar = (p: BaseProps) => {
     const f = index.current.get(p.id);
     const snap = p.kind === 'field' ? fieldOe12.get(p.id) : undefined;
@@ -1239,7 +1241,7 @@ export default function App() {
       setPanelOpen(true);
       flyRegion(p.id);
     }
-  }, [pick, pickCompany, focusOnCountry, flyRegion, setPanelOpen]);
+  }, [pick, pickCompany, focusOnCountry, flyRegion, setPanelOpen, showLayerOf]);
 
   const selectedRegion = selected && typeof selected.region === 'string' ? selected.region : (selectedId && regionOfId(selectedId)) || 'no';
 

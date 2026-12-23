@@ -106,7 +106,7 @@ export function csvLinks(html) {
  * automated requests – then the files uploaded to inputs/mx/ are used) and reads every CSV in .cache/mx.
  * → { rows, files: [names], refused: [names] }
  */
-export async function senerProduction({ log } = {}) {
+export async function senerProduction({ log = null } = {}) {
   await mkdir(CACHE, { recursive: true });
   const refused = [];
   try {
@@ -116,7 +116,7 @@ export async function senerProduction({ log } = {}) {
       const file = path.join(CACHE, path.basename(new URL(url).pathname));
       if (existsSync(file)) continue;
       const d = await fetchRetry(url, { headers: UA }).catch((e) => ({ ok: false, status: e.message }));
-      const body = d.ok ? await d.text() : '';
+      const body = d instanceof Response && d.ok ? await d.text() : '';
       if (!d.ok || !/tipo_contractual/.test(body.slice(0, 200))) {
         refused.push(path.basename(file));
         continue;

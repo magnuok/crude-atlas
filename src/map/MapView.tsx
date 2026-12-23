@@ -694,7 +694,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   useEffect(() => {
     const map = mapRef.current;
     if (map && styleReady.current) applyShares(map);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [companyShares]);
 
   useEffect(() => {
@@ -776,13 +776,13 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   }
   useEffect(() => {
     if (mapRef.current) applyCircle(mapRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [nearbyCircle?.lon, nearbyCircle?.lat, nearbyCircle?.km]);
 
   useEffect(() => {
     if (mapRef.current) placeUserMarker(mapRef.current);
     if (locateBtn.current) paintLocate(locateBtn.current, locateStatus);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [userLocation, locateStatus, heading]);
 
   useEffect(() => {

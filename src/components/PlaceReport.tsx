@@ -54,7 +54,7 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  const rows = Array.isArray(fields) ? fields : [];
+  const rows = useMemo(() => (Array.isArray(fields) ? fields : []), [fields]);
   const report = useMemo(() => countryReport(rows, discoveries, { year: new Date().getFullYear() }), [rows, discoveries]);
   const years = useMemo(() => historyOf(history), [history]);
   const peak = peakYear(years);

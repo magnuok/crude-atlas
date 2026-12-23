@@ -92,6 +92,7 @@ const fieldId = (code) => code.toLowerCase();
 const codeLabel = (code) => code.replace(/^([A-Z]{2})0*(\d+)$/, '$1 $2');
 
 /** BOEM legal entity → company group used across the app */
+/** @type {[RegExp, string][]} */
 const COMPANY_ALIASES = [
   [/SHELL/i, 'Shell'], [/^BP |BP EXPLORATION|^BP$/i, 'BP'], [/CHEVRON|UNOCAL|TEXACO|^UNION OIL/i, 'Chevron'], [/EXXON|MOBIL /i, 'ExxonMobil'],
   [/ANADARKO|OCCIDENTAL|^OXY|KERR.?MC ?GEE/i, 'Occidental'], [/EQUINOR|STATOIL/i, 'Equinor'], [/MURPHY/i, 'Murphy Oil'], [/TALOS|FIELDWOOD|QUARTERNORTH|ENVEN|ENERGY XXI/i, 'Talos Energy'],

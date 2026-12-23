@@ -159,7 +159,7 @@ export async function build() {
   ussr.approxUntil = 1899;
 
   // historical entities only count in years when none of their successors reports (avoids USSR + Russia double counting)
-  for (const [fuel, fuelMap] of [['oil', oil], ['gas', gas]]) {
+  for (const [fuel, fuelMap] of /** @type {[string, Map<string, any>][]} */ ([['oil', oil], ['gas', gas]])) {
     const byCode = new Map([...fuelMap.values()].map((e) => [e.code, e]));
     for (const [name, successors] of Object.entries(SUCCESSORS)) {
       const e = fuelMap.get(name);
@@ -175,7 +175,7 @@ export async function build() {
   // from 1980: the EIA's figures (the Countries panel's), OWID's older years scaled to meet them
   const unscaled = [];
   let joined = 0;
-  for (const [fuel, fuelMap] of [['oil', oil], ['gas', gas]]) {
+  for (const [fuel, fuelMap] of /** @type {[string, Map<string, any>][]} */ ([['oil', oil], ['gas', gas]])) {
     for (const e of fuelMap.values()) {
       const r = joinAtEia(e.byYear, eia.get(e.code)?.[fuel]);
       e.byYear = r.byYear;

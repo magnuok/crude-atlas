@@ -1158,7 +1158,8 @@ export async function gemPlatforms(REGION, fieldFeatures) {
   if (!existsSync(gpkgPath)) writeFileSync(gpkgPath, unzip(zip, /2023.*\.gpkg$/));
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(gpkgPath, { readOnly: true });
-  const platforms = db.prepare('SELECT fid, Latitude, Longitude, Country, EEZ, Installation_date, Removal_date, Flaring_status FROM platforms').all()
+  const rows = /** @type {any[]} */ (db.prepare('SELECT fid, Latitude, Longitude, Country, EEZ, Installation_date, Removal_date, Flaring_status FROM platforms').all());
+  const platforms = rows
     .filter((r) => countryNames.includes(r.Country))
     // offshore platforms in a national area source (BOEM Gulf) come from that source, with names
     .filter((r) => { const a = areaOf(r.Country, r.Longitude, r.Latitude, true); return !a || a.id === REGION.id; });

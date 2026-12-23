@@ -36,7 +36,7 @@ import { GEM_REGIONS, regionOfCountry } from './gem-regions.mjs';
  * @property {string} [url]         layer sources: where the data comes from
  * @property {Record<string,string>} [countries]  national region sources: the countries they cover (GEM-style name → ISO code);
  *                                  GEM regions and layer sources leave these countries to the national source
- * @property {{country: string, iso: string, bbox: number[], offshore?: boolean}} [area]  national region sources that cover only
+ * @property {{country: string, iso: string, bbox: number[], offshore?: boolean, province?: string}} [area]  national region sources that cover only
  *                                  part of a country (e.g. US federal offshore Gulf): GEM units, platforms and layer features of that
  *                                  country inside the bbox (offshore only, if set) go to this source instead
  * @property {boolean} [manual]   not part of the monthly refresh ("scheduled" group) – the input has to be provided by hand
@@ -80,7 +80,7 @@ const ALL = [
   },
 
   // ---- Global Energy Monitor regions ----------------------------------------------------
-  ...Object.entries(GEM_REGIONS).map(([id, r]) => ({
+  ...Object.entries(GEM_REGIONS).map(([id, r]) => /** @type {Source} */ ({
     id, label: `${r.name} – Global Energy Monitor`, kind: 'region', group: 'gem',
     script: './fetch-gem.mjs', args: [[id]], outputs: [id], staleAfterDays: 180,
     note: 'GEM feeds (~170 MB) are downloaded once into .cache/gem and reused for every GEM region.',
@@ -157,6 +157,7 @@ export const regionOf = (name) => regionOfCountry(name, NATIONAL);
 export const nationalAreas = () =>
   Object.values(SOURCES).filter((s) => s.kind === 'region' && s.area).map((s) => ({ id: s.id, ...s.area }));
 const AREAS = nationalAreas();
+/** @type {(box: number[], lon: number, lat: number) => boolean} */
 const inBox = ([w, s, e, n], lon, lat) => lon >= w && lon <= e && lat >= s && lat <= n;
 /** The national area source (if any) that owns a place: country name + position (+ offshore flag when known). */
 export function areaOf(countryName, lon, lat, offshore) {

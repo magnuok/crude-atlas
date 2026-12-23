@@ -129,6 +129,7 @@ async function writeManifest(m) {
   await mkdir(DATA, { recursive: true });
   await writeFile(MANIFEST, JSON.stringify({ ...m, generatedAt: new Date().toISOString() }, null, 1));
 }
+/** @param {import('./sources.mjs').Source} source */
 const meta = ({ id, label, kind, group, staleAfterDays, note, target, licence, attribution, url }) =>
   ({ id, label, kind, group, staleAfterDays, note, ...(kind === 'layer' ? { target, licence, attribution, url } : {}) });
 
@@ -176,7 +177,7 @@ async function buildSource(id, index, total) {
   emit({ t: 'start', source: id, label: source.label, index, total });
   try {
     for (const out of source.outputs) await rm(path.join(STAGE, out), { recursive: true, force: true });
-    const mod = await import(new URL(source.script, import.meta.url));
+    const mod = await import(new URL(source.script, import.meta.url).href);
     await mod.build(...(source.args ?? []));
     const next = await describe(source, STAGE);
     const manifest = await readManifest();

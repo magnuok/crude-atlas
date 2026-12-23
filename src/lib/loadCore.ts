@@ -63,7 +63,7 @@ export function fetchRetry(url: string, init?: RequestInit, { fetch = globalThis
  * `load(url, init?, parse?)` → the JSON file at `url`, downloaded once and shared by everyone who asks. Rejects when it
  * cannot be had (an error answer: with its `status`) – and forgets that, so the next call downloads again.
  */
-export function createLoader({ fetch = (...a) => globalThis.fetch(...a), delays = DELAYS_MS }: RetryOptions = {}): Loader {
+export function createLoader({ fetch = (url, init) => globalThis.fetch(url, init), delays = DELAYS_MS }: RetryOptions = {}): Loader {
   const files = new Map<string, Promise<unknown>>();
   function load(url: string, init?: RequestInit, parse: (file: any) => unknown = (v) => v) {
     if (files.has(url)) return files.get(url);

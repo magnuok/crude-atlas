@@ -14,7 +14,7 @@
 
 const UA = 'curl/8.5.0'; // Zenodo answers 403 to Node's default user agent
 
-export async function openRemoteSqlite(url, { log = () => {}, concurrency = 3, maxGapPages = 64, maxRunBytes = 16 << 20 } = {}) {
+export async function openRemoteSqlite(url, { log = (_line) => {}, concurrency = 3, maxGapPages = 64, maxRunBytes = 16 << 20 } = {}) {
   let requests = 0;
   let bytesIn = 0;
 
@@ -179,7 +179,7 @@ export async function openRemoteSqlite(url, { log = () => {}, concurrency = 3, m
     return schema;
   }
 
-  async function readTable(name, { columns } = {}) {
+  async function readTable(name, { columns = null } = {}) {
     const t = (await tables()).find((x) => x.name === name);
     if (!t) throw new Error(`table ${name} not found`);
     const before = { requests, bytesIn };

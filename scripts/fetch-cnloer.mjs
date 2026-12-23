@@ -92,6 +92,7 @@ const usDate = (s) => {
 };
 const metres = (s) => { const n = parseFloat(String(s ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? Math.round(n) : null; };
 const fieldName = (s) => String(s ?? '').replace(/\s+Asset$/i, '').trim();
+/** @type {[RegExp, string][]} */
 const COMPANY_ALIASES = [
   [/EXXON|MOBIL|IMPERIAL OIL/i, 'ExxonMobil'], [/CHEVRON|CHEVON/i, 'Chevron'], [/SUNCOR|PETRO-CANADA/i, 'Suncor'], [/CENOVUS|HUSKY/i, 'Cenovus'],
   [/EQUINOR|STATOIL/i, 'Equinor'], [/MURPHY/i, 'Murphy Oil'], [/NALCOR|OILCO|NEWFOUNDLAND AND LABRADOR OIL/i, 'Nalcor Energy'],
@@ -368,9 +369,9 @@ export async function build() {
   await write('wellbores.geojson', fc(wlbFeatures));
 
   // ---- licences --------------------------------------------------------------------------------
-  const licenceFeatures = [...pls.map((l) => ['Production licence', l]), ...els.map((l) => ['Exploration licence', l])]
-    .filter(([, l]) => l.geometry)
-    .map(([type, l]) => feature(l.geometry, {
+  const licenceFeatures = [...pls.map((l) => ({ type: 'Production licence', l })), ...els.map((l) => ({ type: 'Exploration licence', l }))]
+    .filter(({ l }) => l.geometry)
+    .map(({ type, l }) => feature(l.geometry, {
       id: `nfl-licence-${slug(l.properties.Licence)}`,
       kind: 'licence',
       country: 'CA',

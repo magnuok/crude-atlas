@@ -137,7 +137,7 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 function TreeCell(props: any) {
   const { x, y, width, height, name, fill, id, size, onPick, total } = props;
   if (width <= 0 || height <= 0) return null;

@@ -138,6 +138,7 @@ async function baseIndex(region) {
     cells.set(k, [...(cells.get(k) ?? []), f]);
   }
   return {
+    /** @param {number[]} point */
     nearest([x, y], maxKm, pred) {
       let best = null, bestD = maxKm;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {

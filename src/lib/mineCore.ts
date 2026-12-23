@@ -20,7 +20,7 @@ export interface SavedItem {
   snap?: number;
 }
 
-export const MINE_MAX: 200 = 200;
+export const MINE_MAX = 200;
 /** the kinds, in the order the Mine panel lists them */
 export const MINE_KINDS: SavedKind[] = ['feature', 'company', 'country', 'vessel', 'place'];
 

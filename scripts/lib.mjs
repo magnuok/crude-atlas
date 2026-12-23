@@ -63,7 +63,7 @@ export async function getJson(url, tries = 4) {
  * Query an ArcGIS FeatureServer layer/table with pagination.
  * Returns GeoJSON features (geometry=true) or plain attribute rows (geometry=false).
  */
-export async function arcgisQuery(layerUrl, { outFields = '*', where = '1=1', geometry = true, page = 2000, orderBy = 'OBJECTID', extra = {}, log } = {}) {
+export async function arcgisQuery(layerUrl, { outFields = '*', where = '1=1', geometry = true, page = 2000, orderBy = 'OBJECTID', extra = {}, log = null } = {}) {
   const all = [];
   for (let offset = 0; ; offset += page) {
     const params = new URLSearchParams({
@@ -200,6 +200,7 @@ export function ringArea(r) {
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += r[j][0] * r[i][1] - r[i][0] * r[j][1];
   return s / 2;
 }
+/** @param {number[]} point @param {number[][]} r */
 export function pointInRing([x, y], r) {
   let inside = false;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
@@ -215,6 +216,7 @@ export function pointInGeometry(pt, g) {
   return polys.some((poly) => pointInRing(pt, poly[0]));
 }
 /** Approximate distance in km between two lng/lat points. */
+/** @param {number[]} a @param {number[]} b */
 export function distKm([x1, y1], [x2, y2]) {
   const dy = (y2 - y1) * 111.2;
   const dx = (x2 - x1) * 111.2 * Math.cos((((y1 + y2) / 2) * Math.PI) / 180);

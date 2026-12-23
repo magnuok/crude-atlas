@@ -118,7 +118,7 @@ const back = ({ y, m }, k) => { const i = y * 12 + m - 1 - k; return { y: Math.f
  * The last `months` complete months for each province: { months: [{ prov, y, m, batteries }], to }.
  * Parsed months are cached in .cache/petrinex; the three newest are fetched again after a week (late filings).
  */
-export async function petrinexProduction({ log, provinces = ['AB', 'SK'], months = 12, today = new Date() } = {}) {
+export async function petrinexProduction({ log = null, provinces = ['AB', 'SK'], months = 12, today = new Date() } = {}) {
   await mkdir(CACHE, { recursive: true });
   let end = newestMonth(today);
   const out = [];
@@ -279,6 +279,7 @@ export function petrinexFields({ months, to }, units, aer = { matched: [], unmat
     const named = (unmatchedOf.get(g.op) ?? []).filter((s) => s.name);
     if (named.length === 1 && groups.filter((x) => x.op === g.op).length === 1) g.name = named[0].name;
   }
+  /** @type {any[]} */
   const schemes = groups
     .map((g) => ({ name: g.name, operator: g.operator, point: g.point, source: 'petrinex', approvals: (unmatchedOf.get(g.op) ?? []).map((s) => s.approval), ...sum(g.list) }))
     .filter((s) => s.monthly.some((e) => e.oe > 0));

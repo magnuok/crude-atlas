@@ -129,7 +129,7 @@ const SNAPSHOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data',
 const LAST = path.join(CACHE, 'production.json');
 
 /** meeiTables, or – when the site cannot be read – the tables read last (cache, else the committed snapshot). */
-export async function meeiProduction({ log, years = 2 } = {}) {
+export async function meeiProduction({ log = null, years = 2 } = {}) {
   try {
     const out = await meeiTables({ log, years });
     await writeFile(LAST, JSON.stringify(out));
@@ -144,7 +144,7 @@ export async function meeiProduction({ log, years = 2 } = {}) {
 }
 
 /** The workbooks of the last `years` years, cached (re-fetched when a newer upload of the year appears). → { oil, gas, files } */
-export async function meeiTables({ log, years = 2 } = {}) {
+export async function meeiTables({ log = null, years = 2 } = {}) {
   const posts = new Set();
   for (const page of PAGES) {
     try {

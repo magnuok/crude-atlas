@@ -129,7 +129,7 @@ async function buildCountries() {
 // ---- Energy Institute trade matrices ---------------------------------------
 
 /** Reads a from/to matrix. `labelsFrom` tells whether the row labels are exporters (oil) or importers (gas). */
-function readMatrix(rows, headerIndex, { rowsAreExporters, skip, prefixRow }) {
+function readMatrix(rows, headerIndex, { rowsAreExporters, skip, prefixRow = null }) {
   const header = rows[headerIndex];
   const columns = [];
   for (let c = 1; c < header.length; c++) {

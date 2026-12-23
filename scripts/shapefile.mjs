@@ -68,7 +68,7 @@ function readShp(buf, project) {
 }
 
 /** Features of a shapefile: [{ geometry (GeoJSON, projected), properties (dbf row) }]. */
-export function readShapefile(shpPath, { project = (p) => p, encoding } = {}) {
+export function readShapefile(shpPath, { project = (p) => p, encoding = null } = {}) {
   const geoms = readShp(readFileSync(shpPath), project);
   // the .cpg file names the attribute encoding (often UTF-8); default to Latin-1
   const cpg = shpPath.replace(/\.shp$/i, '.cpg');
@@ -102,6 +102,7 @@ function utmInverse(x, y, zone, { a, f }, south = false) {
 }
 
 /** Geographic coordinates on one datum → WGS84 via geocentric coordinates and a 3-parameter shift. */
+/** @param {number[]} point */
 export function toWgs84([lon, lat], datum = 'ED50') {
   const [ell, [dx, dy, dz]] = DATUMS[datum];
   if (!dx && !dy && !dz) return [lon, lat];

@@ -15,7 +15,7 @@ export interface TourStop {
 }
 
 /** how long the tour stays at each stop (ms) */
-export const TOUR_STEP_MS: 9000 = 9000;
+export const TOUR_STEP_MS = 9000;
 
 /** "8870EEEEE/Athabasca Oil Asset" → "Athabasca Oil Asset" (AER reports assets under a code); each name once. */
 const cleanTop = (names: string[]) => [...new Set(names.map((n) => n.replace(/^[0-9A-Z]{6,}\//, '')))];

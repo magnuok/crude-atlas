@@ -44,7 +44,7 @@ export class PMTilesWriter {
     this.tiles.set(zxyToTileId(z, x, y), data);
   }
 
-  async write(file, { metadata = {}, minZoom, maxZoom, bounds = [-180, -85, 180, 85], center }) {
+  async write(file, { metadata = {}, minZoom, maxZoom, bounds = [-180, -85, 180, 85], center = null }) {
     const ids = [...this.tiles.keys()].sort((a, b) => a - b);
     // tile data – identical tiles (e.g. empty-ish ocean tiles) are stored once
     const parts = [];

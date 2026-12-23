@@ -236,7 +236,7 @@ export async function onRequestGet(context) {
     console.error('share-image', url.search, e?.stack ?? e);
   }
   if (!png) return fallback();
-  const res = new Response(png, {
+  const res = new Response(/** @type {any} */ (png), {
     headers: {
       'content-type': 'image/png',
       'cache-control': `public, max-age=${WEEK}`,

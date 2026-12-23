@@ -1,6 +1,6 @@
 name: Tests
 
-# Tests, type check and a build of the app: on every pull request, and before each deploy (deploy.yml calls it).
+# Tests, type check, lint and a build of the app: on every pull request, and before each deploy (deploy.yml calls it).
 on:
   pull_request:
   workflow_call:
@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
+      - run: npm run lint
       # a deploy builds the app itself, with its own settings
       - if: github.event_name == 'pull_request'
         run: npx vite build

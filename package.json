@@ -9,7 +9,8 @@
   },
   "scripts": {
     "test": "node --test \"scripts/*.test.mjs\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json",
+    "lint": "eslint . --max-warnings 0",
     "predev": "node scripts/build-tiles.mjs --if-missing",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/strip-data.mjs",
