@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { findImages, type CommonsImage } from '../lib/images';
+import ByInput from './ByInput';
 
 interface Extra {
   url: string;
@@ -62,7 +63,7 @@ export default function Gallery({ names, extra = [], extraCredit }: { names: str
           </button>
         ))}
       </div>
-      <div className="small muted gallery-credit">Photos: Wikimedia Commons{extra.length ? ` & ${extraCredit ?? 'source'}` : ''} – click for credits</div>
+      <div className="small muted gallery-credit">Photos: Wikimedia Commons{extra.length ? ` & ${extraCredit ?? 'source'}` : ''} – <ByInput mouse="click" touch="tap" /> for credits</div>
       {cur && (
         <div className="lightbox" onClick={() => setOpen(null)}>
           <figure onClick={(e) => e.stopPropagation()}>

@@ -307,6 +307,8 @@ export interface HistoryState {
   speed: number;
   /** fly to each event while playing */
   follow: boolean;
+  /** still on the year History opened with: Play then tells the story from the start (lib/timelineCore.ts) */
+  opening: boolean;
 }
 
 // --- Data snapshots (public/data/manifest.json, written by scripts/build.mjs) -------------

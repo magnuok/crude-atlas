@@ -5,6 +5,7 @@ import { keepTrying } from '../lib/loadCore.ts';
 import { FLOW_GROUP, countryBalance, countryValue, countryYear, formatFlow } from '../lib/energy';
 import type { CountriesFile, CountryEnergy, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';
+import ByInput from './ByInput';
 
 type RankBy = 'production' | 'consumption' | 'exporters' | 'importers';
 
@@ -118,7 +119,7 @@ export default function Countries({ data, error, selected, onSelect, world, onWo
           );
         })}
       </ol>
-      <p className="small muted right">TWh/year · latest available year per country · click a country for details</p>
+      <p className="small muted right">TWh/year · latest available year per country · <ByInput mouse="click" touch="tap" /> a country for details</p>
       <Sources data={data} trade={trade} />
     </div>
   );

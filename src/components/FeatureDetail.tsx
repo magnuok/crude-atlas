@@ -213,7 +213,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
             ))}
           </ul>
           {facilities.length > FACILITIES_SHOWN && (
-            <button className="link-btn" onClick={() => setAllFacilities((v) => !v)}>
+            <button className="link-btn show-all" onClick={() => setAllFacilities((v) => !v)}>
               {allFacilities ? 'Show fewer' : `Show all ${facilities.length}`}
             </button>
           )}

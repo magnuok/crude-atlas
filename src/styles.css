@@ -992,10 +992,10 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .tour-controls { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
   .tour-controls button { height: 40px; min-width: 40px; }
 }
-.tour-hint-touch { display: none; }
+.tour-hint-touch, .for-touch { display: none; }
 @media (max-width: 800px), (pointer: coarse) {
-  .tour-hint-desk, .tour-btn-label { display: none; }
-  .tour-hint-touch { display: inline; }
+  .tour-hint-desk, .tour-btn-label, .for-mouse { display: none; }
+  .tour-hint-touch, .for-touch { display: inline; }
 }
 
 /* --- Map menu (right-click / long press) ------------------------------------------------------------ */
@@ -1130,3 +1130,32 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .panel-full .panel-body h2 { font-size: 30px; line-height: 1.15; }
 .panel-full .panel-body .browse-title, .panel-full .panel-body .companies-title { font-size: 22px; }
 .panel-full .facts > div { grid-template-columns: 200px 1fr; }
+
+/* --- Phones: every button answers to a finger, 44px high ------------------------------------------------ */
+.figures-note summary { cursor: pointer; }
+.figures-note p { margin: 0 0 10px; }
+@media (max-width: 800px) {
+  .seg button, .btn, .quick-chip, .star-btn, .story-nav, .switch-row { min-height: 44px; }
+  .chip-select select, .show-more, .report-tabs button { min-height: 44px; }
+  .quick-chip { justify-content: center; }
+  .focus-chip .star-btn, .focus-chip .share-btn { min-height: 0; }
+  .map-legend-toggle, .official-link { min-height: 44px; align-items: center; }
+  details summary { padding: 13px 0; }
+  .figures-note { position: relative; z-index: 1; margin: -8px 0 -14px; padding: 0; border: 0; }
+  .figures-note[open] { margin-bottom: 0; }
+  .back, .link-btn.more-link, .link-btn.show-all, .link-btn.place-show { min-height: 44px; }
+  .link-btn.place-show { padding: 0; margin: -7px 0; }
+  .back { margin: -4px 0; }
+  .story-actions .link-btn, .story-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* these keep their size and answer around it: over the map, in the timeline's one row, in a line of text */
+  .lens-chips .quick-chip { min-height: 0; position: relative; }
+  .lens-chips .quick-chip::before { content: ''; position: absolute; inset: -6px 0; }
+  .quick-filters.lens-chips { padding: 5px 10px 5px 0; margin-top: -5px; }
+  .place-pick select { top: -7px; bottom: auto; height: 44px; }
+  .tl-close, .info-btn, .panel-close, .near-prompt-x { position: relative; }
+  .tl-close::before, .report-x::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+  .panel-close::before { content: ''; position: absolute; inset: -7px; }
+  .near-prompt-x::before { content: ''; position: absolute; inset: -11px -8px; }
+  .info-btn::before { content: ''; position: absolute; inset: -9px -14px -15px; }
+}

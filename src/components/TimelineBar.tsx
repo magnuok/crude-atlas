@@ -1,4 +1,5 @@
 import { EVENT_KIND_COLORS, HISTORY_EVENTS } from '../config/historyEvents';
+import { playPatch } from '../lib/timelineCore.ts';
 import type { HistoryState } from '../types';
 
 interface Props {
@@ -22,7 +23,7 @@ export default function TimelineBar({ from, to, state, activeEventId, onChange, 
 
   return (
     <div className="timeline" role="group" aria-label="History timeline">
-      <button className="tl-play" onClick={() => onChange({ playing: !state.playing, ...(state.playing || state.year < to ? {} : { year: from, eventId: null }) })} aria-label={state.playing ? 'Pause' : 'Play'} title={state.playing ? 'Pause' : 'Play'}>
+      <button className="tl-play" onClick={() => onChange(playPatch(state, from, to))} aria-label={state.playing ? 'Pause' : 'Play'} title={state.playing ? 'Pause' : 'Play'}>
         {state.playing ? '❚❚' : '▶'}
       </button>
       <select className="tl-speed" value={state.speed} onChange={(e) => onChange({ speed: Number(e.target.value) })} title="Years per second">
