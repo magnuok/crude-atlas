@@ -130,6 +130,8 @@ select:focus, input[type='search']:focus { border-color: var(--accent); }
 .split-legend { display: flex; justify-content: space-between; margin-top: 4px; }
 
 /* chart */
+.chart-wait { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 0 6px; }
+.chart-wait .link-btn { padding: 0; }
 .chart { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 8px 6px; }
 .chart-controls { display: flex; justify-content: space-between; margin-bottom: 4px; gap: 6px; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; margin: 4px 4px 0; }

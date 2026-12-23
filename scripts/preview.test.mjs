@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isPreviewBot, previewTarget, findSearchRow, findLookupRecord, describeFeature, describeCompany,
+  cacheKey, isPreviewBot, previewTarget, findSearchRow, findLookupRecord, describeFeature, describeCompany,
   describeCountry, describeBasin, describeVessel, metaTags, niceName, kboed,
 } from '../src/lib/previewCore.mjs';
+import { versionOf } from '../src/lib/previewData.mjs';
 
 const P = (q) => previewTarget(new URLSearchParams(q));
 
@@ -123,4 +124,24 @@ test('metaTags escapes what it is given', () => {
   assert.match(html, /og:url" content="https:\/\/crudeatlas.app\/\?id=a&amp;b=1"/);
   assert.match(html, /<link rel="canonical" href="https:\/\/crudeatlas.app\/\?id=a&amp;b=1" \/>/);
   assert.doesNotMatch(html, /<C>/);
+});
+
+test('versionOf: the data version, for a tanker also its position\'s', async () => {
+  const files = { 'https://d/current.json': '{"version":"20261222T211525","base":"v20261222T211525"}', 'https://d/live/ais/vessels.json': '{"generatedAt":"2026-12-22T21:52:00Z","vessels":[]}' };
+  const at = (params) => versionOf(previewTarget(new URLSearchParams(params)), { dataUrl: 'https://d', getText: async (url) => files[url] });
+  assert.equal(await at('id=no-field-43506'), '20261222T211525');
+  assert.equal(await at('id=ais-257123000'), '20261222T211525-2026-12-22T21:52:00Z');
+});
+
+test('cacheKey: one entry per shared thing and version, whatever else the address says', () => {
+  const key = (params) => cacheKey('https://x', 'share-image/1', previewTarget(new URLSearchParams(params)), '7');
+  const one = key('id=no-field-43506');
+  assert.equal(one, 'https://x/__share-image/1?id=no-field-43506&v=7');
+  for (const same of ['id=no-field-43506&x=1', 'utm_source=a&id=no-field-43506&v=99', 'id=no-field-43506&company=equinor']) assert.equal(key(same), one);
+  assert.notEqual(key('id=no-field-1'), one);
+  // one tanker, one entry
+  assert.equal(key('id=ais-0257123000'), key('id=ais-257123000'));
+  assert.equal(key('id=ais-257123000.0'), key('id=ais-257123000'));
+  // a feature's id cannot smuggle in a version of its own
+  assert.notEqual(key('id=a%26v%3D7'), key('id=a'));
 });

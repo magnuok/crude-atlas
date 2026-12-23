@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { preloadCharts } from './components/Charts';
 import ErrorBoundary from './components/ErrorBoundary';
 import { DATA_HOST, resolveDataBase } from './config/regions';
 import { resolveBasemap } from './map/basemap';
@@ -19,6 +20,8 @@ resolveDataBase().then(resolveBasemap).finally(() =>
     </StrictMode>,
   ),
 );
+
+window.addEventListener('load', preloadCharts);
 
 // Keep tiles and detail files the phone has already fetched (public/sw.js). Production builds only,
 // so `npm run dev` always shows freshly rebuilt data.

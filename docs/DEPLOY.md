@@ -170,6 +170,13 @@ bottom of the map says so and the app looks again every 15 s and when the connec
 location does not have yet. `public/assets/404.html` makes Pages answer 404 (not stored by browsers) for a missing
 file under `/assets/`; without it the answer is the app's `index.html` with status 200, which browsers keep for hours.
 The small script in `index.html` asks for the file again up to four times, then loads the page anew once.
+The chart code is a file of its own, fetched once the page is idle or when the first chart is shown
+(`src/components/Charts.tsx`): it keeps asking too, and offers to load the page again.
+
+**Security headers.** The build writes `dist/_headers` (`scripts/headers.mjs`), which Cloudflare Pages sends with every
+page: a Content-Security-Policy that lists every address the app may load from, https only for a year, and no other
+site may show the app in a frame. **A new outside address in the app has to be added there**, or browsers block it on
+the live site – not in `npm run dev`, which has no such headers. To see them locally: `npx wrangler pages dev dist`.
 
 **e. Link previews for shared links**
 `functions/index.js` is a Cloudflare Pages Function on `/`; `wrangler pages deploy dist` (the workflow) bundles the
@@ -184,8 +191,8 @@ get the page untouched. It reads the published data (`DATA_URL` as a Pages envir
 The picture of a preview is `functions/share-image.js` (`/share-image?id=…&v=<data version>`): a 1200 × 630 PNG
 of the place on the map – CARTO's vector background map (the app's), our fields, pipelines, platforms and bubbles,
 the shared thing highlighted – with a card that names it (drawing in `src/lib/ogCore.mjs`, made into a PNG by
-resvg/WebAssembly, font Inter from `public/share/`). Each picture is cached a week; a new data version makes new
-ones. Anything that cannot be drawn redirects to the generic `/og.png`. **A picture takes ~0.2–0.3 s of CPU.** On
+resvg/WebAssembly, font Inter from `public/share/`). Each picture is cached a week per place and
+data version (`cacheKey` in `src/lib/previewCore.mjs`; other parameters in the address change nothing). Anything that cannot be drawn redirects to the generic `/og.png`. **A picture takes ~0.2–0.3 s of CPU.** On
 Workers Free (10 ms) Cloudflare lets most of them through, but now and then one stops with error 1102. So the
 preview (`functions/index.js`) draws the picture before it names it, tries once more if that fails, and names the
 generic `/og.png` if it still fails (for five minutes, then it tries again): a preview never shows a broken
@@ -202,6 +209,9 @@ the old domain is still wanted).
   download `EI-Stats-Review-ALL-data.xlsx` from energyinst.org, upload it in the Cloudflare dashboard to the
   bucket as `inputs/ei/EI-Stats-Review-ALL-data-<edition>.xlsx` (e.g. `…-2026.xlsx`), then *Run workflow*
   with sources `trade`. The run pulls `inputs/` into `.cache/` and the newest edition there is used.
+* The bucket's `snapshot/` follows the sources: a publish deletes what a source no longer has, and a source that was
+  removed from `scripts/sources.mjs` (or has `enabled: false`) leaves it with the next run.
+* rclone (`basemap.yml`) and wrangler (`deploy.yml`) are pinned to one version; the comments there say how to update.
 * Re-run a single source: *Run workflow* with e.g. `br` or `ogim flaring`; `force` accepts a snapshot that
   fails the sanity checks (e.g. after a national source took countries away from a GEM region).
 * Roll back: edit `current.json` in the bucket to point at an older `v…` folder (the last three are kept).

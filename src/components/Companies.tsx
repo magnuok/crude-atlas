@@ -1,6 +1,6 @@
 import { niceName } from '../lib/names.mjs';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from 'recharts';
+import Charts from './Charts';
 import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import { fmtCutoff } from '../lib/sourceCredits';
@@ -116,15 +116,19 @@ export function CompanyList({ ranked, placeName, world, basis, metrics, cutoff, 
 
           <h3>Shares</h3>
           <div className="treemap">
-            <ResponsiveContainer width="100%" height={210}>
-              <Treemap
-                data={treeData}
-                dataKey="size"
-                isAnimationActive={false}
-                stroke="var(--panel-solid)"
-                content={<TreeCell onPick={onPick} total={treeData.reduce((sum, d) => sum + d.size, 0)} />}
-              />
-            </ResponsiveContainer>
+            <Charts height={210}>
+              {({ ResponsiveContainer, Treemap }) => (
+                <ResponsiveContainer width="100%" height={210}>
+                  <Treemap
+                    data={treeData}
+                    dataKey="size"
+                    isAnimationActive={false}
+                    stroke="var(--panel-solid)"
+                    content={<TreeCell onPick={onPick} total={treeData.reduce((sum, d) => sum + d.size, 0)} />}
+                  />
+                </ResponsiveContainer>
+              )}
+            </Charts>
           </div>
         </>
       )}
@@ -227,17 +231,21 @@ export function CompanyDetail({
         <>
           <h3>Equity production history <span className="muted small">(current ownership)</span></h3>
           <div className="chart">
-            <ResponsiveContainer width="100%" height={wide ? 260 : 150}>
-              <AreaChart data={history} margin={{ top: 6, right: 4, left: -6, bottom: 0 }}>
-                <CartesianGrid stroke="var(--grid)" vertical={false} />
-                <XAxis dataKey="t" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={24} />
-                <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44}
-                  tickFormatter={(v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)}k` : fmt(v, 0))} />
-                <Tooltip contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
-                  formatter={(v: number) => [`${fmt(v, 1)} kboe/d`, 'Equity']} />
-                <Area dataKey="v" stroke={color} fill={color} fillOpacity={0.4} isAnimationActive={false} />
-              </AreaChart>
-            </ResponsiveContainer>
+            <Charts height={wide ? 260 : 150}>
+              {({ Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
+                <ResponsiveContainer width="100%" height={wide ? 260 : 150}>
+                  <AreaChart data={history} margin={{ top: 6, right: 4, left: -6, bottom: 0 }}>
+                    <CartesianGrid stroke="var(--grid)" vertical={false} />
+                    <XAxis dataKey="t" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={24} />
+                    <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44}
+                      tickFormatter={(v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)}k` : fmt(v, 0))} />
+                    <Tooltip contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
+                      formatter={(v: number) => [`${fmt(v, 1)} kboe/d`, 'Equity']} />
+                    <Area dataKey="v" stroke={color} fill={color} fillOpacity={0.4} isAnimationActive={false} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </Charts>
             {unfinished.length > 0 && <p className="chart-note small muted">{unfinished.join(' and ')} not shown: the year is not reported in full yet.</p>}
           </div>
         </>

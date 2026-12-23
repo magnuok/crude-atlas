@@ -93,7 +93,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
           PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+          # one version: the job holds the key to the site. Newer ones: npm view wrangler version
+          WRANGLER: wrangler@4.176.0
         run: |
           # the first deploy creates the project (an existing one is left alone)
-          npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main 2>/dev/null || true
-          npx --yes wrangler@4 pages deploy dist --project-name "$PROJECT" --branch main --commit-dirty=true
+          npx --yes "$WRANGLER" pages project create "$PROJECT" --production-branch main 2>/dev/null || true
+          npx --yes "$WRANGLER" pages deploy dist --project-name "$PROJECT" --branch main --commit-dirty=true

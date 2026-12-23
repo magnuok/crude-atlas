@@ -1,6 +1,9 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { dataAdmin } from './scripts/data-admin-plugin.mjs';
+import { headersFile } from './scripts/headers.mjs';
 
 // `base` can be overridden for GitHub Pages, e.g. BASE=/crude-atlas/ npm run build
 const base = process.env.BASE ?? '/';
@@ -9,8 +12,15 @@ const site = process.env.SITE_URL?.replace(/\/$/, '') ?? '';
 /** Cloudflare Web Analytics site token (public, cookie-free beacon) – only set for the production deploy */
 const beacon = process.env.CF_BEACON_TOKEN?.trim() ?? '';
 
+/** What the app needs from the start, but changes far less often than the app: files of their own, which stay in the browser's cache */
+const VENDORS = { react: /node_modules\/(react|react-dom|scheduler)\/|commonjsHelpers/, maplibre: /node_modules\/maplibre-gl\/.*\.js$/ };
+
 export default defineConfig({
   base,
+  build: {
+    chunkSizeWarningLimit: 1100, // MapLibre alone is about 1 MB
+    rollupOptions: { output: { manualChunks: (id) => Object.entries(VENDORS).find(([, files]) => files.test(id))?.[0] } },
+  },
   plugins: [
     react(),
     dataAdmin(),
@@ -31,6 +41,26 @@ export default defineConfig({
               `  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token: beacon })}'></script>\n  </body>`,
             )
           : html,
+    },
+    {
+      // index.html asks for the entry file again under another address when it did not arrive. A file that imports from
+      // the entry would then start a second copy of the app, so nothing may.
+      name: 'nothing-imports-the-entry',
+      generateBundle(_, bundle) {
+        const files = Object.values(bundle).flatMap((f) => (f.type === 'chunk' ? [f] : []));
+        const entry = files.find((f) => f.isEntry)?.fileName ?? '';
+        const wrong = files.find((f) => f.imports.includes(entry) || f.dynamicImports.includes(entry));
+        if (wrong) this.error(`${wrong.fileName} imports the entry file: put what they share into a chunk of its own (VENDORS)`);
+      },
+    },
+    {
+      // dist/_headers, from the finished page: the policy names its inline script by content
+      name: 'security-headers',
+      apply: 'build',
+      async writeBundle({ dir }) {
+        const html = await readFile(path.join(dir!, 'index.html'), 'utf8');
+        await writeFile(path.join(dir!, '_headers'), headersFile({ html, dataUrl: process.env.VITE_DATA_URL, basemapUrl: process.env.VITE_BASEMAP_URL }));
+      },
     },
   ],
 });

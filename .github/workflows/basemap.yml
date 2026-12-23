@@ -55,7 +55,17 @@ jobs:
       RCLONE_S3_UPLOAD_CONCURRENCY: '8'
     steps:
       - name: Install rclone
-        run: curl -fsSL https://rclone.org/install.sh | sudo bash && rclone version
+        # one version, checked against its published checksum: this job holds the keys to the bucket.
+        # To update: both values from https://downloads.rclone.org/<version>/SHA256SUMS (linux-amd64.zip)
+        env:
+          VERSION: v1.76.1
+          SHA256: 76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/rclone.zip" "https://downloads.rclone.org/$VERSION/rclone-$VERSION-linux-amd64.zip"
+          echo "$SHA256  $RUNNER_TEMP/rclone.zip" | sha256sum --check
+          unzip -q -j "$RUNNER_TEMP/rclone.zip" '*/rclone' -d "$RUNNER_TEMP/rclone"
+          echo "$RUNNER_TEMP/rclone" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/rclone/rclone" version
 
       - name: Pick the planet build
         run: |
