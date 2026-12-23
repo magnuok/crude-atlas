@@ -347,7 +347,7 @@ export default function App() {
   const pickEvent = useCallback((id: string) => {
     const e = HISTORY_EVENTS_BY_ID.get(id);
     if (!e) return;
-    setHist((h) => ({ ...h, year: e.year, eventId: e.id, playing: false }));
+    setHist((h) => ({ ...h, year: e.year, eventId: e.id, playing: false, opening: false }));
     setSelectedId(null);
     setOverlay(null);
     setPanelOpen(true);

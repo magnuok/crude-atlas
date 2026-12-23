@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useIsMobile } from '../lib/useMobile';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { BrowseQuery, BrowseRow } from '../../shared/browseCore.ts';
@@ -33,6 +34,17 @@ interface Props {
 
 const pct = (s: number) => `${fmt(s * 100, s < 0.01 ? 1 : 0)} %`;
 
+/** What the figures rest on. On phones behind a line to tap: it filled the half-open sheet before the first list. */
+function FiguresNote({ children }: { children: ReactNode }) {
+  if (!useIsMobile()) return <p className="small muted">{children}</p>;
+  return (
+    <details className="figures-note small muted">
+      <summary>About these figures</summary>
+      <p>{children}</p>
+    </details>
+  );
+}
+
 /** Explore's start page: the chosen place in numbers, its largest fields and operators, and ways into the lists. */
 export default function PlaceSummary({ place, fields, worldTotal, energy, check, official, onReport, onPickField, onAllFields, onAllCompanies, onQuery, nearMe, banner }: Props) {
   const world = place.where === 'world';
@@ -62,11 +74,11 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
             {stats.gasBcm != null && <div><b>{gasText(stats.gasBcm)}</b><span>gas{stats.gasShare != null && ` · ${pct(stats.gasShare)} of world`}</span></div>}
             <div><b>{fmt(producing.length, 0)}</b><span>producing fields</span></div>
           </div>
-          <p className="small muted">
+          <FiguresNote>
             Official production ({energy!.source}): oil and other liquids, {stats.oilPeriod ?? '–'}; dry gas, {stats.gasPeriod ?? '–'}.{' '}
             {producing.length > 0 && <>The fields in the data{world && ` (${fmt(countries, 0)} countries)`} produce {kboe(totalKboed)} of oil and gas{coverageText(totalKboed, stats)}.</>}
             {check && ` ${check}`}
-          </p>
+          </FiguresNote>
         </>
       ) : producing.length === 0 ? (
         <p className="muted">No producing fields here in the data.</p>
@@ -78,7 +90,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
             <div><b>{fmt(producing.length, 0)}</b><span>producing fields</span></div>
             {!place.where.startsWith('c:') && <div><b>{fmt(countries, 0)}</b><span>{countries === 1 ? 'country' : 'countries'}</span></div>}
           </div>
-          <p className="small muted">Sum of the fields in the data: last 12 months of production, in barrels of oil equivalent a day. No official total exists for {place.where === 'view' ? 'a map area' : 'a basin'}.{check && ` ${check}`}</p>
+          <FiguresNote>Sum of the fields in the data: last 12 months of production, in barrels of oil equivalent a day. No official total exists for {place.where === 'view' ? 'a map area' : 'a basin'}.{check && ` ${check}`}</FiguresNote>
         </>
       )}
       {onReport && (

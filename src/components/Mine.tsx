@@ -1,6 +1,7 @@
 import { changeSince, groupMine, type SavedItem, type SavedKind } from '../lib/mineCore.ts';
 import { ago, ladenState, underway, type Vessel } from '../lib/ais';
 import { fmt, msm3ToKboed } from '../lib/format';
+import ByInput from './ByInput';
 
 const GROUP_TITLE: Record<SavedKind, string> = {
   feature: 'Fields & infrastructure',
@@ -66,8 +67,8 @@ export default function Mine({ items, live, onOpen, onRemove }: { items: SavedIt
           <div className="mine-empty-star" aria-hidden>☆</div>
           <p><b>Nothing saved yet</b></p>
           <p className="muted small">
-            Click ☆ on a field, platform, company, country or tanker to keep it here, with its latest production or position.
-            Right-click the map (long-press on a phone) to save a spot.
+            <ByInput mouse="Click" touch="Tap" /> ☆ on a field, platform, company, country or tanker to keep it here, with its latest production or position.{' '}
+            <ByInput mouse="Right-click the map" touch="Press and hold the map" /> to save a spot.
           </p>
           <p className="muted small">Saved on this device only – no account needed.</p>
         </div>

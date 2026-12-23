@@ -79,7 +79,7 @@ export default function WorldControls({ world, onChange, onShowWorld, compact }:
         </>
       )}
       {onShowWorld && (world.countries || world.flows) && (
-        <button className="link-btn small" onClick={onShowWorld}>Zoom to world</button>
+        <button className="link-btn small show-all" onClick={onShowWorld}>Zoom to world</button>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import Charts from './Charts';
 import { HC_COLORS } from '../config/colors';
 import { EVENT_KIND_COLORS, EVENT_KIND_LABELS, HISTORY_EVENTS } from '../config/historyEvents';
 import { FUEL_LABELS, fmtEnergy, rankProducers, twhToBcm, twhToMbd, worldValue } from '../lib/history';
+import ByInput from './ByInput';
 import type { HistoryEvent, HistoryFile, HistoryFuel, HistoryState } from '../types';
 
 interface Props {
@@ -96,7 +97,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
         </article>
       )}
 
-      <h3>World production <span className="muted small">(click to jump)</span></h3>
+      <h3>World production <span className="muted small">(<ByInput mouse="click" touch="tap" /> to jump)</span></h3>
       <div className="chart">
         <Charts height={150}>
           {({ Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (

@@ -6,6 +6,7 @@ import { LENSES, LENS_DEFAULTS, TOGGLES, changedCount, isOn, layerCount, setTogg
 import { ZOOM_RUNGS } from '../map/layers';
 import { VESSEL_CATEGORIES, VESSEL_HINTS, VESSEL_LABELS, ago, type AisStatus, type VesselsFile } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';
+import ByInput from './ByInput';
 
 type Ais = { data: VesselsFile | null; status: AisStatus };
 
@@ -253,7 +254,8 @@ function ShipDetails({ state, set, ais }: { state: LayerState; set: (patch: Part
           <span className="switch" />
           <span>Tracks, last 48 h</span>
         </label>
-        <div className="small muted">Click a ship for where it loaded and discharged. Positions move with course and speed between reports.</div>
+        <div className="small muted">
+          <ByInput mouse="Click" touch="Tap" /> a ship for where it loaded and discharged. Positions move with course and speed between reports.</div>
       </div>
     </details>
   );

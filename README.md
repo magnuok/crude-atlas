@@ -120,8 +120,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   satellite imagery (Esri World Imagery) with place names on top – Google Earth style.
 * Map filters for minimum field production, minimum field-polygon area and minimum trade flow,
   useful when viewing several regions or the whole world.
-* **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. Drag the year slider or
-  press play; country bubbles grow and shrink with annual oil/gas production, a curated storyline of
+* **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. It opens in 1973, a
+  year with figures for every large producer; drag the year slider, or press play for the story from the start; country bubbles grow and shrink with annual oil/gas production, a curated storyline of
   ~50 events (Drake Well, Baku, Spindletop, Masjed Soleyman, Ghawar, OPEC, Ekofisk, 1973, shale …)
   appears as markers and story cards with "follow the story" fly-overs, and dated fields, platforms
   and pipelines only appear once they existed. Per-year world totals and largest producers.
@@ -130,7 +130,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   `#map=zoom/lat/lng`). Old `?region=uk,eu` links still work: the map starts framed on those regions.
 * **Phone layout (iPhone first)**: search bar and chips at the top, a draggable bottom sheet with three snap
   points (tabs only, half, full – drag the handle, tap it to cycle, or pull the list down from the top), safe-area
-  aware for the notch and home indicator, 16px inputs so iOS does not zoom, larger touch targets,
+  aware for the notch and home indicator, 16px inputs so iOS does not zoom, buttons 44px high,
   pinch-zoom without accidental rotation/tilt, a full-width Layers panel, a one-row History
   timeline above the sheet, and *Add to Home Screen* support (manifest + icons, standalone mode).
 

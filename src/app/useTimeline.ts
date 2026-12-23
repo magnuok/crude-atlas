@@ -3,6 +3,7 @@ import { HISTORY_EVENTS, HISTORY_EVENTS_BY_ID } from '../config/historyEvents';
 import { loadHistory } from '../lib/data';
 import { FIRST_EVENT_YEAR, latestEventUpTo } from '../lib/history';
 import { keepTrying } from '../lib/loadCore.ts';
+import { OPENING_YEAR, playPatch } from '../lib/timelineCore.ts';
 import type { HistoryFile, HistoryState } from '../types';
 import { worldFly, type FlyTo } from './boxes';
 
@@ -23,12 +24,13 @@ export function useTimeline({ historyOn, wanted, startYear, setFlyTo, onPlay }: 
   const [historyData, setHistoryData] = useState<HistoryFile | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [hist, setHist] = useState<HistoryState>(() => ({
-    year: startYear || FIRST_EVENT_YEAR,
+    year: startYear || OPENING_YEAR,
     fuel: 'oil',
     eventId: null,
     playing: false,
     speed: 2,
     follow: true,
+    opening: !startYear,
   }));
   useEffect(() => {
     if (!wanted || historyData) return;
@@ -47,7 +49,7 @@ export function useTimeline({ historyOn, wanted, startYear, setFlyTo, onPlay }: 
   }, [historyOn, historyData, wanted, setFlyTo]);
   const timelineFrom = Math.min(FIRST_EVENT_YEAR, historyData?.from ?? FIRST_EVENT_YEAR);
   const timelineTo = historyData?.to ?? new Date().getFullYear();
-  const patchHist = useCallback((patch: Partial<HistoryState>) => setHist((h) => ({ ...h, ...patch })), []);
+  const patchHist = useCallback((patch: Partial<HistoryState>) => setHist((h) => ({ ...h, ...(patch.year != null ? { opening: false } : {}), ...patch })), []);
   const activeEvent = (hist.eventId ? HISTORY_EVENTS_BY_ID.get(hist.eventId) : undefined) ?? latestEventUpTo(hist.year);
   // playback: one year per tick, lingering on years with a storyline event (and flying there when following)
   const histRef = useRef(hist);
@@ -79,10 +81,10 @@ export function useTimeline({ historyOn, wanted, startYear, setFlyTo, onPlay }: 
       if ((e.target as HTMLElement | null)?.closest('input, select, textarea, button, a')) return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const step = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1);
-        setHist((h) => ({ ...h, year: Math.min(timelineTo, Math.max(timelineFrom, h.year + step)), eventId: null, playing: false }));
+        setHist((h) => ({ ...h, year: Math.min(timelineTo, Math.max(timelineFrom, h.year + step)), eventId: null, playing: false, opening: false }));
         e.preventDefault();
       } else if (e.key === ' ') {
-        setHist((h) => ({ ...h, playing: !h.playing }));
+        setHist((h) => ({ ...h, ...playPatch(h, timelineFrom, timelineTo) }));
         e.preventDefault();
       }
     };
