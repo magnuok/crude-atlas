@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { companyCountries, countryReport, historyOf, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.ts';
+import { companyCountries, countryReport, historyOf, iso2Of, iso3Of, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.ts';
 
 const field = (id, oe12, extra = {}) => ({ id, name: id.toUpperCase(), country: 'NO', basin: 'northsea', op: 'Equinor', hc: 'OIL', oe12, start: 2000, disc: 1990, ...extra });
 
@@ -101,4 +101,14 @@ test('the lead gives the official production when there is one', () => {
 test("a company's countries by its equity production", () => {
   const c = { fields: [{ id: 'a', oe12: 10, share: 50 }, { id: 'b', oe12: 30, share: 50 }, { id: 'c', oe12: 5, share: 0 }, { id: 'x', oe12: 5, share: 100 }] };
   assert.deepEqual(companyCountries(c, new Map([['a', 'NO'], ['b', 'BR'], ['c', 'US']])), [{ code: 'BR', v: 15, fields: 1, share: 0.75 }, { code: 'NO', v: 5, fields: 1, share: 0.25 }]);
+});
+
+test('country codes: a report (ISO2) finds its emissions (ISO3), and a country page its report', () => {
+  const pairs = { NO: 'NOR', UK: 'GBR', KR: 'KOR', ST: 'STP', CD: 'COD', SD: 'SDN', XK: 'XKS' }; // Kosovo as the EIA writes it
+  for (const [iso2, iso3] of Object.entries(pairs)) {
+    assert.equal(iso3Of(iso2), iso3);
+    assert.equal(iso2Of(iso3), iso2);
+  }
+  assert.equal(iso3Of('ZZ'), undefined);
+  assert.equal(iso2Of('WAK'), undefined, 'Wake Island: only the EIA has a code for it');
 });

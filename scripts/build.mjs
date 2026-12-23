@@ -75,6 +75,7 @@ const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
 
 const GLOBAL_COUNTS = {
   'countries.json': (j) => ({ countries: j.countries?.length }),
+  'country-emissions.json': (j) => ({ countries: j.countries?.length, reported: j.countries?.filter((c) => c.reported).length }),
   'countries.geojson': (j) => ({ outlines: j.features?.length }),
   'trade.json': (j) => ({ nodes: j.nodes?.length, flows: j.flows?.length }),
   'history.json': (j) => ({ series: j.countries?.length, years: j.to && j.from ? j.to - j.from + 1 : undefined }),

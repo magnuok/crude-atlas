@@ -66,7 +66,11 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   place of the history). *Overview*: a lead sentence, production, producing fields and the
   peak year, production since the first year (oil and gas, TWh, from `history.json`) and the largest fields with their
   share; *Fields & companies*: 15 largest fields, operators and basins by share; *Records*: oldest field still
-  producing, newest field, most recent discovery, fields on stream in the last 5 years. Esc or ✕ closes it.
+  producing, newest field, most recent discovery, fields on stream in the last 5 years; *Emissions* (countries only,
+  from `country-emissions.json`): CO₂ from burning oil and gas and from flaring since the first year, and what producing
+  them emits – reported (Norway, UK, Denmark, Netherlands; offshore) beside Climate TRACE's estimate. The country page in
+  The country page has a short version, and a Climate TRACE basin in those four countries says what the country reports.
+  Esc or ✕ closes it.
 * **Status line**: at the foot of the map, the producing fields and their production in view, and with the
   Tankers layer on, the tankers and the age of the AIS file. The fields are counted from the browse index, the same
   rows as Explore's, never from the tiles (which hold only the larger fields zoomed out). With the whole world in view
@@ -332,7 +336,7 @@ public/data/extra/<id>/   supplementary layer per source: <region>.geojson + ind
 shared/                   what both the app and the scripts or Pages Functions use: company groups, names, places, lists, lenses,
                           link previews (TypeScript that Node runs as it is; the scripts import it with its .ts ending)
 public/data/<region>/     data snapshot per region (not in git: npm run data:pull); countries.json, countries.geojson,
-                          trade.json, history.json are global; manifest.json describes all of them
+                          trade.json, history.json, country-emissions.json are global; manifest.json describes all of them
 src/config/regions.ts     region registry with continent groups (add DK, NL, US-GoM … here)
 src/config/historyEvents.ts  curated storyline for the History timeline (year, place, text, Wikipedia link, field id)
 src/map/                  MapLibre view, layer styles, facility icons, world layers (choropleth + animated flows), history bubbles/markers

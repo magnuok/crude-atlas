@@ -6,6 +6,9 @@ export function fmt(v: unknown, digits = 1): string {
   return String(v);
 }
 
+/** A share (0–1) in per cent: "0.1 %", "12 %"; something is never "0 %". */
+export const pct = (s: number) => (s > 0 && s < 0.001 ? '< 0.1 %' : `${fmt(s * 100, s < 0.01 ? 1 : 0)} %`);
+
 import { niceText } from '../../shared/names.ts';
 export { niceName, niceText, niceOperator, sameName } from '../../shared/names.ts';
 

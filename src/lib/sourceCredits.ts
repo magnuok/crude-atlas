@@ -13,6 +13,11 @@ const EIA: Credit = { name: 'U.S. EIA International Energy Statistics', url: 'ht
 /** World energy sources: not regions, and their manifest entries carry no credit of their own. */
 const WORLD: Record<string, Credit[]> = {
   countries: [EIA],
+  'country-emissions': [
+    { name: 'Global Carbon Project', url: 'https://zenodo.org/records/5569234', licence: 'CC BY 4.0' },
+    { name: 'OSPAR Commission', url: 'https://odims.ospar.org/', licence: 'copyright waived' },
+    { name: 'Climate TRACE', url: 'https://climatetrace.org/', licence: 'CC BY 4.0' },
+  ],
   trade: [
     { name: 'Energy Institute Statistical Review of World Energy', url: 'https://www.energyinst.org/statistical-review' },
     { name: 'Natural Earth', url: 'https://www.naturalearthdata.com/', licence: 'public domain' },

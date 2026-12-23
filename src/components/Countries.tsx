@@ -3,9 +3,10 @@ import { fmt } from '../lib/format';
 import { loadTrade } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { FLOW_GROUP, countryBalance, countryValue, countryYear, formatFlow } from '../lib/energy';
-import type { CountriesFile, CountryEnergy, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
+import type { CountriesFile, CountryEmissionsFile, CountryEnergy, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';
 import ByInput from './ByInput';
+import { EmissionsBlock } from './CountryEmissions';
 
 type RankBy = 'production' | 'consumption' | 'exporters' | 'importers';
 
@@ -38,9 +39,13 @@ interface Props {
   world: WorldLayers;
   onWorldChange: (patch: Partial<WorldLayers>) => void;
   onShowWorld: () => void;
+  /** emissions from oil and gas per country; null while loading, 'missing' when not published yet */
+  emissions: CountryEmissionsFile | null | 'missing';
+  /** opens them in the open country's report; absent when it has none */
+  onEmissionsReport?: () => void;
 }
 
-export default function Countries({ data, error, selected, onSelect, world, onWorldChange, onShowWorld }: Props) {
+export default function Countries({ data, error, selected, onSelect, world, onWorldChange, onShowWorld, emissions, onEmissionsReport }: Props) {
   const fuel = world.fuel;
   const [rankBy, setRankBy] = useState<RankBy>('production');
   const [trade, setTrade] = useState<TradeFile | null>(null);
@@ -58,7 +63,7 @@ export default function Countries({ data, error, selected, onSelect, world, onWo
   if (!data) return <div className="panel-body muted">Loading country energy data…</div>;
 
   const country = selected ? data.countries.find((c) => c.code === selected) : null;
-  if (country) return <CountryDetail country={country} fuel={fuel} trade={trade} data={data} onBack={() => onSelect(null)} onPick={onSelect} />;
+  if (country) return <CountryDetail country={country} emissions={emissions} onEmissionsReport={onEmissionsReport} fuel={fuel} trade={trade} data={data} onBack={() => onSelect(null)} onPick={onSelect} />;
 
   const productionMax = Math.max(...ranked.map((c) => countryValue(c, fuel, 'production') ?? 0), 1);
   const consumptionMax = Math.max(...ranked.map((c) => countryValue(c, fuel, 'consumption') ?? 0), 1);
@@ -142,8 +147,10 @@ function Sources({ data, trade }: { data: CountriesFile; trade: TradeFile | null
   );
 }
 
-function CountryDetail({ country, fuel, trade, data, onBack, onPick }: {
+function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, data, onBack, onPick }: {
   country: CountryEnergy;
+  emissions: Props['emissions'];
+  onEmissionsReport?: () => void;
   fuel: WorldFuel;
   trade: TradeFile | null;
   data: CountriesFile;
@@ -197,6 +204,8 @@ function CountryDetail({ country, fuel, trade, data, onBack, onPick }: {
         })}
       </ol>
       <p className="small muted right">TWh/year · latest available year per series</p>
+
+      <EmissionsBlock file={emissions} code={country.code} fuel={fuel} onReport={onEmissionsReport} />
 
       {trade && (exports.length > 0 || imports.length > 0) ? (
         <>

@@ -1,6 +1,6 @@
 import { DATA_BASE } from '../config/regions';
 import { createLoader } from './loadCore.ts';
-import type { CompaniesFile, CountriesFile, CountryOutlineProps, DataManifest, FieldDetail, HistoryFile, Summary, TradeFile } from '../types';
+import type { CompaniesFile, CountriesFile, CountryEmissionsFile, CountryOutlineProps, DataManifest, FieldDetail, HistoryFile, Summary, TradeFile } from '../types';
 
 const load = createLoader();
 const getJson = <T>(url: string) => load<T>(url, { cache: 'no-cache' });
@@ -16,6 +16,7 @@ export const loadSummary = (region: string) => getJson<Summary>(dataUrl(region, 
 export const loadFieldDetail = (region: string, npdid: number | string) => getJson<FieldDetail>(dataUrl(region, `fields/${npdid}.json`));
 export const loadCompanies = (region: string) => getJson<CompaniesFile>(dataUrl(region, 'companies.json'));
 export const loadCountries = () => getJson<CountriesFile>(`${DATA_BASE}/countries.json`);
+export const loadCountryEmissions = () => getJson<CountryEmissionsFile>(`${DATA_BASE}/country-emissions.json`);
 export const loadCountryOutlines = () =>
   getJson<GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, CountryOutlineProps>>(`${DATA_BASE}/countries.geojson`);
 export const loadTrade = () => getJson<TradeFile>(`${DATA_BASE}/trade.json`);
