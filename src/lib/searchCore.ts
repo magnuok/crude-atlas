@@ -17,6 +17,14 @@ export function matchRank(key: string, s: string): number {
   return /[\s\-–(/]/.test(key[i - 1]) ? 20 : 30;
 }
 
+/** As matchRank; an entry can also be found by other words (`also`: a licence number, an operator), after every name. */
+export function matchEntry(key: string, also: string | undefined, s: string): number {
+  const r = matchRank(key, s);
+  if (r >= 0 || !also || s.length === 1) return r;
+  const other = matchRank(also, s);
+  return other < 0 ? -1 : 40 + other;
+}
+
 const collator = new Intl.Collator('en');
 /** Best score first, then by name. */
 export const byScore = (a: { score: number; name: string }, b: { score: number; name: string }): number => a.score - b.score || collator.compare(a.name, b.name);

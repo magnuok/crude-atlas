@@ -81,6 +81,7 @@ async function published() {
 export async function build() {
   const outDir = dataDir('extra', 'storage');
   const write = writer(outDir);
+  /** @type {Record<string, {features?: any[], problems?: string[], error?: Error}>} */
   const results = {};
   for (const [country, read] of Object.entries({ NO: readNorway, UK: readUk, NL: readNetherlands, DK: readDenmark })) {
     results[country] = await read().catch((error) => ({ error }));

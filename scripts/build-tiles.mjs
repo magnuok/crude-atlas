@@ -5,7 +5,7 @@
  *
  *   public/data/tiles/atlas.pmtiles        one vector-tile archive with every map layer of every region
  *                                         (source layers: fields, fieldpoints, discoveries, facilities,
- *                                         pipelines, licences, grid, flares). The map fetches only the
+ *                                         pipelines, licences, grid, flares, storage …). The map fetches only the
  *                                         tiles in view, so a phone loads a few hundred kB whatever the
  *                                         number of regions or sources.
  *   public/data/tiles/wells.pmtiles        wellbores (tens of thousands of points in the North Sea) –
@@ -41,6 +41,7 @@ import { groupOf } from '../shared/companyGroups.ts';
 import { niceName, sameName } from '../shared/names.ts';
 import { isMain, makeLog } from './lib.mjs';
 import { latestTotals } from '../shared/emissionsCore.ts';
+import { storageAlso, storagePoint } from '../shared/storageCore.ts';
 
 const log = makeLog('tiles');
 const DATA = path.resolve('public/data');
@@ -72,6 +73,10 @@ const LAYERS = {
   flares: { file: null, minzoom: (p) => (p.latest >= 200 ? 0 : p.latest >= 20 ? 2 : p.latest >= 2 ? 4 : 6) },
   // Climate TRACE emission estimates (Mt CO₂e in the latest year) – only from the "emissions" layer source
   emissions: { file: null, minzoom: (p) => (p.latest >= 5 ? 0 : p.latest >= 1 ? 2 : 4) },
+  // CO₂ storage areas – only from the "storage" layer source; exploration areas from the region rung on
+  storage: { file: null, minzoom: (p) => (p.stage === 'Exploring' ? 3 : 0) },
+  // one point per CO₂ storage area: its marker, and what the Emissions panel lists and counts
+  storagepoints: { file: null, minzoom: () => 0, noLookup: true },
   // production bubbles merged per hub when zoomed out (one feature set per zoom 0–CLUSTER_MAX_ZOOM, see clusterProduction)
   prodclusters: { file: null, minzoom: () => 0, noLookup: true },
   // installation density, pre-aggregated per DENSITY_CELL° cell – drawn as a heatmap when zoomed out
@@ -112,12 +117,13 @@ const RANKED = {
           // named platforms before satellite detections
           (/SATELLITE-DETECTED/i.test(String(p.type ?? '')) ? 0 : 10),
   },
-  // diameter in inches; named trunk lines and long lines first
+  // diameter in inches; named trunk lines and long lines first, and before them the few that carry CO₂ (they are
+  // drawn with the CO₂ storage they belong to)
   // none at world zoom (z 0–2: the basins tell that story); from z 3 a handful of trunk lines per quarter tile
   // (counted on the next zoom's grid: a z 3 tile runs from the North Sea to the Volga, and the long Russian lines
   // would take every slot), more on each step closer – 16 per quarter = 64 a tile from z 5.
   // Planned and proposed lines are hidden on the map unless "Shut down" is on: they take no ranking slot.
-  pipelines: { perTile: (z) => (z <= 3 ? 5 : z === 4 ? 8 : 16), finer: 1, minZoom: 3, maxZoom: 7, unranked: (p) => String(p.phase ?? '').toUpperCase() !== 'IN SERVICE', unrankedMinzoom: 6, score: (p, b) => (Number(p.dimension) || 0) + (p.label ? 40 : 0) + Math.min(60, Math.hypot(b[2] - b[0], b[3] - b[1]) * 10) },
+  pipelines: { perTile: (z) => (z <= 3 ? 5 : z === 4 ? 8 : 16), finer: 1, minZoom: 3, maxZoom: 7, unranked: (p) => String(p.phase ?? '').toUpperCase() !== 'IN SERVICE', unrankedMinzoom: 6, score: (p, b) => (/^co2/i.test(String(p.medium ?? '')) ? 500 : 0) + (Number(p.dimension) || 0) + (p.label ? 40 : 0) + Math.min(60, Math.hypot(b[2] - b[0], b[3] - b[1]) * 10) },
   // flared volume (million m³ in the latest year)
   flares: { perTile: 40, maxZoom: 7, score: (p) => Number(p.latest) || 0 },
   // Mt CO₂e in the latest year
@@ -293,7 +299,7 @@ const DENSITY_SKIP = new Set(['landfall', 'wind', 'other']);
 /** Properties used by src/map/layers.ts (styles, filters) and MapView (hover) – everything else stays in the lookup. */
 const TILE_PROPS = new Set([
   'id', 'kind', 'name', 'region', 'src', 'sup', 'category', 'processing', 'active', 'startup', 'status', 'hc', 'oe12', 'areaKm2',
-  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid', 'same',
+  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid', 'same', 'stage', 'stored', 'since',
 ]);
 
 /**
@@ -309,7 +315,7 @@ const round = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 /** Names that only say "unnamed" – kept out of the search index (they are still on the map). */
 const GENERIC_NAME = /^(Flare site|Segment \d|Platform [A-Z]{2}-\d)/;
 /**
- * One search entry: [id, name, kind, region(s), bbox, country, subtitle, weight, layer source?]. Unnamed satellite
+ * One search entry: [id, name, kind, region(s), bbox, country, subtitle, weight, layer source?, also found by?]. Unnamed satellite
  * detections and pipeline segments are left out; weight orders equal matches (production, processing).
  */
 function searchRecord(p, b) {
@@ -321,10 +327,11 @@ function searchRecord(p, b) {
       : p.kind === 'facility' ? String(p.type ?? p.category ?? '')
         : p.kind === 'pipeline' ? [p.medium, p.dimension ? `${p.dimension}"` : ''].filter(Boolean).join(' ')
           : p.kind === 'discovery' ? String(p.hc ?? '')
-            : p.kind === 'emission' ? `${p.basin ? 'Basin emissions' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e`
-              : '';
+            : p.kind === 'storage' ? String(p.stage ?? '')
+              : p.kind === 'emission' ? `${p.basin ? 'Basin emissions' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e`
+                : '';
   const weight = p.kind === 'field' ? round(p.oe12) : p.kind === 'facility' ? (p.processing ? 1 : 0) + (p.active === false ? -1 : 0) : p.active === false ? -1 : 0;
-  return [p.id, name, p.kind, p.region, searchBox(b), p.country ?? '', sub.toLowerCase().replace(/^./, (c) => c.toUpperCase()), weight, ...(p.src ? [p.src] : [])];
+  return [p.id, name, p.kind, p.region, searchBox(b), p.country ?? '', sub.toLowerCase().replace(/^./, (c) => c.toUpperCase()), weight, ...(p.src ? [p.src] : []), ...(p.kind === 'storage' ? [storageAlso(p)] : [])];
 }
 
 /** bbox at ~100 m precision; a point is stored as [lon, lat] */
@@ -437,8 +444,13 @@ export async function build({ ifMissing = false } = {}) {
         if (layer === 'fieldpoints' && f.geometry.type === 'Point') {
           fieldPts.push({ id: p.id, name: p.name, oe12: Number(p.oe12) || 0, operator: opg, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
         }
+        if (layer === 'storage') {
+          const point = storagePoint(p);
+          if (point) add('storagepoints', { type: 'Feature', geometry: point, properties: props }, 0);
+        }
         if (RANKED[layer]) ranked[layer].push({ feature, p, inactive: isInactive(p) });
-        else add(layer, feature, minzoomOf(spec, p));
+        // a CO₂ storage site without an area (Sleipner) is only its marker
+        else if (!(layer === 'storage' && f.geometry.type === 'Point')) add(layer, feature, minzoomOf(spec, p));
         if (layer === 'facilities' && !isInactive(p) && !p.sup && !DENSITY_SKIP.has(p.category) && f.geometry.type === 'Point') {
           const [lon, lat] = f.geometry.coordinates;
           const k = `${Math.floor(lon / DENSITY_CELL)}|${Math.floor(lat / DENSITY_CELL)}`;
@@ -492,8 +504,8 @@ export async function build({ ifMissing = false } = {}) {
     if (!c.b || !(c.equity12 > 0 || n > 0)) continue;
     search.push([c.id, c.name, 'company', c.regions.join(','), searchBox(c.b), '', `${n} field${n === 1 ? '' : 's'}`, round(c.equity12)]);
   }
-  // fields, discoveries, licences and companies come first (small); platforms, pipelines and flares follow
-  const first = new Set(['field', 'discovery', 'licence', 'company']);
+  // fields, discoveries, licences, CO₂ storage and companies come first (small); platforms, pipelines and flares follow
+  const first = new Set(['field', 'discovery', 'licence', 'storage', 'company']);
   await writeFile(path.join(STAGE, 'lookup', 'search.json'), JSON.stringify(search.filter((r) => first.has(r[2]))));
   await writeFile(path.join(STAGE, 'lookup', 'search-more.json'), JSON.stringify(search.filter((r) => !first.has(r[2]))));
   log(`search index: ${search.length} entries`);
