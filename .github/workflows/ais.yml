@@ -5,19 +5,22 @@ name: Live tankers (AIS)
 # Each run starts from the previous files, so visits (where a tanker loaded / discharged) and 48 h
 # tracks build up over time.
 #
-# Setup (docs/DEPLOY.md → "Live tankers"): the R2 variables/secrets of data-refresh.yml, plus
+# Setup (docs/DEPLOY.md → "Live tankers (AIS)"): the R2 variables/secrets of data-refresh.yml, plus
 #   secrets.AISSTREAM_API_KEY                                   free key from https://aisstream.io (worldwide)
 #   secrets.BARENTSWATCH_CLIENT_ID / BARENTSWATCH_CLIENT_SECRET AIS client from https://www.barentswatch.no/minside/
 #                                                                (Norwegian waters incl. the shelf – shuttle tankers)
 # Either source alone works. Without any of them the job does nothing.
 #
-# Cost: Actions are free for public repositories, so a public repository is scheduled every 15 minutes – tracks
-# get a point per run, and GitHub starts far fewer scheduled runs than asked for (about 3 a day of the 24 hourly
-# ones in December 2026), so the schedule asks often. A private one (GitHub Free: 2 000 minutes a month)
-# automatically drops to every 4 hours = ~180 runs a month: the other times are skipped at job level, which
-# costs nothing. A run checks out only the scripts and the loading sites
-# and takes ~1 billed minute with BarentsWatch alone (~180 min/month private), ~5 with aisstream's 4-minute
-# listen added (~900 min/month private). Keep that budget in mind when changing the schedule or AIS_MINUTES.
+# Schedule: GitHub starts only a fraction of the scheduled runs asked for (about 11 of 96 a day in December
+# 2026), so a Cloudflare Worker (workers/ais-cron) starts this workflow every 30 minutes with workflow_dispatch;
+# the schedule below is the fallback while the Worker is not set up or its token has expired. It asks every 15
+# minutes because GitHub starts so few: hourly gave 2-3 runs a day, every 15 minutes about 11.
+# Cost: a run takes 10-20 s with BarentsWatch alone, billed as 1 minute. Every 30 minutes = ~1 440 runs a month:
+# free for a public repository. For a private one the fallback schedule drops to every 4 hours (~180 runs; the
+# other times are skipped at job level, at no cost), so with the deploys and the monthly data refresh (~150
+# minutes) the total is ~1 770 of GitHub Free's 2 000 minutes a month. aisstream's 4-minute
+# listen adds ~5 billed minutes a run – with it, the Worker's cron would have to be every 2 hours or so when
+# private. Keep that budget in mind when changing the schedule, the Worker's cron or AIS_MINUTES.
 on:
   schedule:
     - cron: '7 */4 * * *' # every 4 hours – always (GitHub may start scheduled runs late under load)
@@ -38,7 +41,7 @@ concurrency:
 
 jobs:
   collect:
-    # the in-between hours only run while the repository is public (free minutes)
+    # the times in between only run while the repository is public (free minutes)
     if: github.event_name != 'schedule' || github.event.schedule == '7 */4 * * *' || github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 12

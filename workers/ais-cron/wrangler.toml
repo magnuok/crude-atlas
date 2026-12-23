@@ -1,0 +1,17 @@
+# Cloudflare Worker that starts the AIS workflow every 30 minutes – see index.mjs and
+# docs/DEPLOY.md → "Live tankers (AIS)". Deploy: npx wrangler deploy (from this folder).
+name = "crude-atlas-ais-cron"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false # no public URL: the Worker only runs on its schedule
+
+[triggers]
+crons = ["4,34 * * * *"] # every 30 minutes (UTC), off the full hour
+
+[vars]
+REPO = "magnuok/crude-atlas"
+WORKFLOW = "ais.yml"
+REF = "main"
+
+[observability]
+enabled = true # keeps the Worker's logs (failed dispatches) in the dashboard

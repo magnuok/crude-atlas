@@ -1,7 +1,7 @@
 /**
  * Live tanker positions (scripts/fetch-ais.mjs → ais/vessels.json + tracks.json).
  *
- * The files are rewritten every hour (every 4 hours from a private repository) by .github/workflows/ais.yml (in the R2 bucket under live/, outside
+ * The files are rewritten about every 30 minutes by .github/workflows/ais.yml (in the R2 bucket under live/, outside
  * the versioned data) or locally by `npm run data:ais`. Between reports the map moves each ship along its
  * course at its speed (dead reckoning), for at most {@link MAX_EXTRAPOLATE_S}.
  */
@@ -87,7 +87,7 @@ export interface TracksFile {
 
 /** read when used: the data's address is only known once the app has started */
 const base = () => (DATA_URL ? `${DATA_URL}/live/ais` : `${import.meta.env.BASE_URL}data/ais`);
-/** The files change at most hourly (.github/workflows/ais.yml) – checking every 15 minutes is plenty. */
+/** The files change about every 30 minutes (.github/workflows/ais.yml) – checking every 15 minutes is plenty. */
 const RELOAD_MS = 15 * 60_000;
 
 /** Positions are older than this → drawn faded. */
