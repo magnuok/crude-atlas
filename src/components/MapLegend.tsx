@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Term } from './Hint';
+import { BASIN_OPACITY, ESTIMATE_OPACITY, REPORTED_OPACITY } from '../map/emissionCircle.ts';
 import { EMISSION_COLOR, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_LABELS, PIPE_COLORS, mediumLabel } from '../config/colors';
 import { VESSEL_CATEGORIES, VESSEL_LABELS } from '../lib/ais';
 import { STORAGE_COLOR } from '../../shared/storageCore.ts';
@@ -129,8 +130,9 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
       title: 'Emissions',
       body: (
         <>
-          <span><i style={{ background: EMISSION_COLOR, opacity: 0.7, borderRadius: '50%' }} />Refinery – Mt CO₂e, latest year</span>
-          <span><i style={{ background: EMISSION_COLOR, opacity: 0.25, borderRadius: '50%' }} />Basin – production + transport, modelled</span>
+          <span><i style={{ background: EMISSION_COLOR, opacity: REPORTED_OPACITY, borderRadius: '50%' }} />Reported CO₂ · bigger circle = more</span>
+          <span><i style={{ background: EMISSION_COLOR, opacity: ESTIMATE_OPACITY, borderRadius: '50%' }} />Refinery or plant, estimate</span>
+          <span><i style={{ background: EMISSION_COLOR, opacity: BASIN_OPACITY, borderRadius: '50%', boxShadow: `0 0 0 1px ${EMISSION_COLOR}` }} />Whole basin, estimate</span>
         </>
       ),
     });

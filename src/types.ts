@@ -405,6 +405,8 @@ export interface ViewStats {
   /** largest greenhouse-gas sources in view (Mt CO₂e in the latest year) and their sum */
   emitters: ViewSource[];
   emittedTotal: number;
+  /** every emission source in view is CO₂ alone, not CO₂e */
+  co2Only: boolean;
   /** CO₂ storage in view: the sites in use or permitted, and how many exploration areas */
   storage: { sites: StorageSite[]; exploring: number };
 }
@@ -418,6 +420,10 @@ export interface ViewSource {
   value: number;
   /** a whole-basin estimate (Climate TRACE upstream & midstream), not one site */
   basin?: boolean;
+  /** an emission source without a reported figure for the latest year */
+  estimate?: boolean;
+  /** counts methane too (Climate TRACE); reported sites are CO₂ alone */
+  co2e?: boolean;
   lon: number;
   lat: number;
 }

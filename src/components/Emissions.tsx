@@ -1,8 +1,10 @@
+import type { CSSProperties } from 'react';
 import { EMISSION_COLOR, FLARE_COLOR } from '../config/colors';
 import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
 import { niceName } from '../../shared/names.ts';
 import { WORLD_UNTIL, emissionFigure } from '../../shared/emissionsCore.ts';
+import { co2Text } from '../../shared/siteEmissionsCore.ts';
 import { STORAGE_COLOR, storedText, type StorageSite } from '../../shared/storageCore.ts';
 import { ZOOM_RUNGS } from '../map/layers';
 import type { ViewSource, ViewStats } from '../types';
@@ -33,15 +35,15 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, t
   const list = (items: ViewSource[], kind: 'flare' | 'emission', color: string, unit: (v: number) => string) => {
     const max = items[0]?.value ?? 1;
     return (
-      <ol className="rank">
+      <ol className="rank source-rank" style={{ '--v': kind === 'flare' ? '84px' : items.some((s) => s.estimate) ? '104px' : '52px' } as CSSProperties}>
         {items.map((s) => (
           <li key={s.id} onClick={() => onPick(s, kind)} title={s.country ? countryName(s.country) : undefined}>
             <RowButton className="rank-name">
               <i style={{ background: color }} />
-              {niceName(s.name.replace(/^Flaring – /, ''))}
+              <span className="rank-text">{niceName(s.name.replace(/^Flaring – /, ''))}</span>
             </RowButton>
             <span className="rank-bar"><span style={{ width: `${(s.value / max) * 100}%`, background: color }} /></span>
-            <span className="rank-v">{unit(s.value)}</span>
+            <span className="rank-v">{unit(s.value)}{kind === 'emission' && s.estimate && <span className="muted small"> estimate</span>}</span>
           </li>
         ))}
       </ol>
@@ -52,8 +54,8 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, t
       <div className="kicker">Emissions{view?.focus ? ` · ${view.focus.name} only` : ''}</div>
       <h2>{place}</h2>
       <p className="small muted">
-        Gas burnt off at oil fields and plants (flaring, seen by satellite), the greenhouse gases of refineries and of
-        whole producing basins (Climate TRACE estimates), and where CO₂ is stored underground.
+        Gas burnt off at oil fields and plants (flaring, seen by satellite), what platforms, plants and producing basins
+        emit, and where CO₂ is stored underground.
       </p>
       {view && (
         <div className="tiles">
@@ -63,7 +65,7 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, t
           </div>
           <div className="tile">
             <div className="tile-v">{emitted.value ? fmt(emitted.value, emitted.value < 10 ? 1 : 0) : '–'}</div>
-            <div className="tile-l">Mt CO₂e emitted, latest year{emitted.value > 0 && larger(emitted.scope)}</div>
+            <div className="tile-l">Mt {view.co2Only && emitted.scope !== 'world' ? 'CO₂' : 'CO₂e'} emitted, latest year{emitted.value > 0 && larger(emitted.scope)}</div>
           </div>
         </div>
       )}
@@ -76,8 +78,9 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, t
       )}
       {view && emissions && view.emitters.length > 0 && (
         <>
-          <h3>Largest emitters here <span className="muted small">(Mt CO₂e, latest year)</span></h3>
-          {list(view.emitters, 'emission', EMISSION_COLOR, (v) => fmt(v, v < 10 ? 1 : 0))}
+          <h3>Largest emitters here <span className="muted small">(latest year)</span></h3>
+          {list(view.emitters, 'emission', EMISSION_COLOR, co2Text)}
+          <p className="small muted">The UK, Norway, Denmark and the Netherlands show CO₂ reported for each site; a few UK plants are partly estimated. The rest of the world is estimates by Climate TRACE that include methane.</p>
         </>
       )}
       {(stores.sites.length > 0 || stores.exploring > 0) && (

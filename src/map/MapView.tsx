@@ -7,6 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { withFocus, type MapFocus } from './focus';
 import { CLUSTER_UNTIL, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
 import { storageInView } from '../../shared/storageCore.ts';
+import { emissionHover } from './emissionCircle.ts';
 import { INTERACTIVE_LAYERS, firstPick } from './pickCore.ts';
 import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, TERMINAL_LAYER_IDS, TERMINAL_SOURCE, basinFeatures, basinLayers, terminalFeatures, terminalLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
@@ -952,6 +953,7 @@ function viewStats(map: MLMap, focus: MapFocus | null = null, shares: Record<str
     flaredTotal: flares.reduce((a, f) => a + f.value, 0),
     emitters: emitters.slice(0, 10),
     emittedTotal: emitters.reduce((a, f) => a + f.value, 0),
+    co2Only: emitters.length > 0 && emitters.every((f) => !f.co2e),
     storage: storageInView(map.querySourceFeatures(ATLAS, { sourceLayer: 'storagepoints' }), {
       inView: (x, y) => y >= s && y <= n && lonIn(x),
       country: focus?.kind === 'country' ? focus.code : null,
@@ -974,7 +976,7 @@ function sourcesInView(map: MLMap, sourceLayer: 'flares' | 'emissions', s: numbe
     if (focus?.kind === 'country' && p.country !== focus.code) continue;
     const value = Number(p.latest) || 0;
     if (value <= 0) continue;
-    out.push({ id, name: String(p.name ?? ''), country: p.country ? String(p.country) : null, region: p.region ? String(p.region) : null, value, basin: !!p.basin, lon: x, lat: y });
+    out.push({ id, name: String(p.name ?? ''), country: p.country ? String(p.country) : null, region: p.region ? String(p.region) : null, value, basin: !!p.basin, estimate: p.reported !== true, co2e: p.reported == null, lon: x, lat: y });
   }
   return out.sort((a, b) => b.value - a.value);
 }
@@ -1038,7 +1040,7 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
   if (p.kind === 'field' && typeof p.oe12 === 'number' && p.oe12 > 0) sub += ` · ${p.oe12.toFixed(2)} MSm³ o.e. last 12 mo`;
   else if (p.kind === 'facility') sub += ` · ${niceText(p.type).toLowerCase()}`;
   else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
-  else if (p.kind === 'emission') sub = `${p.basin ? 'Basin emissions (estimate)' : 'Refinery emissions'} · ${Number(p.latest ?? 0).toFixed(1)} Mt CO₂e in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
+  else if (p.kind === 'emission') sub = emissionHover(p);
   else if (p.kind === 'pipeline') sub += ` · ${mediumLabel(String(p.medium ?? ''))} ${p.dimension ? `${p.dimension}"` : ''}`;
   else if (p.kind === 'storage') sub += ` · ${String(p.stage ?? '').toLowerCase()}`;
   else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;

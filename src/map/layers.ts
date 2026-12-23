@@ -1,6 +1,7 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 import { focusFilter, type MapFocus } from './focus';
 import { EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
+import { emissionOpacity, emissionRadius } from './emissionCircle.ts';
 import { STORAGE_COLOR } from '../../shared/storageCore.ts';
 import type { LayerId, LayerState } from '../types';
 import { LABEL_FONT } from './basemap';
@@ -72,7 +73,7 @@ export const SOURCES = {
   fieldpoints: 'fieldpoints',
   /** only from supplementary layer sources (public/data/extra/flaring) */
   flares: 'flares',
-  /** only from the Climate TRACE layer source (public/data/extra/emissions) */
+  /** Climate TRACE estimates and reported CO₂ per site (public/data/extra/emissions, site-emissions) */
   emissions: 'emissions',
   /** only from the CO₂ storage layer source (public/data/extra/storage): the areas, and a point for each */
   storage: 'storage',
@@ -538,8 +539,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         },
       },
     },
-    // --- Greenhouse-gas emissions (Climate TRACE) – circle area ∝ Mt CO₂e in the latest year; basin estimates
-    // (production + transport of a whole basin) fainter than single refineries
+    // --- Emissions: reported CO₂ per site, Climate TRACE estimates elsewhere (src/map/emissionCircle.ts)
     {
       group: 'emissions',
       layer: {
@@ -547,14 +547,9 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         type: 'circle',
         source: 'emissions',
         paint: {
-          'circle-radius': [
-            'interpolate', ['linear'], ['zoom'],
-            2, ['max', 2, ['*', 1.8, ['sqrt', ['coalesce', ['get', 'latest'], 0]]]],
-            6, ['max', 3, ['*', 4, ['sqrt', ['coalesce', ['get', 'latest'], 0]]]],
-            10, ['max', 8, ['*', 11, ['sqrt', ['coalesce', ['get', 'latest'], 0]]]],
-          ] as unknown as ExpressionSpecification,
+          'circle-radius': emissionRadius as unknown as ExpressionSpecification,
           'circle-color': EMISSION_COLOR,
-          'circle-opacity': ['case', ['get', 'basin'], 0.18, 0.55] as unknown as ExpressionSpecification,
+          'circle-opacity': emissionOpacity as unknown as ExpressionSpecification,
           'circle-stroke-color': selected('#ffffff', hover('#ffffff', EMISSION_COLOR)),
           'circle-stroke-width': selected(2.5, hover(2, 1)),
         },

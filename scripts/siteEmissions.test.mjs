@@ -6,6 +6,9 @@ import { britishGrid } from './shapefile.mjs';
 import { distKm } from './lib.mjs';
 import { co2ByObject, co2Text, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
 import { describeFeature } from '../shared/previewCore.mjs';
+import { createExpression } from '@maplibre/maplibre-gl-style-spec';
+import { emissionHover, emissionOpacity, emissionRadius } from '../src/map/emissionCircle.ts';
+import { layerToShow } from '../src/app/layerPrefs.ts';
 
 const near = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`);
 
@@ -300,3 +303,31 @@ test('a shared site is described with its reported CO₂', () => {
   assert.match(d.title, /^Gullfaks – .*Norway/);
   assert.match(d.description, /Reported CO₂ · 550 kt in 2025/i);
 });
+
+// ---- the map -----------------------------------------------------------------------------------------
+const evaluate = (expr, zoom, properties) => {
+  const e = createExpression(expr);
+  assert.equal(e.result, 'success', JSON.stringify(e.value));
+  return e.value.evaluateWithoutErrorHandling({ zoom }, { type: 1, properties });
+};
+
+test('reported sites are solid, estimated refineries fainter, basins faintest', () => {
+  const o = (p) => evaluate(emissionOpacity, 5, p);
+  assert.deepEqual([o({ reported: true, latest: 1 }), o({ reported: false, latest: 1 }), o({ latest: 1 }), o({ basin: 'North Sea', latest: 1 })], [0.75, 0.35, 0.35, 0.18]);
+});
+
+test('a 0.3 Mt platform is bigger than a 0.05 Mt one from region zoom on; a basin does not grow with it', () => {
+  const r = (zoom, p) => evaluate(emissionRadius, zoom, p);
+  for (const zoom of [6, 8, 10]) assert.ok(r(zoom, { reported: true, latest: 0.3 }) > r(zoom, { reported: true, latest: 0.05 }) + 0.2, `zoom ${zoom}`);
+  assert.ok(r(10, { latest: 5 }) > r(10, { basin: 'Permian', latest: 5 }));
+  assert.equal(r(2, { latest: 4 }), r(2, { basin: 'Permian', latest: 4 }));
+});
+
+test('hover: reported CO₂ in kt, an estimate says so', () => {
+  assert.equal(emissionHover({ reported: true, latest: 0.551845, year: 2025 }), 'Reported CO₂ · 552 kt in 2025');
+  assert.equal(emissionHover({ reported: false, latest: 3.07, year: 2024 }), 'CO₂ (estimate) · 3.1 Mt in 2024');
+  assert.equal(emissionHover({ latest: 3.12, from: 2021, vols: [3, 3.1, 3.2, 3.12] }), 'Refinery emissions (estimate) · 3.1 Mt CO₂e in 2024');
+  assert.equal(emissionHover({ basin: 'Permian', latest: 12, from: 2021, vols: [12] }), 'Basin emissions (estimate) · 12.0 Mt CO₂e in 2021');
+});
+
+test('a site opens on the emissions layer', () => assert.equal(layerToShow({ kind: 'emission' }, { storage: false }), 'emissions'));

@@ -790,6 +790,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
 
+  // a refinery's former id in a saved or shared link: on to the site that took its place
+  const movedTo = selected?.movedTo;
+  useEffect(() => {
+    if (typeof movedTo !== 'string') return;
+    replaceNext.current = true;
+    setSelectedId(movedTo);
+  }, [movedTo, replaceNext]);
+
   /** Phones: a sheet of its own over the panel (the map stays visible above). Desktop: a drop-down on the map. */
   const layersOpen = mobile ? overlay === 'layers' : layersOpenDesktop;
   const toggleLayers = () => {
