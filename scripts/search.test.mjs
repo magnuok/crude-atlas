@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byScore, matchRank, mergeNearby } from '../src/lib/searchCore.ts';
+import { byScore, matchEntry, matchRank, mergeNearby } from '../src/lib/searchCore.ts';
 
 test('matchRank: exact, start, word start, anywhere', () => {
   assert.equal(matchRank('troll', 'troll'), 0);
@@ -8,6 +8,18 @@ test('matchRank: exact, start, word start, anywhere', () => {
   assert.equal(matchRank('flaring – troll', 'troll'), 20);
   assert.equal(matchRank('petrolls', 'troll'), 30);
   assert.equal(matchRank('ekofisk', 'troll'), -1);
+});
+
+test('matchEntry: also found by its licence number or operator, after every match in a name', () => {
+  const also = 'el001 northern lights jv da';
+  assert.equal(matchEntry('northern lights', also, 'northern'), matchRank('northern lights', 'northern'));
+  const byLicence = matchEntry('northern lights', also, 'el001');
+  assert.ok(byLicence > 30 && byLicence < 100, String(byLicence));
+  // "EL001" typed whole beats a word that only contains the letters
+  assert.ok(byLicence < matchEntry('northern lights', also, 'l001'));
+  assert.equal(matchEntry('northern lights', also, 'troll'), -1);
+  assert.equal(matchEntry('troll', undefined, 'el001'), -1);
+  assert.equal(matchEntry('northern lights', also, 'e'), -1, 'one letter only matches the start of a name');
 });
 
 test('matchRank: one letter only matches the start of a name', () => {

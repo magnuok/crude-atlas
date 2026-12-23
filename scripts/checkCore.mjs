@@ -284,8 +284,13 @@ export function snapshotProblems(prev, next, { minCountRatio = 0.7, productionRa
   return problems;
 }
 
-/** One line per source whose last build failed or was rejected (`lastError` goes when a build succeeds), for the refresh's report. */
+/**
+ * One line per source whose last build failed or was rejected (`lastError` goes when a build succeeds), and per
+ * part of a source that could not be updated (`problems`, e.g. one country of the CO₂ storage), for the refresh's report.
+ */
 export function failedSources(manifest) {
-  return Object.entries(manifest.sources ?? {}).filter(([, s]) => s.lastError).map(([id, s]) =>
-    `${id}: ${s.lastError.message.replace(/\s+/g, ' ')} (${s.fetchedAt ? `keeps its data from ${s.fetchedAt.slice(0, 10)}` : 'has no data'})`);
+  return Object.entries(manifest.sources ?? {}).flatMap(([id, s]) => [
+    ...(s.lastError ? [`${id}: ${s.lastError.message.replace(/\s+/g, ' ')} (${s.fetchedAt ? `keeps its data from ${s.fetchedAt.slice(0, 10)}` : 'has no data'})`] : []),
+    ...(s.problems ?? []).map((p) => `${id}: ${p}`),
+  ]);
 }

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
@@ -162,6 +163,11 @@ test('failedSources: the sources whose last build failed, why, and how old their
   assert.deepEqual(failedSources({ sources: {} }), []);
 });
 
+test('failedSources: a source that was built with part of it missing is listed with what is missing', () => {
+  const problems = ['UK: HTTP 500 (keeps its last published areas)', 'DK: C2027/01 has no readable holder'];
+  assert.deepEqual(failedSources({ sources: { storage: { fetchedAt: '2026-12-22T18:00:00Z', problems }, no: { problems: [] } } }), problems.map((p) => `storage: ${p}`));
+});
+
 const unit = (id, fullName, oe12, extra = {}) => ({ id, name: fullName.replace(/ (Oil|Gas).*/, ''), fullName, country: 'CN', region: 'asia', operator: 'Daqing Oilfield', oe12, oil12: oe12, gas12: 0, lon: 125, lat: 46, ...extra });
 const project = unit('p', 'Daqing Oil and Gas Project (Heilongjiang, China)', 40);
 const pairs = (rows, o) => wholeCandidates(rows, o).map((c) => [c.whole.id, c.part.id]);
@@ -205,4 +211,12 @@ test('a big unreviewed field near a project asks for a review but does not stop 
   assert.equal(errorsIn([big]), 0);
   assert.match(report([big], {}), /### To review/);
   assert.equal(checkWholes(wholeCandidates([project, unit('f', 'Lamadian Oil Field (China)', 2)]), { reviewKboed: 100 })[0].level, 'warning');
+});
+
+test('the monthly refresh lists the problems also when no source failed as a whole', () => {
+  // one country of the CO₂ storage down: the build succeeds, only the manifest knows
+  const yml = readFileSync('.github/workflows/data-refresh.yml', 'utf8');
+  const step = yml.slice(yml.indexOf('- name: Report failed sources'));
+  assert.match(step, /build\.mjs --failures/);
+  assert.doesNotMatch(/if: (.*)/.exec(step)[1], /outputs\.failed/);
 });

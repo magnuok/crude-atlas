@@ -3,16 +3,19 @@ import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
 import { niceName } from '../../shared/names.ts';
 import { WORLD_UNTIL, emissionFigure } from '../../shared/emissionsCore.ts';
+import { STORAGE_COLOR, storedText, type StorageSite } from '../../shared/storageCore.ts';
+import { ZOOM_RUNGS } from '../map/layers';
 import type { ViewSource, ViewStats } from '../types';
 import RowButton from './RowButton';
 
 interface Props {
   view: ViewStats | null;
-  /** a flaring site or emission source of the list (its position is known, so the map can fly there at once) */
-  onPick: (s: ViewSource, kind: 'flare' | 'emission') => void;
-  /** whether the two layers are on (they can be switched off in Layers) */
+  /** a flaring site, emission source or CO₂ storage site of the list (its position is known, so the map can fly there at once) */
+  onPick: (s: ViewSource | StorageSite, kind: 'flare' | 'emission' | 'storage') => void;
+  /** whether the three layers are on (they can be switched off in Layers) */
   flaring: boolean;
   emissions: boolean;
+  storage: boolean;
   /** the whole data, latest year (tile index) – the world's figures */
   totals?: { flares: number; emissions: number };
 }
@@ -20,12 +23,13 @@ interface Props {
 const bcm = (mcm: number) => (mcm >= 1000 ? `${fmt(mcm / 1000, 1)} bcm` : `${fmt(mcm, mcm < 10 ? 1 : 0)} million m³`);
 
 /** Emissions lens: gas flared and greenhouse gases emitted in view, largest sources first. */
-export default function Emissions({ view, onPick, flaring, emissions, totals }: Props) {
+export default function Emissions({ view, onPick, flaring, emissions, storage, totals }: Props) {
   const place = !view ? 'Loading…' : view.zoom < WORLD_UNTIL ? 'The world' : 'In view';
   const figure = (shown: number, total?: number) => emissionFigure({ zoom: view?.zoom ?? 0, focused: !!view?.focus, shown, total });
   const flared = figure(view?.flaredTotal ?? 0, totals?.flares);
   const emitted = figure(view?.emittedTotal ?? 0, totals?.emissions);
   const larger = (scope: string) => (scope === 'larger' ? ', larger sources' : '');
+  const stores = storage && view ? view.storage : { sites: [], exploring: 0 };
   const list = (items: ViewSource[], kind: 'flare' | 'emission', color: string, unit: (v: number) => string) => {
     const max = items[0]?.value ?? 1;
     return (
@@ -48,8 +52,8 @@ export default function Emissions({ view, onPick, flaring, emissions, totals }: 
       <div className="kicker">Emissions{view?.focus ? ` · ${view.focus.name} only` : ''}</div>
       <h2>{place}</h2>
       <p className="small muted">
-        Gas burnt off at oil fields and plants (flaring, seen by satellite), and the greenhouse gases of refineries and of
-        whole producing basins (Climate TRACE estimates).
+        Gas burnt off at oil fields and plants (flaring, seen by satellite), the greenhouse gases of refineries and of
+        whole producing basins (Climate TRACE estimates), and where CO₂ is stored underground.
       </p>
       {view && (
         <div className="tiles">
@@ -76,8 +80,33 @@ export default function Emissions({ view, onPick, flaring, emissions, totals }: 
           {list(view.emitters, 'emission', EMISSION_COLOR, (v) => fmt(v, v < 10 ? 1 : 0))}
         </>
       )}
-      {view && !view.flares.length && !view.emitters.length && (
-        <p className="muted">No flaring or emission sources in this part of the map.</p>
+      {(stores.sites.length > 0 || stores.exploring > 0) && (
+        <>
+          <h3>CO₂ storage here</h3>
+          {stores.sites.length > 0 && (
+            <ol className="rank storage-rank">
+              {stores.sites.map((s) => (
+                <li key={s.id} onClick={() => onPick(s, 'storage')} title={s.country ? countryName(s.country) : undefined}>
+                  <RowButton className="rank-name">
+                    <i style={s.stage === 'Storing' ? { background: STORAGE_COLOR } : { boxShadow: `inset 0 0 0 2px ${STORAGE_COLOR}` }} />
+                    {s.name}
+                  </RowButton>
+                  <span className="small">{s.stage}</span>
+                  <span className="rank-v">{storedText(s)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {stores.exploring > 0 && (
+            <p className="small muted">
+              {stores.sites.length > 0 ? '+ ' : ''}{stores.exploring} exploration area{stores.exploring === 1 ? '' : 's'}
+              {view && view.zoom < ZOOM_RUNGS.region ? ', drawn as you zoom in' : ''}
+            </p>
+          )}
+        </>
+      )}
+      {view && !view.flares.length && !view.emitters.length && !stores.sites.length && !stores.exploring && (
+        <p className="muted">No flaring, emission sources or CO₂ storage in this part of the map.</p>
       )}
     </div>
   );

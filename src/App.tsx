@@ -61,7 +61,7 @@ import type { MapFocus } from './map/focus';
 import { loadCountryOutlines } from './lib/data';
 import type { BaseProps, LayerState, Lens, Toggle, ViewStats, WorldLayers } from './types';
 import { bbox, coreBox, PHONE_WORLD, phonePortrait, ALL_REGION_IDS, REGION_SOURCES, regionOfId, startBounds, worldFly, type FlyTo } from './app/boxes';
-import { loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
+import { layerToShow, loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
 import { mergeCompanies } from './app/mergeCompanies';
 import ProximityToast from './app/ProximityToast';
 import { Rail, TabBar } from './app/Rail';
@@ -86,7 +86,7 @@ const TOUR_CAPTION_H = 200;
 /** ISO3 → the ISO2 the infrastructure data uses, where the country names differ between the two sources */
 const ISO3_EXCEPTIONS: Record<string, string> = { GBR: 'UK', CIV: 'CI', COG: 'CG', MMR: 'MM', TUR: 'TR', BIH: 'BA', TTO: 'TT' };
 /** What a saved feature is, in Mine */
-const KIND_NAMES: Record<string, string> = { field: 'Field', discovery: 'Discovery', facility: 'Facility', pipeline: 'Pipeline', wellbore: 'Wellbore', licence: 'Licence', flare: 'Gas flaring site', emission: 'Emission site' };
+const KIND_NAMES: Record<string, string> = { field: 'Field', discovery: 'Discovery', facility: 'Facility', pipeline: 'Pipeline', wellbore: 'Wellbore', licence: 'Licence', flare: 'Gas flaring site', emission: 'Emission site', storage: 'CO₂ storage' };
 export default function App() {
   const params = new URLSearchParams(location.search);
   const [initialBounds] = useState(() => startBounds(params));
@@ -428,7 +428,7 @@ export default function App() {
   /** Infrastructure opened while its switch is off: to the lens it belongs to, rather than one more change on top of a lens about something else. */
   const showLayerOf = useCallback((kind: string, well = false) => {
     const t = well ? 'wells' : toggleOf(kind as SearchEntry['kind']);
-    const home: Lens = t === 'flaring' || t === 'emissions' ? 'emissions' : 'oilgas';
+    const home: Lens = t === 'flaring' || t === 'emissions' || t === 'storage' ? 'emissions' : 'oilgas';
     if (t !== 'ships') setLayers((l) => (isOn(l.lens, l.extra, t) ? l : { ...l, lens: home }));
   }, []);
   /** Open a feature and fly to it – at once when its bbox is known, else as soon as its region's lookup is in. */
@@ -541,7 +541,7 @@ export default function App() {
     const f = index.current.get(p.id);
     const snap = p.kind === 'field' ? fieldOe12.get(p.id) : undefined;
     const waitForSnap = p.kind === 'field' && snap == null;
-    const what = KIND_NAMES[p.kind]?.toLowerCase() ?? 'feature';
+    const what = p.kind === 'storage' ? 'CO₂ storage area' : KIND_NAMES[p.kind]?.toLowerCase() ?? 'feature';
     const sub = [KIND_NAMES[p.kind] ?? p.kind, p.country ? countryName(String(p.country)) : ''].filter(Boolean).join(', ');
     return saveShare(star({
       kind: 'feature', id: p.id, name: niceName(p.name), fk: p.kind,
@@ -783,7 +783,7 @@ export default function App() {
   // make sure that layer is turned on.
   useEffect(() => {
     if (!selected) return;
-    const need = toggleOf(selected.kind);
+    const need = layerToShow(selected, { storage: isOn(layers.lens, layers.extra, 'storage') });
     setLayerOn(need, true);
     if (need === 'discoveries') setLayerOn('fields', true);
     if (selected.kind === 'facility' && selected.active === false && !layers.showInactive) setLayers((l) => ({ ...l, showInactive: true }));
@@ -1089,8 +1089,9 @@ export default function App() {
               view={view}
               flaring={mapLayers.visible.flaring}
               emissions={mapLayers.visible.emissions}
+              storage={mapLayers.visible.storage}
               totals={tileIndex?.totals}
-              onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: src.value, key: '' })}
+              onPick={(src, kind) => pick(src.id, { id: src.id, name: src.name, kind, region: src.region ?? '', bbox: [src.lon, src.lat, src.lon, src.lat], country: src.country ?? '', sub: '', weight: 0, key: '' })}
             />
           ) : tab === 'companies' ? (
             company ? (

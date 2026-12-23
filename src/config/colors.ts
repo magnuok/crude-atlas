@@ -1,3 +1,5 @@
+import { STORAGE_COLOR } from '../../shared/storageCore.ts';
+
 /** Shared colour palette (map + charts + legend). */
 export const HC_COLORS: Record<string, string> = {
   OIL: '#22c55e',
@@ -22,7 +24,8 @@ export const PIPE_COLORS: Record<string, string> = {
   Condensate: '#fb923c',
   'Oil/gas': '#facc15',
   Water: '#38bdf8',
-  'Co2 injection': '#a78bfa',
+  // the colour of the CO₂ storage they lead to
+  'Co2 injection': STORAGE_COLOR,
 };
 
 /** What the interface calls a pipeline's medium, where the data's own word will not do. */

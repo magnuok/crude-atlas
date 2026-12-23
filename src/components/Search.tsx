@@ -3,7 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { REGIONS } from '../config/regions';
 import { countryName } from '../lib/countryNames';
 import { norm, type SearchEntry } from '../lib/search';
-import { byScore, matchRank, mergeNearby } from '../lib/searchCore.ts';
+import { byScore, matchEntry, matchRank, mergeNearby } from '../lib/searchCore.ts';
 import type { BaseProps } from '../types';
 
 /** What a search result leads to. */
@@ -14,7 +14,7 @@ export type SearchPick =
   | { type: 'region'; id: string }
   | { type: 'well'; id: string };
 
-const ORDER: Record<string, number> = { country: 0, region: 1, company: 2, field: 3, facility: 4, discovery: 5, pipeline: 6, licence: 7, flare: 8, emission: 8, wellbore: 9 };
+const ORDER: Record<string, number> = { country: 0, region: 1, company: 2, field: 3, facility: 4, discovery: 5, pipeline: 6, licence: 7, storage: 7, flare: 8, emission: 8, wellbore: 9 };
 const LABEL: Record<string, string> = {
   country: 'Country',
   region: 'Data region',
@@ -27,6 +27,7 @@ const LABEL: Record<string, string> = {
   wellbore: 'Wellbore',
   flare: 'Gas flaring',
   emission: 'Emissions',
+  storage: 'CO₂ storage',
 };
 
 export interface Result {
@@ -110,7 +111,7 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
     const hidden = new Set(hiddenSources);
     const countrySet = new Set(countryFilter);
     for (const e of entries) {
-      const r = rank(e.key);
+      const r = matchEntry(e.key, e.also, s);
       if (r < 0) continue;
       if (e.src && hidden.has(e.src)) continue;
       if (countrySet.size && e.kind !== 'company' && e.country && !countrySet.has(e.country)) continue;

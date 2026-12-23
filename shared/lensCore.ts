@@ -17,11 +17,11 @@ export const LENS_CHIPS: { id: Lens; label: string }[] = LENSES.filter((l) => l.
 export const LENS_DEFAULTS: Record<Lens, Toggle[]> = {
   oilgas: ['fields', 'discoveries', 'facilities', 'pipelines', 'wells'],
   energy: ['countries', 'flows', 'ships'],
-  emissions: ['flaring', 'emissions', 'fields'],
+  emissions: ['flaring', 'emissions', 'storage', 'fields'],
   history: ['fields', 'facilities', 'pipelines'],
 };
 
-export const TOGGLES: Toggle[] = ['fields', 'discoveries', 'facilities', 'pipelines', 'wells', 'licences', 'ships', 'flaring', 'emissions', 'countries', 'flows'];
+export const TOGGLES: Toggle[] = ['fields', 'discoveries', 'facilities', 'pipelines', 'wells', 'licences', 'ships', 'flaring', 'emissions', 'storage', 'countries', 'flows'];
 
 export const normalizeLens = (lens: unknown): Lens => (String(lens) in LENS_DEFAULTS ? (lens as Lens) : 'oilgas');
 
@@ -69,10 +69,11 @@ export function resolveLayers(state: LayerState): LayerState {
     grid: licences,
     flaring: on('flaring'),
     emissions: on('emissions'),
+    storage: on('storage'),
   };
   const world = { ...state.world, countries: on('countries'), flows: on('flows') };
   const anyWorld = world.countries || world.flows;
-  const anyInfra = (['fields', 'facilities', 'pipelines', 'wellbores', 'licences', 'flaring', 'emissions'] as const).some((k) => visible[k]);
+  const anyInfra = (['fields', 'facilities', 'pipelines', 'wellbores', 'licences', 'flaring', 'emissions', 'storage'] as const).some((k) => visible[k]);
   return {
     ...state,
     lens,
@@ -85,7 +86,7 @@ export function resolveLayers(state: LayerState): LayerState {
 }
 
 /** The tile index's count for each switch (scripts/build-tiles.mjs `counts`). */
-const COUNT_KEY: Partial<Record<Toggle, string>> = { fields: 'fields', discoveries: 'discoveries', facilities: 'facilities', pipelines: 'pipelines', wells: 'wellbores', licences: 'licences', flaring: 'flares', emissions: 'emissions' };
+const COUNT_KEY: Partial<Record<Toggle, string>> = { fields: 'fields', discoveries: 'discoveries', facilities: 'facilities', pipelines: 'pipelines', wells: 'wellbores', licences: 'licences', flaring: 'flares', emissions: 'emissions', storage: 'storage' };
 
 /**
  * How many of a layer the data holds, for the Layers panel ("11,853"): from the tile index, ships from the live

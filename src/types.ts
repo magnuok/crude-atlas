@@ -1,4 +1,6 @@
-export type FeatureKind = 'field' | 'discovery' | 'facility' | 'pipeline' | 'wellbore' | 'licence' | 'flare' | 'emission' | 'vessel';
+import type { StorageSite } from '../shared/storageCore.ts';
+
+export type FeatureKind = 'field' | 'discovery' | 'facility' | 'pipeline' | 'wellbore' | 'licence' | 'flare' | 'emission' | 'storage' | 'vessel';
 
 /** Common properties – every feature from every region has these. */
 export interface BaseProps {
@@ -74,7 +76,7 @@ export interface Summary {
   topFields: { id: string; name: string; oe12: number; hc: string }[];
 }
 
-export type LayerId = 'density' | 'fields' | 'bubbles' | 'discoveries' | 'facilities' | 'downstream' | 'subsea' | 'flaring' | 'emissions' | 'pipelines' | 'wellbores' | 'licences' | 'grid';
+export type LayerId = 'density' | 'fields' | 'bubbles' | 'discoveries' | 'facilities' | 'downstream' | 'subsea' | 'flaring' | 'emissions' | 'storage' | 'pipelines' | 'wellbores' | 'licences' | 'grid';
 
 export type WorldMetric = 'balance' | 'production' | 'consumption';
 export type WorldFuel = 'total' | 'oil' | 'gas';
@@ -94,7 +96,7 @@ export type MapMode = 'regions' | 'world' | 'both';
 /** The app's main views – the chips under the search box (shared/lensCore.ts). */
 export type Lens = 'oilgas' | 'energy' | 'emissions' | 'history';
 /** The switches of the Layers panel; several map layers can hang on one (Facilities = platforms, plants, subsea, glow). */
-export type Toggle = 'fields' | 'discoveries' | 'facilities' | 'pipelines' | 'wells' | 'licences' | 'ships' | 'flaring' | 'emissions' | 'countries' | 'flows';
+export type Toggle = 'fields' | 'discoveries' | 'facilities' | 'pipelines' | 'wells' | 'licences' | 'ships' | 'flaring' | 'emissions' | 'storage' | 'countries' | 'flows';
 
 export interface LayerState {
   lens: Lens;
@@ -369,6 +371,8 @@ export interface ManifestEntry extends Omit<DataSource, 'outputs'> {
   builtAt?: string;
   durationS?: number | null;
   lastError?: { at: string; message: string };
+  /** parts of the source that could not be updated in the last build (a country of the CO₂ storage) */
+  problems?: string[];
   /** layer sources: regions that have a file in public/data/extra/<id>/ */
   regions?: string[];
 }
@@ -401,6 +405,8 @@ export interface ViewStats {
   /** largest greenhouse-gas sources in view (Mt CO₂e in the latest year) and their sum */
   emitters: ViewSource[];
   emittedTotal: number;
+  /** CO₂ storage in view: the sites in use or permitted, and how many exploration areas */
+  storage: { sites: StorageSite[]; exploring: number };
 }
 
 /** A flaring site or emission source in view (Emissions lens). */

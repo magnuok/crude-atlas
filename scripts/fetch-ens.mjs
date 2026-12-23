@@ -48,7 +48,7 @@ async function fetchText(url) {
   return r.text();
 }
 /** "/media/7167/download" links with their link text, from an ens.dk page. */
-async function mediaLinks(url) {
+export async function mediaLinks(url) {
   const html = await fetchText(url);
   return [...html.matchAll(/<a[^>]+href="\s*(\/media\/\d+\/download)\s*"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
     href: m[1],
@@ -63,10 +63,8 @@ async function download(href, name) {
   await writeFile(p, Buffer.from(await r.arrayBuffer()));
   return p;
 }
-/** Download a zipped shapefile and return the path of its .shp. */
-async function shapefile(links, re, name) {
-  const link = links.find((l) => re.test(l.text));
-  if (!link) throw new Error(`no link matching ${re} on ${PAGES.shapes}`);
+/** Download a zip of shapefiles and return the paths of its .shp files. */
+export async function shapefiles(link, name) {
   const zip = await download(link.href, `${name}.zip`);
   const dir = path.join(CACHE, name);
   await rm(dir, { recursive: true, force: true });
@@ -76,13 +74,20 @@ async function shapefile(links, re, name) {
     await writeFile(path.join(dir, entry), read());
   }
   const find = async (d) => {
+    const out = [];
     for (const e of await readdir(d, { withFileTypes: true })) {
-      if (e.isDirectory()) { const f = await find(path.join(d, e.name)); if (f) return f; }
-      else if (/\.shp$/i.test(e.name)) return path.join(d, e.name);
+      if (e.isDirectory()) out.push(...await find(path.join(d, e.name)));
+      else if (/\.shp$/i.test(e.name)) out.push(path.join(d, e.name));
     }
-    return null;
+    return out;
   };
   return find(dir);
+}
+/** The first shapefile behind the link whose text matches. */
+async function shapefile(links, re, name) {
+  const link = links.find((l) => re.test(l.text));
+  if (!link) throw new Error(`no link matching ${re} on ${PAGES.shapes}`);
+  return (await shapefiles(link, name))[0] ?? null;
 }
 
 /** Production workbook names that differ from the field delineations */

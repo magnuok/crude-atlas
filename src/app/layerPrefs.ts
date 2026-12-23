@@ -16,6 +16,7 @@ const DEFAULT_LAYERS: LayerState = {
     subsea: false,
     flaring: false,
     emissions: false,
+    storage: false,
     pipelines: true,
     wellbores: false,
     licences: false,
@@ -66,8 +67,14 @@ export function toggleOf(kind: string): Toggle {
     case 'wellbore': return 'wells';
     case 'flare': return 'flaring';
     case 'emission': return 'emissions';
+    case 'storage': return 'storage';
     case 'licence': return 'licences';
     case 'vessel': return 'ships';
     default: return 'facilities';
   }
+}
+
+/** The switch that shows an opened feature. A CO₂ pipeline is drawn with the CO₂ storage too: then that will do. */
+export function layerToShow(p: { kind: string; medium?: unknown }, on: { storage: boolean }): Toggle {
+  return on.storage && p.medium === 'Co2 injection' ? 'storage' : toggleOf(p.kind);
 }

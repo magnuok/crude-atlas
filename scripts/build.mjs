@@ -94,7 +94,7 @@ async function describe(source, base) {
     if (!index) throw new Error(`${source.outputs[0]}/index.json missing – the build produced no layer`);
     fetchedAt = index.fetchedAt;
     for (const [k, v] of Object.entries(index.counts ?? {})) if (typeof v === 'number') counts[k] = v;
-    return { fetchedAt, productionCutoff: null, counts, bytes: acc.bytes, files: acc.files, regions: Object.keys(index.regions ?? {}) };
+    return { fetchedAt, productionCutoff: null, counts, bytes: acc.bytes, files: acc.files, regions: Object.keys(index.regions ?? {}), ...(index.problems?.length ? { problems: index.problems } : {}) };
   }
   if (source.kind === 'region') {
     const summary = await readJson(path.join(base, source.id, 'summary.json')).catch(() => null);
