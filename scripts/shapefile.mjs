@@ -79,22 +79,25 @@ export function readShapefile(shpPath, { project = (p) => p, encoding = null } =
 
 // ---- projections -------------------------------------------------------------------------------
 
-const ELLIPSOIDS = { intl1924: { a: 6378388, f: 1 / 297 }, wgs84: { a: 6378137, f: 1 / 298.257223563 }, grs80: { a: 6378137, f: 1 / 298.257222101 } };
+const ELLIPSOIDS = { intl1924: { a: 6378388, f: 1 / 297 }, wgs84: { a: 6378137, f: 1 / 298.257223563 }, grs80: { a: 6378137, f: 1 / 298.257222101 }, airy1830: { a: 6377563.396, f: 1 / 299.3249646 } };
 /** Datum → [ellipsoid, shift to WGS84 in metres (dx, dy, dz)] */
-const DATUMS = { ED50: ['intl1924', [-87, -98, -121]], WGS84: ['wgs84', [0, 0, 0]], ETRS89: ['grs80', [0, 0, 0]] };
+const DATUMS = { ED50: ['intl1924', [-87, -98, -121]], WGS84: ['wgs84', [0, 0, 0]], ETRS89: ['grs80', [0, 0, 0]], OSGB36: ['airy1830', [375, -111, 431]] };
 
 /** Inverse transverse Mercator (Snyder, USGS PP 1395) → [lon, lat] in degrees on the given ellipsoid. */
-function utmInverse(x, y, zone, { a, f }, south = false) {
-  const k0 = 0.9996, e2 = f * (2 - f), ep2 = e2 / (1 - e2);
-  const lon0 = ((zone - 1) * 6 - 180 + 3) * (Math.PI / 180);
-  const M = (south ? y - 10000000 : y) / k0;
+function utmInverse(x, y, zone, ell, south = false) {
+  return tmInverse(x - 500000, south ? y - 10000000 : y, { k0: 0.9996, lon0: ((zone - 1) * 6 - 180 + 3) * (Math.PI / 180) }, ell);
+}
+/** `east` and `north` in metres from the central meridian and, along it, from the equator. */
+function tmInverse(east, north, { k0, lon0 }, { a, f }) {
+  const e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+  const M = north / k0;
   const mu = M / (a * (1 - e2 / 4 - (3 * e2 ** 2) / 64 - (5 * e2 ** 3) / 256));
   const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
   const phi1 = mu + ((3 * e1) / 2 - (27 * e1 ** 3) / 32) * Math.sin(2 * mu) + ((21 * e1 ** 2) / 16 - (55 * e1 ** 4) / 32) * Math.sin(4 * mu)
     + ((151 * e1 ** 3) / 96) * Math.sin(6 * mu) + ((1097 * e1 ** 4) / 512) * Math.sin(8 * mu);
   const C1 = ep2 * Math.cos(phi1) ** 2, T1 = Math.tan(phi1) ** 2;
   const N1 = a / Math.sqrt(1 - e2 * Math.sin(phi1) ** 2), R1 = (a * (1 - e2)) / (1 - e2 * Math.sin(phi1) ** 2) ** 1.5;
-  const D = (x - 500000) / (N1 * k0);
+  const D = east / (N1 * k0);
   const lat = phi1 - ((N1 * Math.tan(phi1)) / R1) * (D ** 2 / 2 - ((5 + 3 * T1 + 10 * C1 - 4 * C1 ** 2 - 9 * ep2) * D ** 4) / 24
     + ((61 + 90 * T1 + 298 * C1 + 45 * T1 ** 2 - 252 * ep2 - 3 * C1 ** 2) * D ** 6) / 720);
   const lon = lon0 + (D - ((1 + 2 * T1 + C1) * D ** 3) / 6 + ((5 - 2 * C1 + 28 * T1 - 3 * C1 ** 2 + 8 * ep2 + 24 * T1 ** 2) * D ** 5) / 120) / Math.cos(phi1);
@@ -125,3 +128,10 @@ export const utmToWgs84 = ({ zone, datum = 'WGS84', south = false }) => {
   const ell = ELLIPSOIDS[DATUMS[datum][0]];
   return ([x, y]) => toWgs84(utmInverse(x, y, zone, ell, south), datum).map((v) => Math.round(v * 1e6) / 1e6);
 };
+
+/** British National Grid (easting, northing) → [lon, lat] (WGS84), within about 5 m. */
+export function britishGrid([easting, northing]) {
+  // true origin 49° N 2° W at (400000, -100000); 5427063.816 m = the meridian from the equator to 49° N on Airy 1830, times k0
+  const at = tmInverse(easting - 400000, northing + 100000 + 5427063.816, { k0: 0.9996012717, lon0: (-2 * Math.PI) / 180 }, ELLIPSOIDS.airy1830);
+  return toWgs84(at, 'OSGB36');
+}

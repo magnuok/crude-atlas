@@ -1,0 +1,227 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { againstOspar, combineSites, latestYear, readInventory, readRegister, sitesOf, unlisted } from './siteEmissionsCore.mjs';
+import { IGNORE, SITES } from './siteEmissionsList.mjs';
+import { britishGrid } from './shapefile.mjs';
+import { distKm } from './lib.mjs';
+
+const near = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`);
+
+// ---- reading ---------------------------------------------------------------------------------------
+const REGISTER = [
+  ['Union Registry'], [],
+  ['REGISTRY_CODE', 'INSTALLATION_NAME', 'INSTALLATION_IDENTIFIER', 'MAIN_ACTIVITY_TYPE_CODE', 'VERIFIED_EMISSIONS_2025', 'ALLOCATION_2025', 'VERIFIED_EMISSIONS_2024', 'VERIFIED_EMISSIONS_2023', 'VERIFIED_EMISSIONS_2022'],
+  ['NO', 'Equinor Energy Gullfaksfeltet', 86, 20, 551845, 1, 536892, 'n/a', 610415],
+  ['NO', 'A/S Norske Shell Ormen Lange', 210021, 20, 0, 1, 'Excluded', null, 42716],
+  ['NO', 'Norwegian Air Shuttle', 86001, 10, 900000, 1, 900000, 900000, 900000],
+  ['SE', 'Preemraff Lysekil', 86, 21, 1400000, 1, 1400000, 1400000, 1400000],
+];
+const mt = (record, year) => record.years.get(year)?.mt ?? null;
+
+test('EU register: tonnes become Mt, a zero is a figure, "n/a", "Excluded" and blanks are not', () => {
+  const r = readRegister(REGISTER);
+  const gullfaks = r.get('NO|86');
+  assert.equal(gullfaks.name, 'Equinor Energy Gullfaksfeltet');
+  assert.equal(gullfaks.sector, '20');
+  assert.equal(mt(gullfaks, 2025), 0.551845);
+  assert.equal(mt(gullfaks, 2023), null);
+  const ormen = r.get('NO|210021');
+  assert.equal(mt(ormen, 2025), 0);
+  assert.equal(ormen.years.has(2024), false);
+  assert.equal(ormen.years.has(2023), false);
+  assert.equal(r.has('NO|86001'), false, 'aircraft operators are not sites');
+  assert.throws(() => readRegister([['something', 'else']]), /REGISTRY_CODE/);
+});
+
+const INVENTORY_HEAD = ['Year', 'PollutantID', 'Pollutant_Name', 'PlantID', 'Site', 'Easting', 'Northing', 'Operator', 'SectorID', 'Sector', 'Emission', 'Unit', 'Country', 'Datatype'];
+const EP = 'Oil & gas exploration and production', PETROLEUM = 'Processing & distribution of petroleum products';
+const line = (year, id, site, carbon, datatype = 'O', { sector = EP, country = 'Offshore', pollutant = 'Carbon Dioxide as Carbon' } = {}) => [year, 122, pollutant, id, site, 651409.903, 313177.27, 'Someone', 1, sector, carbon, 'tonne', country, datatype];
+const INVENTORY = [
+  ['Emissions'], INVENTORY_HEAD,
+  line(2024, 11426, 'Forties Alpha', 56000),
+  line(2023, 11426, 'Forties Alpha', 60000),
+  line(2024, 11426, 'Forties Alpha', 9, 'O', { pollutant: 'Methane' }),
+  // two lines for one site and year, of the same kind: two sources on it
+  line(2024, 1314, 'Barrow', 3000), line(2024, 1314, 'Barrow', 6000),
+  // the operator's own figure and a modelled one: the same emissions twice
+  line(2023, 422, 'Wareham', 22582, 'O'), line(2023, 422, 'Wareham', 25646, 'M'),
+  line(2024, 8051, 'Fawley Refinery', 683291, 'M', { sector: PETROLEUM, country: 'England' }),
+  line(2024, 500, 'A power station', 9e6, 'O', { sector: 'Major power producers', country: 'England' }),
+];
+
+test('UK inventory: carbon becomes CO₂, lines of one site and year are added, other sectors are left out', () => {
+  const r = readInventory(INVENTORY);
+  near(mt(r.get('UK|11426'), 2024), 0.205333, 1e-6);
+  near(mt(r.get('UK|1314'), 2024), 0.033, 1e-9);
+  assert.equal(r.get('UK|11426').offshore, true);
+  assert.equal(r.get('UK|8051').offshore, false);
+  assert.equal(r.has('UK|500'), false);
+  assert.throws(() => readInventory([['x']]), /PlantID/);
+});
+
+test('UK inventory: what the operator reported goes before a modelled figure, and a modelled one is marked', () => {
+  const r = readInventory(INVENTORY);
+  near(mt(r.get('UK|422'), 2023), 0.082801, 1e-6);
+  assert.equal(r.get('UK|422').years.get(2023).modelled, false);
+  assert.equal(r.get('UK|8051').years.get(2024).modelled, true);
+});
+
+test('British National Grid → longitude and latitude (the Ordnance Survey\'s worked example, Caister water tower)', () => {
+  const at = britishGrid([651409.903, 313177.27]);
+  assert.ok(distKm(at, [1.71605, 52.65798]) < 0.05, String(at));
+  assert.deepEqual(readInventory(INVENTORY).get('UK|11426').at, at.map((v) => Math.round(v * 1e4) / 1e4));
+});
+
+// ---- sites -----------------------------------------------------------------------------------------
+const record = (name, years, more = {}) => ({ name, sector: EP, offshore: true, at: [1, 57], years: new Map(Object.entries(years).map(([y, v]) => [Number(y), typeof v === 'number' ? { mt: v, modelled: false } : v])), ...more });
+const modelled = (v) => ({ mt: v, modelled: true });
+const UK = new Map([
+  ['UK|1', record('Forties Alpha', { 2022: 0.2, 2024: 0.205 })],
+  ['UK|2', record('Brent Charlie', { 2021: 0.11, 2022: 0.045, 2023: 0.03 })],
+  ['UK|3', record('Shut in', { 2023: 0.01, 2024: 0 })],
+  ['UK|4', record('Fawley Refinery', { 2022: 2.64, 2023: modelled(2.48), 2024: modelled(2.51) }, { sector: PETROLEUM, offshore: false, at: [-1.35, 50.83] })],
+  ['UK|5', record('Fawley Refinery', { 2022: 0.53, 2024: modelled(0.56) }, { sector: PETROLEUM, offshore: false, at: [-1.35, 50.84] })],
+  ['UK|6', record('Bleo Holm', { 2024: 0.104 })],
+]);
+const LIST = [
+  { country: 'UK', no: '1', name: 'Forties Alpha', on: 'uk-facility-a', also: ['uk-facility-b'] },
+  { country: 'UK', no: '2', name: 'Brent Charlie', on: 'uk-facility-c' },
+  { country: 'UK', no: '3', name: 'Shut in', on: 'uk-facility-d' },
+  { country: 'UK', no: ['4', '5'], name: 'Fawley refinery', on: 'ogim-183', land: true, replaces: ['ctrace-1'] },
+  { country: 'UK', no: '6', name: 'Bleo Holm' },
+];
+const PLACES = { 'uk-facility-a': [0.97, 57.73], 'uk-facility-b': [0.98, 57.73], 'uk-facility-c': [1.72, 61.1], 'uk-facility-d': [2, 58], 'ogim-183': [-1.367, 50.833], 'no-field-43686': [2.19, 61.18] };
+const place = (id) => PLACES[id] ?? null;
+const build = (more = {}) => sitesOf('UK', LIST, UK, { place, previous: [], ...more });
+const props = (r, id) => r.features.find((f) => f.properties.id === id)?.properties;
+
+test('the latest year is the last one most sites have a figure for', () => {
+  const r = new Map([1, 2, 3, 4].map((n) => [`DK|${n}`, record(`${n}`, n === 1 ? { 2023: 1, 2024: 1, 2025: 1 } : { 2023: 1, 2024: 1 })]));
+  assert.equal(latestYear(r.values()), 2024);
+});
+
+test('a site: every year from the first, gaps stay gaps, on its platform', () => {
+  const r = build();
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(props(r, 'uk-emission-1'), {
+    id: 'uk-emission-1', kind: 'emission', reported: true, country: 'UK', name: 'Forties Alpha', type: 'Reported CO₂',
+    from: 2022, vols: [0.2, null, 0.205], year: 2024, latest: 0.205, on: 'uk-facility-a', also: ['uk-facility-b'],
+    credit: 'National Atmospheric Emissions Inventory', url: 'https://naei.energysecurity.gov.uk/data/maps/emissions-point-sources',
+  });
+  assert.deepEqual(r.features[0].geometry, { type: 'Point', coordinates: [0.97, 57.73] });
+});
+
+test('a site without a figure for the latest year has figures but no latest; one that reports 0 says 0', () => {
+  const r = build();
+  assert.deepEqual([props(r, 'uk-emission-2').vols, props(r, 'uk-emission-2').latest, props(r, 'uk-emission-2').year], [[0.11, 0.045, 0.03], 0, 2024]);
+  assert.deepEqual([props(r, 'uk-emission-3').vols, props(r, 'uk-emission-3').latest], [[0.01, 0], 0]);
+});
+
+test('several numbers for one plant are added, and a modelled latest year is not called reported', () => {
+  const p = props(build(), 'uk-emission-4');
+  assert.deepEqual(p.vols, [3.17, 2.48, 3.07]);
+  assert.deepEqual(p.modelled, [2023, 2024]);
+  assert.equal(p.reported, false);
+  assert.equal(p.type, 'Estimated CO₂');
+  assert.equal(p.land, true);
+  assert.deepEqual(p.replaces, ['ctrace-1']);
+});
+
+test('a site without a platform, and a plant on land, are where the inventory puts them', () => {
+  const r = build();
+  const at = (id) => r.features.find((f) => f.properties.id === id).geometry.coordinates;
+  assert.deepEqual(at('uk-emission-6'), [1, 57]);
+  assert.equal(props(r, 'uk-emission-6').on, undefined);
+  assert.deepEqual(at('uk-emission-4'), [-1.35, 50.83]);
+});
+
+test('Norway and Denmark report per field; the figure says what it covers', () => {
+  const records = new Map([['NO|86', { name: 'Equinor Energy Gullfaksfeltet', sector: '20', years: new Map([[2025, { mt: 0.55, modelled: false }]]) }]]);
+  const r = sitesOf('NO', [{ country: 'NO', no: '86', name: 'Gullfaks', on: 'no-field-43686' }], records, { place, previous: [] });
+  const p = props(r, 'no-emission-86');
+  assert.equal(p.covers, 'the whole Gullfaks field area');
+  assert.equal(p.credit, 'EU emissions trading register');
+  assert.equal(p.year, 2025);
+});
+
+test('Dutch sites are in the region that holds the Netherlands', () => {
+  const records = new Map([['NL|99', { name: 'Shell Nederland Raffinaderij B.V.', sector: '2', years: new Map([[2025, { mt: 4.2, modelled: false }]]) }]]);
+  const r = sitesOf('NL', [{ country: 'NL', no: '99', name: 'Pernis refinery', at: [4.37, 51.88], land: true }], records, { place, previous: [] });
+  assert.equal(props(r, 'eu-emission-nl-99').covers, undefined);
+  assert.deepEqual(r.features[0].geometry.coordinates, [4.37, 51.88]);
+});
+
+test('a platform that has left the atlas: the site keeps its last position, without the link, and the build says so', () => {
+  const gone = [{ country: 'UK', no: '1', name: 'Forties Alpha', on: 'uk-facility-x', also: ['uk-facility-b', 'uk-facility-y'] }];
+  const old = { geometry: { type: 'Point', coordinates: [0.5, 57.5] }, properties: { id: 'uk-emission-1', country: 'UK' } };
+  const r = sitesOf('UK', gone, UK, { place, previous: [old] });
+  assert.deepEqual(r.features[0].geometry.coordinates, [0.5, 57.5]);
+  assert.equal(props(r, 'uk-emission-1').on, undefined);
+  assert.deepEqual(props(r, 'uk-emission-1').also, ['uk-facility-b']);
+  assert.equal(r.problems.length, 2);
+  assert.match(r.problems[0], /Forties Alpha.*uk-facility-x/);
+  // never published before: the inventory's own position will do
+  assert.deepEqual(sitesOf('UK', gone, UK, { place, previous: [] }).features[0].geometry.coordinates, [1, 57]);
+});
+
+test('a listed site that is no longer in the source is reported and keeps what was published', () => {
+  const old = { geometry: { type: 'Point', coordinates: [0.5, 57.5] }, properties: { id: 'uk-emission-77', country: 'UK', name: 'Old' } };
+  const r = sitesOf('UK', [...LIST, { country: 'UK', no: '77', name: 'Old', on: 'uk-facility-a' }], UK, { place, previous: [old] });
+  assert.equal(props(r, 'uk-emission-77').name, 'Old');
+  assert.match(r.problems[0], /Old \(77\) is not in the source/);
+});
+
+// ---- what the build reports ------------------------------------------------------------------------
+test('a site that looks like oil and gas and is on neither list is reported, never shown', () => {
+  const records = new Map([
+    ['NO|1', { name: 'Equinor Energy Nyfeltet', sector: '20', years: new Map([[2025, { mt: 0.05 }]]) }],
+    ['NO|2', { name: 'Oslofjord Varme AS Ahus', sector: '20', years: new Map([[2025, { mt: 0.05 }]]) }],
+    ['NO|3', { name: 'Statoil ASA Glitnefeltet', sector: '20', years: new Map([[2014, { mt: 0.05 }]]) }],
+    ['NO|4', { name: 'A plain name', sector: '21', years: new Map([[2024, { mt: 1 }]]) }],
+    ['NO|5', { name: 'Equinor Energy Listedfeltet', sector: '20', years: new Map([[2025, { mt: 1 }]]) }],
+    ['NO|6', { name: 'Ineos gas', sector: '20', years: new Map([[2025, { mt: 1 }]]) }],
+  ]);
+  const found = unlisted('NO', records, { sites: [{ country: 'NO', no: ['5'] }], ignore: { NO: ['6'] } });
+  assert.deepEqual(found.map((s) => /\((\d+)\)/.exec(s)[1]), ['1', '4']);
+  const uk = new Map([
+    ['UK|1', record('New platform', { 2024: 0.05 })],
+    ['UK|2', record('Hatton Compressor Station', { 2024: 0.05 }, { sector: 'Processing & distribution of natural gas' })],
+    ['UK|3', record('Tiny', { 2024: 0.0001 })],
+  ]);
+  assert.deepEqual(unlisted('UK', uk, { sites: [], ignore: {} }).map((s) => /\((\d+)\)/.exec(s)[1]), ['1']);
+});
+
+test('the offshore sum is compared with what the country reports to OSPAR for the same year', () => {
+  const countries = [{ code: 'NOR', reported: { from: 2023, co2: [9.8, 9.3] } }];
+  const site = (vols, more = {}) => ({ properties: { country: 'NO', from: 2023, vols, ...more } });
+  assert.equal(againstOspar('NO', [site([5, 5]), site([4, 3.8]), site([1, 9], { land: true })], countries), null);
+  assert.match(againstOspar('NO', [site([5, 5])], countries), /5\.0 Mt.*2024.*9\.3 Mt/);
+  assert.equal(againstOspar('NL', [{ properties: { country: 'NL', from: 2024, vols: [0.1] } }], [{ code: 'NLD', reported: { from: 2024, co2: [1] } }]), null);
+  assert.equal(againstOspar('NO', [site([5, 5])], null), null);
+});
+
+test('a country that cannot be read keeps its published sites; a source that lost sites is not believed', () => {
+  const site = (country, id) => ({ properties: { country, id } });
+  const r = combineSites({ NO: { features: [site('NO', 'n')], problems: [] }, UK: { error: new Error('HTTP 503') } }, [site('UK', 'u1'), site('UK', 'u2')]);
+  assert.deepEqual(r.features.map((f) => f.properties.id), ['n', 'u1', 'u2']);
+  assert.match(r.problems[0], /^UK: HTTP 503 \(keeps its last published sites\)/);
+});
+
+// ---- the list kept by hand -------------------------------------------------------------------------
+test('the list: every number once per country, never both listed and ignored, every entry complete', () => {
+  const seen = new Set();
+  for (const s of SITES) {
+    for (const no of [s.no].flat()) {
+      assert.equal(typeof no, 'string', `${s.name}: numbers are text`);
+      const key = `${s.country}|${no}`;
+      assert.ok(!seen.has(key), `${key} is listed twice`);
+      assert.ok(!IGNORE[s.country]?.includes(no), `${key} is both listed and ignored`);
+      seen.add(key);
+    }
+    assert.ok(s.name && ['NO', 'UK', 'DK', 'NL'].includes(s.country), JSON.stringify(s));
+    assert.ok(s.on || s.country === 'UK' || s.at, `${s.name} has no position`);
+    assert.ok(!s.also?.includes(s.on), `${s.name} names one object twice`);
+  }
+  const replaced = SITES.flatMap((s) => s.replaces ?? []);
+  assert.equal(new Set(replaced).size, replaced.length);
+});

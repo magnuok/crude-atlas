@@ -107,6 +107,12 @@ const ALL = [
     note: 'Modelled CO₂e per refinery and per oil & gas basin (production + transport), 2021 to the last full year.',
   },
   {
+    id: 'site-emissions', label: 'CO₂ per site – EU emissions trading register / UK inventory', kind: 'layer', group: 'layers',
+    script: './fetch-site-emissions.mjs', outputs: ['extra/site-emissions'], staleAfterDays: 400, target: 'emissions',
+    licence: 'CC BY 4.0 / OGL v3', attribution: 'CO₂ per site: European Commission (Union Registry), National Atmospheric Emissions Inventory (DESNZ)', url: 'https://climate.ec.europa.eu/areas-action/carbon-markets/eu-emissions-trading-system-eu-ets/union-registry_en',
+    note: 'CO₂ a year of the oil and gas sites in Norway, Denmark, the Netherlands and the UK, in place of the estimates there. Which site is which field, platform or plant is kept by hand in scripts/siteEmissionsList.mjs; the build names new sites that are not in it.',
+  },
+  {
     id: 'storage', label: 'CO₂ storage – Sodir / NSTA / NLOG / Danish Energy Agency', kind: 'layer', group: 'layers',
     script: './fetch-storage.mjs', outputs: ['extra/storage'], staleAfterDays: 60, target: 'storage',
     licence: 'NLOD 2.0 / OGL v3', attribution: 'CO₂ storage: Norwegian Offshore Directorate, North Sea Transition Authority, NLOG, Danish Energy Agency', url: 'https://factpages.sodir.no/storage',

@@ -6,11 +6,9 @@
  * Pure functions (tests in scripts/storage.test.mjs); scripts/fetch-storage.mjs downloads and writes.
  */
 import { feature, iso, labelPoint, monthIndex, num, slug } from './lib.mjs';
+import { combineCountries } from './countriesCore.mjs';
 import { niceName } from '../shared/names.ts';
 import { HAND_SITES, LICENCES } from './storageSites.mjs';
-
-/** A country's areas may shrink to this fraction of the published ones before its new data is rejected. */
-const MIN_RATIO = 0.7;
 
 const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 /** without the empty ones; coordinates and list entries as they are */
@@ -155,31 +153,5 @@ export function denmark(files) {
 export const handSites = (country) => HAND_SITES.filter((s) => !country || s.country === country)
   .map(({ source, ...s }) => feature({ type: 'Point', coordinates: s.at }, clean({ kind: 'storage', ...s, url: source })));
 
-/**
- * The countries together. One that failed, has one id twice or suddenly has far fewer areas, keeps those of the last published
- * snapshot (`previous`: its features) and is listed in `problems`; when every country failed the build fails.
- * @param {Record<string, {features?: any[], problems?: string[], error?: Error}>} results by country
- */
-export function combine(results, previous) {
-  const features = [], problems = [], failed = [];
-  for (const [country, r] of Object.entries(results)) {
-    const old = previous.filter((f) => f.properties.country === country);
-    const n = r.features?.length ?? 0;
-    const ids = (r.features ?? []).map((f) => f.properties.id);
-    const twice = ids.find((id, i) => ids.indexOf(id) !== i);
-    const why = r.error ? r.error.message
-      : !n ? 'no areas'
-        : twice ? `an area is listed twice: ${twice}`
-        : old.length >= 5 && n < old.length * MIN_RATIO ? `areas fell from ${old.length} to ${n}` : null;
-    if (why) {
-      failed.push(`${country}: ${why}`);
-      problems.push(`${country}: ${why} (${old.length ? 'keeps its last published areas' : 'nothing published before'})`);
-      features.push(...old);
-    } else {
-      features.push(...r.features);
-      problems.push(...r.problems.map((p) => `${country}: ${p}`));
-    }
-  }
-  if (failed.length === Object.keys(results).length) throw new Error(`no country could be read – ${failed.join('; ')}`);
-  return { features, problems };
-}
+/** The countries together (scripts/countriesCore.mjs). */
+export const combine = (results, previous) => combineCountries(results, previous, { one: 'an area', many: 'areas' });
