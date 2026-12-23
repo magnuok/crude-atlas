@@ -369,6 +369,8 @@ export interface ManifestEntry extends Omit<DataSource, 'outputs'> {
   builtAt?: string;
   durationS?: number | null;
   lastError?: { at: string; message: string };
+  /** parts of the source that could not be updated in the last build (a country of the CO₂ storage) */
+  problems?: string[];
   /** layer sources: regions that have a file in public/data/extra/<id>/ */
   regions?: string[];
 }

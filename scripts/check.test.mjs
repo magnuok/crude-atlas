@@ -162,6 +162,11 @@ test('failedSources: the sources whose last build failed, why, and how old their
   assert.deepEqual(failedSources({ sources: {} }), []);
 });
 
+test('failedSources: a source that was built with part of it missing is listed with what is missing', () => {
+  const problems = ['UK: HTTP 500 (keeps its last published areas)', 'DK: C2027/01 has no readable holder'];
+  assert.deepEqual(failedSources({ sources: { storage: { fetchedAt: '2026-12-22T18:00:00Z', problems }, no: { problems: [] } } }), problems.map((p) => `storage: ${p}`));
+});
+
 const unit = (id, fullName, oe12, extra = {}) => ({ id, name: fullName.replace(/ (Oil|Gas).*/, ''), fullName, country: 'CN', region: 'asia', operator: 'Daqing Oilfield', oe12, oil12: oe12, gas12: 0, lon: 125, lat: 46, ...extra });
 const project = unit('p', 'Daqing Oil and Gas Project (Heilongjiang, China)', 40);
 const pairs = (rows, o) => wholeCandidates(rows, o).map((c) => [c.whole.id, c.part.id]);

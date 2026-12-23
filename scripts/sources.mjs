@@ -106,6 +106,12 @@ const ALL = [
     licence: 'CC BY 4.0', attribution: 'Emission estimates: Climate TRACE (climatetrace.org)', url: 'https://climatetrace.org/',
     note: 'Modelled CO₂e per refinery and per oil & gas basin (production + transport), 2021 to the last full year.',
   },
+  {
+    id: 'storage', label: 'CO₂ storage – Sodir / NSTA / NLOG / Danish Energy Agency', kind: 'layer', group: 'layers',
+    script: './fetch-storage.mjs', outputs: ['extra/storage'], staleAfterDays: 60, target: 'storage',
+    licence: 'NLOD 2.0 / OGL v3', attribution: 'CO₂ storage: Norwegian Offshore Directorate, North Sea Transition Authority, NLOG, Danish Energy Agency', url: 'https://factpages.sodir.no/storage',
+    note: 'Licences and permits to store CO₂ in Norway, the UK, the Netherlands and Denmark, and what Northern Lights stores a month. A country whose regulator cannot be read keeps its last published areas. Sites and names the regulators leave out: scripts/storageSites.mjs.',
+  },
 
   // ---- world energy (country level) -------------------------------------------------------
   {

@@ -34,6 +34,7 @@
     "fetch:trade": "node scripts/build.mjs trade",
     "fetch:history": "node scripts/build.mjs history",
     "fetch:world": "node scripts/build.mjs world",
+    "fetch:storage": "node scripts/build.mjs storage",
     "fetch:layers": "node scripts/build.mjs layers",
     "fetch:all": "node scripts/build.mjs all"
   },
