@@ -66,6 +66,15 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Script | `scripts/fetch-countries.mjs` → `public/data/countries.json`; run `npm run fetch:countries` |
 | In the app | Countries tab (rankings by production, consumption, net exports, net imports; country detail) and the **World energy → Producers & consumers** map layer: a choropleth of net balance / production / consumption for oil, gas or both, joined at runtime with the Natural Earth outlines below |
 
+### ✅ Country emissions from oil and gas – Global Carbon Project, OSPAR, Climate TRACE
+| | |
+|---|---|
+| Burning | [Global Carbon Project](https://zenodo.org/records/5569234) fossil CO₂ dataset (Zenodo, always the latest version; answers 403 without a `User-Agent`), CC BY 4.0. Only the columns *Oil*, *Gas* and *Flaring*, Mt CO₂ a year per country, to 2025. International shipping and aviation are entries of their own and belong to no country. Kosovo is `KSV` there, `XKS` at the EIA and here |
+| Producing, reported | [OSPAR](https://odims.ospar.org/) *Discharges, spills and emissions from offshore oil and gas installations*, one edition a year, copyright waived. Part B, sheet `PtBTb6`: CO₂ (Mt) and methane (kt) since 2015 for Norway, the UK, Denmark and the Netherlands – offshore only. Totals per country, not per installation. Germany, Ireland and Spain are left out (next to nothing offshore) |
+| Producing, estimate | [Climate TRACE](https://climatetrace.org/) API v7 `/rankings/countries`, production + transport, CO₂e (100 years) since 2021, CC BY 4.0. Without refineries |
+| Caveats | Burning and producing overlap (gas burned on platforms, flaring): never add them. Reported methane counts × 29.8, the factor in Climate TRACE's own totals. For Norway, Climate TRACE is more than four times what is reported (2024: 45.1 against 9.6 Mt CO₂e); its CO₂ alone equals all CO₂ from oil, gas and flaring in the country. [norskpetroleum.no](https://www.norskpetroleum.no/en/environment-and-technology/emissions-to-air/) has a wider Norwegian figure with some plants on land (10.8 Mt in 2025) |
+| Script | `scripts/fetch-country-emissions.mjs`, readers in `scripts/countryEmissionsCore.mjs` (registry id `country-emissions`) → `public/data/country-emissions.json`, about 90 kB compressed, loaded only when a country is open |
+
 ### ✅ Country outlines – Natural Earth 1:110m
 | | |
 |---|---|

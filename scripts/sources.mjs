@@ -113,6 +113,10 @@ const ALL = [
     script: './fetch-countries.mjs', outputs: ['countries.json'], staleAfterDays: 180,
   },
   {
+    id: 'country-emissions', label: 'Country emissions from oil & gas – Global Carbon Project / OSPAR / Climate TRACE', kind: 'global', group: 'world',
+    script: './fetch-country-emissions.mjs', outputs: ['country-emissions.json'], staleAfterDays: 400,
+  },
+  {
     id: 'trade', label: 'Trade flows & country outlines – Energy Institute / Natural Earth', kind: 'global', group: 'world',
     script: './fetch-trade.mjs', outputs: ['countries.geojson', 'trade.json'], staleAfterDays: 400, manual: true,
     note: 'Yearly, by hand: the Energy Institute blocks automated downloads and gates new editions behind a form. Download EI-Stats-Review-ALL-data.xlsx, upload it to the data bucket as inputs/ei/EI-Stats-Review-ALL-data-<edition>.xlsx (or put it in .cache/ei locally), then rebuild "trade".',

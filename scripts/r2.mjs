@@ -7,7 +7,7 @@
  *   v<version>/…               what the app downloads, one folder per build (immutable, cached for a year):
  *                              tiles/** (pmtiles, lookups, index.json), <region>/fields/*.json, summary.json,
  *                              companies.json, countries.json, countries.geojson, trade.json, history.json,
- *                              manifest.json
+ *                              country-emissions.json, manifest.json
  *     snapshot.tar.gz          in the same folder: the source snapshots the version was made from (region GeoJSON, extra
  *                              layers, manifest …). The next refresh starts from it, so sanity checks compare against
  *                              what is live and a source that fails keeps its previous data
@@ -166,7 +166,7 @@ const APP_FILE = (rel) =>
   rel.startsWith('tiles/') ||
   /^[a-z-]+\/fields\/[^/]+\.json$/.test(rel) ||
   /^[a-z-]+\/(summary|companies)\.json$/.test(rel) ||
-  /^(countries\.json|countries\.geojson|trade\.json|history\.json|manifest\.json)$/.test(rel);
+  /^(countries\.json|countries\.geojson|trade\.json|history\.json|country-emissions\.json|manifest\.json)$/.test(rel);
 
 /** What a snapshot archive holds: the outputs of every source in use, and what describes them. */
 const SNAPSHOT = [...Object.values(SOURCES).flatMap((source) => source.outputs), 'manifest.json', 'check.json'];

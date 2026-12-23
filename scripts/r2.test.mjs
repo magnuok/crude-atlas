@@ -48,6 +48,12 @@ test('what publish uploads, pull brings to another checkout', (t) => {
   assert.deepEqual(['notes.txt', 'tiles/index.json', 'ais/vessels.json'].map(b.inData), [true, true, false]);
 });
 
+test('publish: the country files are uploaded, the emissions among them', (t) => {
+  const s = setup(t, { data: { ...TILES, 'countries.json': '{}', 'country-emissions.json': '{}' } });
+  s.r2('publish');
+  assert.deepEqual(['countries.json', 'country-emissions.json'].map((f) => s.inBucket(`v20261223T000000/${f}`)), [true, true]);
+});
+
 test('publish: refuses when a source of the live data is missing here', (t) => {
   const s = setup(t, { data: { ...TILES, 'uk/summary.json': '{}' }, bucket: { ...LIVE, 'v20261201T000000/manifest.json': manifest('uk', 'us') } });
   assert.throws(() => s.r2('publish'), /lacks us, which the live data has/);

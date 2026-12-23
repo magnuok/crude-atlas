@@ -30,6 +30,7 @@
     "fetch:me": "node scripts/build.mjs me",
     "fetch:gem": "node scripts/build.mjs gem",
     "fetch:countries": "node scripts/build.mjs countries",
+    "fetch:country-emissions": "node scripts/build.mjs country-emissions",
     "fetch:trade": "node scripts/build.mjs trade",
     "fetch:history": "node scripts/build.mjs history",
     "fetch:world": "node scripts/build.mjs world",
