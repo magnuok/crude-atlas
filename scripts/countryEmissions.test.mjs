@@ -1,7 +1,7 @@
 // Run: node --test scripts/countryEmissions.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emissionsProblems, readBurning, readOspar, readRankings } from './countryEmissionsCore.mjs';
+import { emissionsProblems, lastFullYear, readBurning, readOspar, readRankings } from './countryEmissionsCore.mjs';
 import { burningRows, burningSum, estimateMt, latestBurning, mt, productionEmissions, reportedNote, reportedRows, worldShare } from '../src/lib/countryEmissions.ts';
 
 // ---- the sources (scripts/countryEmissionsCore.mjs) ----
@@ -46,6 +46,15 @@ test('readOspar: a country or a block that is gone, or another unit, stops the b
 test('readRankings: tonnes to Mt', () => {
   assert.deepEqual([...readRankings({ rankings: [{ country: 'NOR', gas: 'co2e_100yr', emissionsQuantity: 45050000 }] })], [['NOR', 45.05]]);
   assert.throws(() => readRankings({ rankings: [] }), /Climate TRACE/);
+});
+
+test('lastFullYear: a year counts once its December is in, so a partial year is never shown as a whole one', async () => {
+  const answers = { 2026: { rankings: null }, 2025: { rankings: [{ country: 'NOR', emissionsQuantity: 3e6 }] } };
+  const december = async (year) => answers[year];
+  assert.equal(await lastFullYear(december, 2026, 2021), 2025);
+  assert.equal(await lastFullYear(december, 2025, 2021), 2025);
+  await assert.rejects(lastFullYear(async () => ({ rankings: null }), 2026, 2021), /Climate TRACE/, 'no year at all');
+  await assert.rejects(lastFullYear(async () => ({ countries: [] }), 2026, 2021), /Climate TRACE/, 'another shape');
 });
 
 test('emissionsProblems: too few countries and an impossible world total', () => {

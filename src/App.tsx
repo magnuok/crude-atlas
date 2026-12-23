@@ -38,7 +38,7 @@ import { niceName } from '../shared/names.ts';
 import Tour from './components/Tour';
 import Shortcuts from './components/Shortcuts';
 import PlaceReport, { type ReportTab } from './components/PlaceReport';
-import { companyCountries, iso3Of, parseReportKey } from './lib/reportCore.ts';
+import { companyCountries, iso2Of, iso3Of, parseReportKey } from './lib/reportCore.ts';
 import { savedEntry } from './lib/mineCore.ts';
 import StatusLine from './components/StatusLine';
 import { shortcutAction } from './lib/shortcutsCore.ts';
@@ -659,9 +659,9 @@ export default function App() {
   const emissions = useCountryEmissions(
     reportKey?.kind === 'country' || (tab === 'explore' && lens === 'energy' && !!countryCode) || (selected?.kind === 'emission' && !!selected.basin && reportsEmissions(String(selected.country))),
   );
-  /** the country open in Energy & trade, as reports name it; undefined when it has no oil and gas in the data */
-  const countryIso2 = countryCode ? iso2ByIso3.get(countryCode) : undefined;
-  const reportIso3 = reportKey?.kind === 'country' ? iso3Of(reportKey.id, countryName(reportKey.id), iso2ByIso3, countryData?.countries ?? []) : undefined;
+  /** the country open in Energy & trade, as reports name it */
+  const countryIso2 = countryCode ? iso2Of(countryCode) : undefined;
+  const reportIso3 = reportKey?.kind === 'country' ? iso3Of(reportKey.id) : undefined;
   const focusIso3 = focusCountry ? [...iso2ByIso3].find(([, v]) => v === focusCountry)?.[0] ?? null : null;
   /** official production per country (ISO2, kboe/d, like for like with the fields) – what the field numbers are checked against */
   const fieldRatios = useMemo(() => {
@@ -1174,7 +1174,7 @@ export default function App() {
           discoveries={reportDiscoveries}
           history={reportHistory}
           official={reportOfficial}
-          emissions={countryData ? emissions : null}
+          emissions={emissions}
           emissionsOf={(emissions && emissions !== 'missing' && emissions.countries.find((c) => c.code === reportIso3)) || null}
           initialTab={reportTab}
           check={reportKey.kind === 'basin' ? checkOf(reportFields) : ''}

@@ -7,7 +7,7 @@
  *   reported    OSPAR, discharges and emissions from offshore installations (copyright waived): CO₂ and methane of
  *               Norway, the UK, Denmark and the Netherlands from 2015. Offshore only.
  *   estimate    Climate TRACE API v7 (CC BY 4.0): CO₂e of oil and gas production and transport, on land and offshore,
- *               per country from 2021; without refineries.
+ *               per country from 2021 to the last year with all its months; without refineries.
  *
  * Burning and producing overlap (gas burned on platforms, flaring): never add them. The build stops, and the published
  * file stays, when a source has changed shape (countryEmissionsCore.mjs).
@@ -16,7 +16,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { dataDir, fetchRetry, makeLog, parseCsv, runIfMain } from './lib.mjs';
-import { emissionsProblems, readBurning, readOspar, readRankings } from './countryEmissionsCore.mjs';
+import { emissionsProblems, lastFullYear, readBurning, readOspar, readRankings } from './countryEmissionsCore.mjs';
 import { readXlsx, zipEntries } from './xlsx.mjs';
 
 const OUT = dataDir('country-emissions.json');
@@ -25,7 +25,7 @@ const log = makeLog('country-emissions');
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' };
 const ZENODO = 'https://zenodo.org/api/records/5569234/versions/latest';
 const OSPAR = (year) => `https://odims.ospar.org/en/submissions/ospar_discharges_offshore_${year}_01/`;
-const CLIMATE_TRACE = (year) => `https://api.climatetrace.org/v7/rankings/countries?start=${year}-01-01&end=${year}-12-31&gas=co2e_100yr&subsectors=oil-and-gas-production,oil-and-gas-transport`;
+const CLIMATE_TRACE = (year, from = '01') => `https://api.climatetrace.org/v7/rankings/countries?start=${year}-${from}-01&end=${year}-12-31&gas=co2e_100yr&subsectors=oil-and-gas-production,oil-and-gas-transport`;
 const ESTIMATE_FROM = 2021;
 /** A country whose production emits less than this in every year (Mt CO₂e) has no estimate */
 const MIN_ESTIMATE = 0.01;
@@ -63,7 +63,9 @@ async function reported(lastYear) {
 }
 
 /** Map<ISO3, (Mt CO₂e | null)[]>, a value per year from ESTIMATE_FROM. */
-async function estimates(lastYear) {
+async function estimates(thisYear) {
+  const lastYear = await lastFullYear(async (y) => (await get(CLIMATE_TRACE(y, '12'))).json(), thisYear - 1, ESTIMATE_FROM);
+  log(`Climate TRACE: full years to ${lastYear}`);
   const years = Array.from({ length: lastYear - ESTIMATE_FROM + 1 }, (_, i) => ESTIMATE_FROM + i);
   const perYear = await Promise.all(years.map(async (y) => readRankings(await (await get(CLIMATE_TRACE(y))).json())));
   const codes = new Set(perYear.flatMap((m) => [...m.keys()]));
@@ -71,8 +73,8 @@ async function estimates(lastYear) {
 }
 
 export async function build() {
-  const lastYear = new Date().getUTCFullYear() - 1;
-  const [{ world, countries: burnt }, ospar, traced] = await Promise.all([burning(), reported(lastYear), estimates(lastYear)]);
+  const thisYear = new Date().getUTCFullYear();
+  const [{ world, countries: burnt }, ospar, traced] = await Promise.all([burning(), reported(thisYear - 1), estimates(thisYear)]);
   const countries = [...burnt].map(([code, c]) => {
     const co2e = traced.get(code);
     return {
@@ -103,7 +105,7 @@ export async function build() {
   await mkdir(path.dirname(OUT), { recursive: true });
   await writeFile(OUT, text);
   const osparYears = ospar.get('NOR');
-  log(`${countries.length} countries; burning to ${world.from + world.oil.length - 1}, reported to ${osparYears.from + osparYears.co2.length - 1}, estimates to ${lastYear} → ${OUT} (${Math.round(gzipSync(text).length / 1000)} kB compressed)`);
+  log(`${countries.length} countries; burning to ${world.from + world.oil.length - 1}, reported to ${osparYears.from + osparYears.co2.length - 1} → ${OUT} (${Math.round(gzipSync(text).length / 1000)} kB compressed)`);
 }
 
 runIfMain(import.meta.url, build);

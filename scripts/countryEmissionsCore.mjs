@@ -92,6 +92,20 @@ export function readRankings(json) {
   return new Map(rows.map((r) => [r.country, value(r.emissionsQuantity / 1e6)]));
 }
 
+/**
+ * The newest year Climate TRACE has all of. It runs some months behind and answers for an unfinished year with the
+ * months it has, unmarked: only a year with a December counts.
+ * @param {(year: number) => Promise<any>} december the answer for December of that year
+ */
+export async function lastFullYear(december, newest, oldest) {
+  for (let year = newest; year >= oldest; year--) {
+    const json = await december(year);
+    if (json?.rankings === undefined) throw new Error('Climate TRACE: no rankings in the answer – API changed?');
+    if (json.rankings?.length) return year;
+  }
+  throw new Error(`Climate TRACE: no full year from ${oldest} to ${newest}`);
+}
+
 const MIN_COUNTRIES = 180;
 /** What the world's latest year can plausibly be, Mt CO₂ */
 const WORLD_RANGE = { oil: [9000, 16000], gas: [6000, 11000], flaring: [200, 900] };

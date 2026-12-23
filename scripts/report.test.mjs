@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { companyCountries, countryReport, historyOf, iso3Of, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.ts';
+import { companyCountries, countryReport, historyOf, iso2Of, iso3Of, parseReportKey, peakYear, reportLead } from '../src/lib/reportCore.ts';
 
 const field = (id, oe12, extra = {}) => ({ id, name: id.toUpperCase(), country: 'NO', basin: 'northsea', op: 'Equinor', hc: 'OIL', oe12, start: 2000, disc: 1990, ...extra });
 
@@ -103,11 +103,12 @@ test("a company's countries by its equity production", () => {
   assert.deepEqual(companyCountries(c, new Map([['a', 'NO'], ['b', 'BR'], ['c', 'US']])), [{ code: 'BR', v: 15, fields: 1, share: 0.75 }, { code: 'NO', v: 5, fields: 1, share: 0.25 }]);
 });
 
-test('iso3Of: the app\'s own pairs first, else the country with that name', () => {
-  const pairs = new Map([['GBR', 'UK'], ['NOR', 'NO']]);
-  const countries = [{ code: 'SSD', name: 'South Sudan' }, { code: 'SDN', name: 'Sudan' }, { code: 'NOR', name: 'Norway' }];
-  assert.equal(iso3Of('UK', 'United Kingdom', pairs, countries), 'GBR');
-  assert.equal(iso3Of('SD', 'Sudan', pairs, countries), 'SDN', 'no production in the data: not among the pairs');
-  assert.equal(iso3Of('CD', 'Congo - Kinshasa', pairs, countries), 'COD', 'another name at the EIA');
-  assert.equal(iso3Of('TF', 'French Southern Territories', pairs, countries), undefined);
+test('country codes: a report (ISO2) finds its emissions (ISO3), and a country page its report', () => {
+  const pairs = { NO: 'NOR', UK: 'GBR', KR: 'KOR', ST: 'STP', CD: 'COD', SD: 'SDN', XK: 'XKS' }; // Kosovo as the EIA writes it
+  for (const [iso2, iso3] of Object.entries(pairs)) {
+    assert.equal(iso3Of(iso2), iso3);
+    assert.equal(iso2Of(iso3), iso2);
+  }
+  assert.equal(iso3Of('ZZ'), undefined);
+  assert.equal(iso2Of('WAK'), undefined, 'Wake Island: only the EIA has a code for it');
 });

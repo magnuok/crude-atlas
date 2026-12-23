@@ -3,6 +3,7 @@
  * (history.json). Pure functions – the page is src/components/CountryReport.tsx.
  */
 
+import { ISO3 } from '../../shared/iso3166.mjs';
 import { gasText, oilText } from '../../shared/placeCore.ts';
 import type { Company } from '../types';
 import type { BrowseRow } from '../../shared/browseCore.ts';
@@ -92,11 +93,12 @@ export function parseReportKey(key: string | null | undefined): { kind: 'country
   return m ? { kind: 'basin', id: m[1] } : null;
 }
 
-/** Countries whose name at the EIA is not the browser's */
-const OTHER_NAMES: Record<string, string> = { CD: 'COD', GM: 'GMB', AG: 'ATG' };
-/** ISO3 of a report's country (ISO2): from the app's pairs, which hold the countries with production in the data, else by its name. */
-export const iso3Of = (iso2: string, name: string, pairs: Map<string, string>, countries: { code: string; name: string }[]): string | undefined =>
-  [...pairs].find(([, v]) => v === iso2)?.[0] ?? OTHER_NAMES[iso2] ?? countries.find((c) => c.name.toLowerCase() === name.toLowerCase())?.code;
+/** Kosovo has no ISO code: the EIA, whose codes the country files use, writes XKS */
+const ISO3_OF: Record<string, string> = { ...ISO3, XK: 'XKS' };
+const ISO2_OF = new Map(Object.entries(ISO3_OF).map(([iso2, iso3]) => [iso3, iso2])).set('GBR', 'UK');
+/** The code the country files use (countries.json, country-emissions.json) of a report's country, and back. */
+export const iso3Of = (iso2: string): string | undefined => ISO3_OF[iso2];
+export const iso2Of = (iso3: string): string | undefined => ISO2_OF.get(iso3);
 
 /** A history series as yearly rows from its first year with oil or gas. */
 export function historyOf(series: { from: number; oil: (number | null)[]; gas: (number | null)[] } | null | undefined): HistoryRow[] {
