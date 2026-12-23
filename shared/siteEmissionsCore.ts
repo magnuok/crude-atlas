@@ -110,3 +110,48 @@ export function co2ByObject(sites: SiteEmission[], facilities: { id: string; fie
   }
   return out;
 }
+
+// --- the fact box ------------------------------------------------------------------------------------
+
+/** A row per year from the first figure to the country's latest year; null = no figure, never 0. */
+export function co2Rows({ from, vols, year }: Series & { year: number }): { year: string; v: number | null }[] {
+  return Array.from({ length: Math.max(vols.length, year - from + 1) }, (_, i) => ({ year: String(from + i), v: vols[i] ?? null }));
+}
+
+/** One unit for a whole chart */
+export const co2Unit = (vols: (number | null)[]): 'kt' | 'Mt' => (vols.some((v) => (v ?? 0) >= 1) ? 'Mt' : 'kt');
+
+/** Per cent from the year before the last figure; null when that year has none, or 0 */
+export function co2Change(site: Series): number | null {
+  const last = lastFigure(site);
+  const before = last ? site.vols[last.year - site.from - 1] : null;
+  return last && before ? ((last.value - before) / before) * 100 : null;
+}
+
+/** [2021, 2023, 2024] → "2021 and 2023–2024" */
+function yearsText(years: number[]): string {
+  const runs: [number, number][] = [];
+  for (const y of [...years].sort((a, b) => a - b)) {
+    const run = runs.at(-1);
+    if (run && run[1] === y - 1) run[1] = y;
+    else runs.push([y, y]);
+  }
+  const parts = runs.map(([a, b]) => (a === b ? String(a) : `${a}–${b}`));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts.join('');
+}
+
+/** Who says so and what the figures cover, then what else there is to know, a sentence or paragraph each. */
+export function co2Notes(site: SiteEmission): string[] {
+  const { modelled = [], covers, estimate, year } = site;
+  const figures = site.vols.filter((v) => v != null).length;
+  // operators' reports to the EU register are verified by a third party; the UK inventory does not say so of its own
+  const who = !modelled.length ? `Reported by the operator${site.country === 'UK' ? '' : ' and checked'}.`
+    : modelled.length >= figures ? `The UK inventory estimates the figures for ${yearsText(modelled)}, wholly or partly.`
+      : `Reported by the operator, except for ${yearsText(modelled)}, which the UK inventory estimates wholly or partly.`;
+  const last = lastFigure(site);
+  return [
+    `${who} CO₂ only, without methane.${covers ? ` Covers ${covers}.` : ''}`,
+    ...(last && last.year < year ? [`No figure for ${year}.`] : []),
+    ...(estimate ? [`Climate TRACE’s estimate for ${estimate.year} is ${estimate.mt.toFixed(1)} Mt CO₂e, with methane.`] : []),
+  ];
+}

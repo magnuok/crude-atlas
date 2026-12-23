@@ -264,6 +264,17 @@ production. NLOG's `release_annual_report.zip` has monthly production per well a
 | Layer `emissions` | CO₂e (100-year GWP) per year from 2021 to the last full year, plus methane for that year. Production + transport of a basin are merged into one point; sources under 10 kt in every year are dropped (1 220 kept: 695 refineries, 525 basins; 5.2 Gt CO₂e in 2025) → `extra/emissions/<region>.geojson`, map layer *Greenhouse-gas emissions*. Activity, capacity and emission factors are "license restricted" in the API and not used |
 | Script | `scripts/fetch-climatetrace.mjs` (registry id `emissions`) |
 
+### ✅ CO₂ per site – EU emissions trading register, UK inventory (supplementary layer)
+| | |
+|---|---|
+| Norway, Denmark, Netherlands | [EU emissions trading register](https://climate.ec.europa.eu/areas-action/carbon-markets/eu-emissions-trading-system-eu-ets/union-registry_en), the yearly workbook of verified emissions, CC BY 4.0: tonnes a year per installation since 2008, no positions. Norway and Denmark report per field or group of fields, the Netherlands per platform. The edition of April/May lacks some sites (all of Denmark in 2026) until the next one |
+| UK | [National Atmospheric Emissions Inventory](https://naei.energysecurity.gov.uk/data/maps/emissions-point-sources), point sources, OGL v3: a workbook of 108 MB, read once per edition and kept in `.cache/naei/`. Carbon × 44/12, position on the British grid, 2005 to two years back |
+| Modelled years | The UK marks each figure *O* (from the operator's report) or *M* (wholly or partly modelled). For 2023 and 2024 nearly all refineries and LNG plants are *M*: those years are marked, and a site whose latest year is *M* is drawn and listed as an estimate. The UK ETS registry has verified figures for them and is not used yet |
+| By hand | `scripts/siteEmissionsList.mjs`: about 220 sites with their number in the source and their field, platforms or plant. A site with a figure since 2022 that looks like oil or gas and is not on the list is named in the refresh's report: add it, or put its number under `IGNORE` |
+| In place of | Climate TRACE's basins in these countries and each refinery with a figure here (`mergeEmissions` in `shared/siteEmissionsCore.ts`), as soon as the country has sites. Old links to those refineries open the site |
+| Check | The offshore sum of each country against OSPAR for the same year; more than 15 % apart is reported (not for the Netherlands, whose small platforms are below the register's limit). 2024: UK 9.2 against 9.0 Mt, Norway 8.8 against 9.3, Denmark 1.09 against 1.07 |
+| Script | `scripts/fetch-site-emissions.mjs` (registry id `site-emissions`) → `extra/site-emissions/<region>.geojson` |
+
 ### ✅ CO₂ storage – Sodir, NSTA, NLOG, Danish Energy Agency (supplementary layer)
 | | |
 |---|---|

@@ -10,6 +10,8 @@ allow commercial use. Status as of December 2026 – ✅ fine, ⚠️ to clarify
 | BOEM / BSEE | US Gulf | public domain | ✅ | – |
 | OGIM v3.1 (EDF) incl. VIIRS flaring | plants, terminals, flaring | CC BY 4.0 | ✅ | keep the credit |
 | Climate TRACE | emissions layer; estimates per country | CC BY 4.0 (fields marked "license restricted" in the API are not used) | ✅ | keep the credit (shown in the fact box and map credits) |
+| EU emissions trading register (European Commission) | CO₂ per site in Norway, Denmark and the Netherlands | CC BY 4.0 | ✅ | keep the credit (fact box and "About the data") |
+| National Atmospheric Emissions Inventory (DESNZ) | CO₂ per site in the UK | OGL v3 | ✅ | keep the credit (fact box and "About the data") |
 | Global Carbon Project (Zenodo 5569234) | country CO₂ from burning oil and gas, and flaring | CC BY 4.0 | ✅ | keep the credit (country report, "About the data") |
 | OSPAR Commission (ODIMS) | reported offshore emissions of Norway, the UK, Denmark and the Netherlands | copyright waived on the dataset's page | ✅ | named as the source |
 | Global Energy Monitor (GOGET/GOIT/GGIT, GOGET workbook reserves), OOGPs | GEM regions | CC BY 4.0 "unless otherwise noted" | ✅ | keep the citation; don't add GEM datasets marked NC (e.g. methane plumes) |

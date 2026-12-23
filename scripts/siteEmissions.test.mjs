@@ -4,10 +4,11 @@ import { againstOspar, combineSites, latestYear, readInventory, readRegister, si
 import { IGNORE, SITES } from './siteEmissionsList.mjs';
 import { britishGrid } from './shapefile.mjs';
 import { distKm } from './lib.mjs';
-import { co2ByObject, co2Text, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
+import { co2ByObject, co2Change, co2Notes, co2Rows, co2Text, co2Unit, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
 import { describeFeature } from '../shared/previewCore.mjs';
 import { createExpression } from '@maplibre/maplibre-gl-style-spec';
 import { emissionHover, emissionOpacity, emissionRadius } from '../src/map/emissionCircle.ts';
+import { OWN_CREDITS } from '../src/lib/creditsCore.ts';
 import { layerToShow } from '../src/app/layerPrefs.ts';
 
 const near = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`);
@@ -331,3 +332,37 @@ test('hover: reported CO₂ in kt, an estimate says so', () => {
 });
 
 test('a site opens on the emissions layer', () => assert.equal(layerToShow({ kind: 'emission' }, { storage: false }), 'emissions'));
+
+// ---- the fact box -------------------------------------------------------------------------------------
+test('the chart has a row per year up to the latest; a year without a figure stays empty, a reported 0 is 0', () => {
+  assert.deepEqual(co2Rows({ from: 2021, vols: [0.1, null, 0], year: 2025 }), [2021, 2022, 2023, 2024, 2025].map((y, i) => ({ year: String(y), v: [0.1, null, 0, null, null][i] })));
+});
+
+test('the chart counts in kt until a year reaches a million tonnes', () => {
+  assert.deepEqual([co2Unit([0.55, null]), co2Unit([0.9, 1.4]), co2Unit([0])], ['kt', 'Mt', 'kt']);
+});
+
+test('change against the year before; none after a gap or a 0', () => {
+  assert.equal(Math.round(co2Change({ from: 2023, vols: [0.5, 0.536892, 0.551845] })), 3);
+  assert.equal(co2Change({ from: 2023, vols: [0.5, null, 0.55] }), null);
+  assert.equal(co2Change({ from: 2023, vols: [0.5, 0, 0.55] }), null);
+  assert.equal(co2Change({ from: 2025, vols: [0.55] }), null);
+  assert.equal(Math.round(co2Change({ from: 2022, vols: [0.5, 0.4, null] })), -20);
+});
+
+const site = (more) => ({ ...reportedSite('no-emission-86', 'NO').properties, ...more });
+test('who says so: the register is checked, the UK inventory is not, and its modelled years are named', () => {
+  assert.deepEqual(co2Notes(site({ covers: 'the whole Gullfaks field area' })), ['Reported by the operator and checked. CO₂ only, without methane. Covers the whole Gullfaks field area.']);
+  assert.deepEqual(co2Notes(site({ country: 'UK' })), ['Reported by the operator. CO₂ only, without methane.']);
+  assert.deepEqual(co2Notes(site({ country: 'UK', reported: false, modelled: [2023, 2024, 2025] })), ['The UK inventory estimates the figures for 2023–2025, wholly or partly. CO₂ only, without methane.']);
+  assert.match(co2Notes(site({ country: 'UK', from: 2020, vols: [1, 1, 1, 1, 1, 1], modelled: [2023, 2025] }))[0], /^Reported by the operator, except for 2023 and 2025, which the UK inventory estimates wholly or partly\./);
+});
+
+test('the fact box says when the latest year has no figure, and what Climate TRACE estimates for a refinery', () => {
+  assert.equal(co2Notes(site({ vols: [0.1, 0.2], year: 2025, latest: 0 }))[1], 'No figure for 2025.');
+  assert.equal(co2Notes(site({ estimate: { mt: 3.12, year: 2024 } }))[1], 'Climate TRACE’s estimate for 2024 is 3.1 Mt CO₂e, with methane.');
+});
+
+test('About the data credits both sources of CO₂ per site', () => {
+  assert.deepEqual(OWN_CREDITS['site-emissions'].map((c) => [c.name, c.licence]), [['European Commission, Union Registry', 'CC BY 4.0'], ['UK National Atmospheric Emissions Inventory', 'OGL v3']]);
+});

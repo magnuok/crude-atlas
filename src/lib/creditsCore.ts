@@ -15,6 +15,10 @@ export const OWN_CREDITS: Record<string, Credit[]> = {
     { name: 'OSPAR Commission', url: 'https://odims.ospar.org/', licence: 'copyright waived' },
     { name: 'Climate TRACE', url: 'https://climatetrace.org/', licence: 'CC BY 4.0' },
   ],
+  'site-emissions': [
+    { name: 'European Commission, Union Registry', url: 'https://climate.ec.europa.eu/areas-action/carbon-markets/eu-emissions-trading-system-eu-ets/union-registry_en', licence: 'CC BY 4.0' },
+    { name: 'UK National Atmospheric Emissions Inventory', url: 'https://naei.energysecurity.gov.uk/data/maps/emissions-point-sources', licence: 'OGL v3' },
+  ],
   storage: [
     { name: 'Norwegian Offshore Directorate', url: 'https://factpages.sodir.no/storage', licence: 'NLOD 2.0' },
     { name: 'North Sea Transition Authority', url: 'https://www.nstauthority.co.uk/regulatory-information/carbon-storage/', licence: 'OGL v3' },
