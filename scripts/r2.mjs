@@ -251,10 +251,9 @@ async function pull() {
   await mkdir(`${WORK}/files`, { recursive: true });
   try {
     const archive = await store.get(`${live.base}/${ARCHIVE}`);
-    if (archive) {
-      await writeFile(`${WORK}/${ARCHIVE}`, archive);
-      tar('-xzf', `${WORK}/${ARCHIVE}`, '-C', `${WORK}/files`);
-    } else if (!(await pullFolder(store))) throw new Error(`${store.name}/${live.base} has no ${ARCHIVE}`);
+    if (!archive) throw new Error(`${store.name}/${live.base} has no ${ARCHIVE}`);
+    await writeFile(`${WORK}/${ARCHIVE}`, archive);
+    tar('-xzf', `${WORK}/${ARCHIVE}`, '-C', `${WORK}/files`);
     // each source as a whole: what it no longer has goes. A source that is only here stays, one no longer in use does not come
     const outs = SNAPSHOT.filter((out) => existsSync(path.join(WORK, 'files', out)));
     for (const out of outs) {
@@ -267,19 +266,6 @@ async function pull() {
   } finally {
     await rm(WORK, { recursive: true, force: true });
   }
-}
-
-/** Until a version with an archive is live (December 2026): the snapshots as single files, in snapshot/. */
-async function pullFolder(store) {
-  const keys = store.list ? (await store.list('snapshot/')).keys : [];
-  await pool(keys, 16, async (key) => {
-    const buf = await store.get(key);
-    const p = path.join(WORK, 'files', key.slice('snapshot/'.length));
-    await mkdir(path.dirname(p), { recursive: true });
-    // fetch() does not decompress S3 GETs made with aws4fetch → gunzip when needed
-    await writeFile(p, buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf);
-  });
-  return keys.length > 0;
 }
 
 async function pullInputs(store) {
