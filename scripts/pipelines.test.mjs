@@ -1,7 +1,7 @@
 // node --test scripts/pipelines.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pipelineOwner } from './fetch-gem.mjs';
+import { pipelineOwner } from './gemInfrastructure.mjs';
 
 const pipe = (StartCountryOrArea, CountriesOrAreas, EndCountryOrArea) => ({ StartCountryOrArea, CountriesOrAreas, EndCountryOrArea });
 

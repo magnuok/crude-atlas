@@ -24,7 +24,7 @@ import {
   areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fieldPoints, labelPoint, last12Of, makeLog, monthIndex, parseCsv, round, runIfMain, slug,
   titleCase, writer, yearlyTotals,
 } from './lib.mjs';
-import { gemPipelines, gemPlatforms } from './fetch-gem.mjs';
+import { gemPipelines, gemPlatforms } from './gemInfrastructure.mjs';
 import { nationalCountryNames } from './sources.mjs';
 
 const log = makeLog('anp');

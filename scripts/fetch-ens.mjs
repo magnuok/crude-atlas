@@ -11,7 +11,7 @@
  *     start year, status, water depth), licences (operator).
  *   - Ownership: the DEA publishes operators only – licensee shares are taken from Global Energy Monitor
  *     where GEM has the field, otherwise the operator is shown with 100 %.
- *   - Pipelines: Global Energy Monitor (shared helper from fetch-gem.mjs).
+ *   - Pipelines: Global Energy Monitor (gemInfrastructure.mjs).
  *
  * Usage: node scripts/fetch-ens.mjs   (normally via scripts/build.mjs dk)
  */
@@ -24,7 +24,9 @@ import {
 import { readXlsx, zipEntries } from './xlsx.mjs';
 import { readShapefile, toWgs84, utmToWgs84 } from './shapefile.mjs';
 import { dissolve } from './fetch-boem.mjs';
-import { fieldName as gemFieldName, gemPipelines, gemUnits, parseOwners, splitCountries } from './fetch-gem.mjs';
+import { gemUnits } from './gemFeeds.mjs';
+import { gemPipelines } from './gemInfrastructure.mjs';
+import { fieldName as gemFieldName, parseOwners, splitCountries } from './gemText.mjs';
 import { nationalCountryNames } from './sources.mjs';
 
 const log = makeLog('ens');
