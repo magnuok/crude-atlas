@@ -224,7 +224,9 @@ the old domain is still wanted).
 
 The *Tankers* layer reads `live/ais/vessels.json` (and `tracks.json` when tracks are shown) from the bucket –
 outside the versioned data, so it can change every few hours without a new data version.
-`.github/workflows/ais.yml` runs every hour while the repository is public, every 4 hours when it is private: it downloads the previous run (`node scripts/r2.mjs pull-live`), reads
+`.github/workflows/ais.yml` is started every 30 minutes by a small Cloudflare Worker (below; GitHub's own
+schedule is the fallback: every 15 minutes while the repository is public, every 4 hours when it is private). A run downloads
+the previous run (`node scripts/r2.mjs pull-live`), reads
 BarentsWatch and/or listens to aisstream.io for 4 minutes (`scripts/fetch-ais.mjs`), keeps the oil & gas tankers,
 records their calls at loading sites and uploads the result (`push-live`, cached for 2 minutes). It needs the R2
 settings above plus at least one AIS source:
@@ -239,13 +241,40 @@ settings above plus at least one AIS source:
 Without an AIS source the workflow skips (a few seconds). When no source delivers anything, the run fails and the
 published files stay as they are, so the app's "AIS … ago" keeps telling how old the positions really are.
 
-**Free-tier budget.** Actions are free for public repositories – then the workflow runs hourly. GitHub Free includes
-2 000 Actions minutes a month for private repositories, every job rounded up to whole minutes; a private repository
-automatically gets only the 4-hourly runs (the in-between hours are skipped at job level, at no cost): ~180 runs a month, a sparse
-checkout (scripts + loading sites only) and ~1 billed minute per run with BarentsWatch alone (≈ 180 min/month),
-~5 with aisstream added (≈ 900 min/month) – leaving room for the deploys and the monthly data refresh. Hourly
-runs would cost ~4× that; check *Settings → Billing → Usage* before making the schedule denser.
-R2: ~360 writes a month (free tier: 1 M); the app re-checks `vessels.json` every 15 minutes while open (reads: 10 M free).
+**Every 30 minutes: the Worker `workers/ais-cron`.** GitHub starts only a fraction of the scheduled runs a
+workflow asks for (about 11 of 96 a day in December 2026), so tracks got a point every two hours or so. The
+Worker starts the workflow itself (`workflow_dispatch`) at :04 and :34 every hour. One-time setup:
+
+1. GitHub → *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new
+   token*. Name `crude-atlas-ais-cron`, expiration as long as you are comfortable with (a calendar reminder
+   to renew it helps), *Repository access → Only select repositories* → `crude-atlas`, *Permissions →
+   Repository permissions → Actions: Read and write* (nothing else). Copy the token.
+2. On your own computer, in this repository:
+   ```bash
+   cd workers/ais-cron
+   npx wrangler login
+   npx wrangler secret put GITHUB_TOKEN
+   npx wrangler deploy
+   ```
+   `secret put` asks for the token (paste it there, not in a file). `wrangler login` opens the browser for the
+   Cloudflare account that holds the bucket. Without a local Node: Cloudflare dashboard → *Workers & Pages →
+   Create → Worker*, paste `index.mjs`, then under *Settings* add the variables `REPO`, `WORKFLOW`, `REF`
+   (as in `wrangler.toml`), the secret `GITHUB_TOKEN` and a cron trigger `4,34 * * * *`.
+3. Check: GitHub → *Actions → Live tankers (AIS)* shows a `workflow_dispatch` run within 30 minutes. A failed
+   start (expired token: 401, missing permission: 403) shows in the Worker's *Logs* in the Cloudflare
+   dashboard; the GitHub schedule keeps running meanwhile.
+
+To pause it: set `crons = []` in `wrangler.toml` and `npx wrangler deploy` again, or delete the Worker.
+
+**Free-tier budget.** Every job is billed in whole minutes; a run with BarentsWatch alone takes 10-20 s,
+so 1 minute. Every 30 minutes = ~1 440 runs a month. Actions are free for public repositories. GitHub Free
+includes 2 000 minutes a month for private repositories: there the fallback schedule drops to every 4 hours
+(~180 runs; the other times are skipped at job level, at no cost), and with the deploys and the monthly data
+refresh (~150 minutes) the total is ~1 770. aisstream's 4-minute listen makes a run ~5 billed minutes – with it,
+a private repository needs the Worker's cron at every 2 hours or so. Check *Settings → Billing → Usage* before
+making the schedule denser. Cloudflare: the Worker's ~1 440 invocations a month and R2's ~2 900 writes and
+reads a month from the runs are far inside the free tiers (100 000 Worker requests a day; 1 M writes and 10 M
+reads a month); the app re-checks `vessels.json` every 15 minutes while open.
 
 Locally: `AISSTREAM_API_KEY=… npm run data:ais -- --minutes 5` writes `public/data/ais/` (gitignored), which
 `npm run dev` serves; run it again to extend the visits and tracks. The app's map only shows ships whose last
