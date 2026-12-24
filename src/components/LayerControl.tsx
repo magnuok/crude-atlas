@@ -21,7 +21,7 @@ const ROWS: Record<Toggle, { label: string; hint?: string }> = {
   ships: { label: 'Ships', hint: 'live AIS' },
   flaring: { label: 'Gas flaring', hint: 'satellite' },
   emissions: { label: 'Greenhouse-gas emissions', hint: 'reported or estimated' },
-  storage: { label: 'CO₂ storage', hint: 'North Sea' },
+  storage: { label: 'CO₂ storage' },
   countries: { label: 'Producers & consumers', hint: 'countries' },
   flows: { label: 'Trade flows', hint: 'exporter → importer' },
 };

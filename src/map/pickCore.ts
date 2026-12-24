@@ -4,6 +4,7 @@
 export const INTERACTIVE_LAYERS = [
   // drawn above all of these: Sleipner's marker sits on its platform
   'storage-marker',
+  'storage-recovery-marker',
   // merged bubbles (only below zoom 7) first: a click zooms in until the platforms under them come apart
   'clusters-circle',
   'facilities-icon',

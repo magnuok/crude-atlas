@@ -145,6 +145,7 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
       body: (
         <>
           <span><i style={{ background: STORAGE_COLOR, borderRadius: '50%' }} />Storing CO₂ now</span>
+          <span><i className="diamond" style={{ background: STORAGE_COLOR }} />Pumped into oil fields</span>
           <span><i style={{ boxShadow: `inset 0 0 0 2.5px ${STORAGE_COLOR}`, borderRadius: '50%' }} />Permitted</span>
           {near && <span><i className="dashed" style={{ borderColor: STORAGE_COLOR }} />Exploring</span>}
           {near && !v.pipelines && <span><i className="line" style={{ background: STORAGE_COLOR }} />CO₂ pipeline</span>}

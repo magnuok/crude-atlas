@@ -407,8 +407,8 @@ export interface ViewStats {
   emittedTotal: number;
   /** every emission source in view is CO₂ alone, not CO₂e */
   co2Only: boolean;
-  /** CO₂ storage in view: the sites in use or permitted, and how many exploration areas */
-  storage: { sites: StorageSite[]; exploring: number };
+  /** CO₂ storage in view: the sites in use or permitted, how many more the list has no room for, and how many exploration areas */
+  storage: { sites: StorageSite[]; more: number; exploring: number };
 }
 
 /** A flaring site or emission source in view (Emissions lens). */

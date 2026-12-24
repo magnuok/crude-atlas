@@ -221,6 +221,25 @@ export function addFacilityIcons(map: MLMap) {
   }
 }
 
+/** The diamond of oil recovery with CO₂ */
+export const RECOVERY_ICON = 'storage-recovery';
+/** Half its diagonal in the image, px: at `icon-size` 1 */
+const DIAMOND = 8;
+
+/** As a distance field: the layer gives it its colour, and a wider outline when it is hovered or selected. */
+export function addStorageIcon(map: MLMap) {
+  if (map.hasImage(RECOVERY_ICON)) return;
+  const size = 34;
+  const mid = (size - 1) / 2;
+  const data = new Uint8ClampedArray(size * size * 4).fill(255);
+  for (let i = 0; i < size * size; i++) {
+    const outside = (Math.abs((i % size) - mid) + Math.abs(Math.floor(i / size) - mid) - DIAMOND) / Math.SQRT2;
+    // MapLibre draws the edge at three quarters, and reads 8 px of distance from 0 to 1
+    data[i * 4 + 3] = 255 * (0.75 - outside / 8);
+  }
+  map.addImage(RECOVERY_ICON, { width: size, height: size, data }, { sdf: true });
+}
+
 const cache = new Map<string, string>();
 export function iconDataUrl(cat: string, processing = false) {
   const k = `${cat}-${processing}`;

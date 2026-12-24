@@ -32,6 +32,8 @@ test('a click on a field in an exploration area opens the field; on a marker, th
   assert.equal(hit('storage-exploring-fill', 'licences-fill'), 'storage-exploring-fill');
   assert.equal(hit('flaring-circle', 'emissions-circle', 'storage-marker'), 'storage-marker');
   assert.equal(hit('facilities-icon', 'storage-marker'), 'storage-marker', 'drawn on top of the Sleipner platform');
+  assert.equal(hit('fields-fill', 'facilities-icon', 'storage-recovery-marker'), 'storage-recovery-marker', 'an oil recovery diamond lies on its field');
+  assert.equal(hit('storage-recovery-marker', 'storage-marker'), 'storage-marker', 'the circles are drawn on top');
   assert.equal(hit('basemap-roads'), undefined);
 });
 

@@ -33,7 +33,7 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
   const flared = figure(view?.flaredTotal ?? 0, totals?.flares);
   const emitted = figure(view?.emittedTotal ?? 0, totals?.emissions);
   const larger = (scope: string) => (scope === 'larger' ? ', larger sources' : '');
-  const stores = storage && view ? view.storage : { sites: [], exploring: 0 };
+  const stores = storage && view ? view.storage : { sites: [], more: 0, exploring: 0 };
   const list = (items: ViewSource[], kind: 'flare' | 'emission', color: string, unit: (v: number) => string) => {
     const max = items[0]?.value ?? 1;
     return (
@@ -57,7 +57,7 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
       <h2>{place}</h2>
       <p className="small muted">
         Gas burnt off at oil fields and plants (flaring, seen by satellite), what platforms, plants and producing basins
-        emit, and where CO₂ is stored underground.
+        emit, and where CO₂ is stored underground or pumped into oil fields.
       </p>
       {view && (
         <div className="tiles">
@@ -93,7 +93,7 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
               {stores.sites.map((s) => (
                 <li key={s.id} onClick={() => onPick(s, 'storage')} title={s.country ? countryName(s.country) : undefined}>
                   <RowButton className="rank-name">
-                    <i style={s.stage === 'Storing' ? { background: STORAGE_COLOR } : { boxShadow: `inset 0 0 0 2px ${STORAGE_COLOR}` }} />
+                    <i className={s.stage === 'Oil recovery' ? 'diamond' : undefined} style={s.stage !== 'Permitted' ? { background: STORAGE_COLOR } : { boxShadow: `inset 0 0 0 2px ${STORAGE_COLOR}` }} />
                     {s.name}
                   </RowButton>
                   <span className="small">{s.stage}</span>
@@ -102,6 +102,7 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
               ))}
             </ol>
           )}
+          {stores.more > 0 && <p className="small muted">+ {stores.more} more, zoom in to see them</p>}
           {stores.exploring > 0 && (
             <p className="small muted">
               {stores.sites.length > 0 ? '+ ' : ''}{stores.exploring} exploration area{stores.exploring === 1 ? '' : 's'}
