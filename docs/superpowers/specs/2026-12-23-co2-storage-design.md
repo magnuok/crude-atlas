@@ -16,6 +16,7 @@ already draws Northern Lights' plant, pipeline and subsea wells, but nothing say
 * Capture plants (cement, waste, power), CO₂ shipping, and CO₂ injected to produce more oil: this is an oil and gas atlas.
 * Areas that are only applied for or offered in a round, and estimates of storage capacity.
 * The USA and other countries: the EPA's list of sites stops at 2023. Can be added later as one more country.
+  (Both this and oil recovery were taken up a day later: [CO₂ storage worldwide](2026-12-24-world-co2-storage-design.md).)
 * A total for all storage. Only Northern Lights has monthly figures, so a sum would mislead.
 * Storage in country reports and in the timeline.
 
