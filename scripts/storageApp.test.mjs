@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LIST_LIMIT, STORAGE_COLOR, longDate, measureText, spreadText, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText } from '../shared/storageCore.ts';
+import { LIST_LIMIT, STORAGE_COLOR, longDate, measureText, spreadText, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText, yearsTitle } from '../shared/storageCore.ts';
 import { OWN_CREDITS } from '../src/lib/creditsCore.ts';
 import { niceName } from '../shared/names.ts';
 import { INTERACTIVE_LAYERS, firstPick } from '../src/map/pickCore.ts';
@@ -153,10 +153,10 @@ test('Dutch platform codes in a permit’s name stay in capitals', () => {
   assert.equal(niceName('L10-ALBE'), 'L10-ALBE');
 });
 
-test('About the data credits each of the four regulators', () => {
+test('About the data credits each of the four regulators, and the register of the rest of the world', () => {
   const credits = OWN_CREDITS.storage;
-  assert.deepEqual(credits.map((c) => c.name), ['Norwegian Offshore Directorate', 'North Sea Transition Authority', 'NLOG', 'Danish Energy Agency']);
-  assert.deepEqual(credits.map((c) => c.licence), ['NLOD 2.0', 'OGL v3', undefined, undefined]);
+  assert.deepEqual(credits.map((c) => c.name), ['Norwegian Offshore Directorate', 'North Sea Transition Authority', 'NLOG', 'Danish Energy Agency', 'London Register of Subsurface CO₂ Storage']);
+  assert.deepEqual(credits.map((c) => c.licence), ['NLOD 2.0', 'OGL v3', undefined, undefined, 'CC BY 4.0']);
 });
 
 // --- the rest of the world: projects of the London Register -------------------------------------------
@@ -206,9 +206,23 @@ test('oil recovery says what its figure measures; storage needs no such sentence
   assert.equal(measureText({ stage: 'Storing' }), null, 'the North Sea sites have none');
 });
 
+test('the chart is headed by what its bars are', () => {
+  assert.equal(yearsTitle({ stage: 'Storing', measure: 'net' }), 'Stored');
+  assert.equal(yearsTitle({ stage: 'Oil recovery', measure: 'net' }), 'Stayed underground');
+  assert.equal(yearsTitle({ stage: 'Oil recovery', measure: 'gross' }), 'Pumped into the field');
+  assert.equal(yearsTitle({ stage: 'Oil recovery', measure: 'unknown' }), 'Every year');
+  assert.equal(yearsTitle({ stage: 'Oil recovery', measure: 'net', mixed: true }), 'Every year');
+});
+
+test('in the list Northern Lights’ tonnes are written as the others are', () => {
+  assert.equal(storedText({ stored: 252304, since: '2025-08' }, true), '252 kt since Aug 2025');
+  assert.equal(storedText({ since: '1996' }, true), 'since 1996');
+});
+
 test('years spread from a total are named in runs', () => {
-  assert.equal(spreadText([2016, 2017, 2018, 2019, 2021, 2024, 2025]), 'Only a total is published for the years 2016–2019, 2021 and 2024–2025: it is spread evenly over them.');
-  assert.equal(spreadText([2013, 2014]), 'Only a total is published for the years 2013–2014: it is spread evenly over them.');
+  assert.equal(spreadText([2016, 2017, 2018, 2019, 2021, 2024, 2025]), 'The years 2016–2019, 2021 and 2024–2025 are worked out from published totals, spread evenly between them.');
+  assert.equal(spreadText([2013, 2014]), 'The years 2013–2014 are worked out from published totals, spread evenly between them.');
+  assert.equal(spreadText([2024]), 'The year 2024 is worked out from published totals.');
   assert.equal(spreadText([]), null);
   assert.equal(spreadText(undefined), null);
 });

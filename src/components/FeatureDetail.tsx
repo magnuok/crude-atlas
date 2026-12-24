@@ -7,6 +7,7 @@ import { loadFieldDetail } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { fmt, msm3ToKboed, nice, niceName, niceOperator } from '../lib/format';
 import { reportedNote } from '../lib/countryEmissions.ts';
+import StorageYears, { type StorageProject } from './StorageYears';
 import { STORAGE_COLOR, longDate, storageMonths, storageTitle } from '../../shared/storageCore.ts';
 import type { BaseProps, CountryEmissionsFile, FieldDetail } from '../types';
 import ProductionChart from './ProductionChart';
@@ -562,7 +563,7 @@ function SiteBody({ p, index, onPick }: { p: BaseProps; index: Props['index']; o
   );
 }
 
-/** A CO₂ storage area: tonnes a month where they are published, who runs it, and its own regulator as the source. */
+/** CO₂ storage or oil recovery: tonnes a month or a year where they are published, who runs it, and who says so. */
 function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
   const rows = storageMonths(p.months as { from: string; t: (number | null)[] } | undefined);
   const link = (to: unknown) => {
@@ -570,8 +571,11 @@ function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
     return id ? <button type="button" className="row-btn link" onClick={() => onPick(id)}>{name}</button> : null;
   };
   const stored = Number(p.stored) || 0;
+  const project = p.years ? (p as unknown as StorageProject) : null;
+  const origin = p.origin ? String(p.origin) : '';
   return (
     <>
+      {project && <StorageYears p={project} />}
       {stored > 0 && (
         <div className="tiles">
           <Tile v={fmt(stored, 0)} l={`tonnes stored since ${longDate(p.since)}`} big />
@@ -598,7 +602,8 @@ function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
       )}
       <Facts
         rows={[
-          ['Storing since', stored > 0 ? null : longDate(p.since)],
+          ['CO₂ from', origin && origin[0].toUpperCase() + origin.slice(1)],
+          ['Storing since', stored > 0 || project ? null : longDate(p.since)],
           ['Operator', p.operator],
           ['Partners', p.partners],
           ['Part of licence', p.part],
@@ -606,6 +611,7 @@ function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
           ['Valid to', longDate(p.validTo)],
           ['Injection well', p.well],
           ['Pipeline', link(p.pipeline)],
+          ['Plant', link(p.plant)],
           ['Field', link(p.field)],
         ]}
       />

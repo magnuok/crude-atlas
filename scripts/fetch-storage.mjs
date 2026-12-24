@@ -92,12 +92,12 @@ async function readRegister() {
     const { DatabaseSync } = await import('node:sqlite');
     const db = new DatabaseSync(file, { readOnly: true });
     try {
-      const figures = Map.groupBy(db.prepare(`
-        SELECT v.project_id AS id, v.year, v.value_mt AS mt, v.method, r.metric_basis AS basis
-        FROM v_headline_series v LEFT JOIN raw_observation r ON r.raw_id = v.raw_id`).all(), (y) => y.id);
-      const projects = db.prepare('SELECT project_id AS id, project_name AS name, country, storage_type AS type FROM project').all();
+      const projects = /** @type {any[]} */ (db.prepare('SELECT project_id AS id, project_name AS name, country, storage_type AS type FROM project').all());
+      const figures = db.prepare(`
+        SELECT v.year, v.value_mt AS mt, v.method, r.metric_basis AS basis
+        FROM v_headline_series v LEFT JOIN raw_observation r ON r.raw_id = v.raw_id WHERE v.project_id = ?`);
       log(`register: edition of ${edition.metadata?.publication_date}, ${projects.length} projects`);
-      return register(projects.map((p) => ({ ...p, years: figures.get(p.id) ?? [] })), { url: `https://zenodo.org/records/${edition.id}` });
+      return register(projects.map((p) => ({ ...p, years: figures.all(p.id) })), { url: `https://zenodo.org/records/${edition.id}` });
     } finally {
       db.close();
     }

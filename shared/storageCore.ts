@@ -88,10 +88,10 @@ export function longDate(v: unknown): string | null {
 /** "2025-08" → "Aug 2025" */
 const shortMonth = (v: unknown) => longDate(v)?.replace(/([A-Z][a-z]{2})[a-z]+/, '$1') ?? '';
 
-/** "1.3 Mt in 2024", "252,304 t since Aug 2025", or only "since 1996" where no tonnes are published. */
-export function storedText(p: { stored?: unknown; since?: unknown; latest?: unknown; year?: unknown }): string {
+/** "1.3 Mt in 2024", "252,304 t since Aug 2025" (`short`: "252 kt"), or only "since 1996" where no tonnes are published. */
+export function storedText(p: { stored?: unknown; since?: unknown; latest?: unknown; year?: unknown }, short = false): string {
   if (p.latest != null && p.year) return `${co2Text(Number(p.latest))} in ${p.year}`;
-  const tonnes = Number(p.stored) > 0 ? `${Number(p.stored).toLocaleString('en')} t` : '';
+  const tonnes = Number(p.stored) > 0 ? (short ? co2Text(Number(p.stored) / 1e6) : `${Number(p.stored).toLocaleString('en')} t`) : '';
   return [tonnes, p.since ? `since ${shortMonth(p.since)}` : ''].filter(Boolean).join(' ');
 }
 
@@ -120,7 +120,14 @@ export function measureText(p: { stage?: unknown; measure?: unknown; mixed?: unk
   return p.mixed ? `${text} Some earlier years measure something else, so the total is a mix.` : text;
 }
 
-/** Which years are a published total spread evenly, or null: "… for the years 2016–2019 and 2021: …" */
+/** The heading of the yearly chart: what its bars are, where they are all the same thing */
+export function yearsTitle(p: { stage?: unknown; measure?: unknown; mixed?: unknown }): string {
+  if (p.stage !== 'Oil recovery') return 'Stored';
+  if (p.mixed) return 'Every year';
+  return p.measure === 'net' ? 'Stayed underground' : p.measure === 'gross' ? 'Pumped into the field' : 'Every year';
+}
+
+/** Which years are a published total spread evenly, or null: "The years 2016–2019 and 2021 are …" */
 export function spreadText(years: number[] | undefined): string | null {
   if (!years?.length) return null;
   const runs: [number, number][] = [];
@@ -131,5 +138,5 @@ export function spreadText(years: number[] | undefined): string | null {
   }
   const names = runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`));
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-  return `Only a total is published for the years ${list}: it is spread evenly over them.`;
+  return years.length > 1 ? `The years ${list} are worked out from published totals, spread evenly between them.` : `The year ${list} is worked out from published totals.`;
 }

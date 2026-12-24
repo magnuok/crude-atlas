@@ -48,7 +48,7 @@ export const HINTS: Record<string, Hint> = {
   'layer-ships': { title: 'Ships', text: 'Tankers where they last reported their position (AIS, the radio signal ships send).' },
   'layer-flaring': { title: 'Gas flaring', text: 'Gas burnt off instead of being used or sold, measured by satellite. Latest year.' },
   'layer-emissions': { title: 'Greenhouse-gas emissions', text: 'Yearly emissions of platforms, plants and producing basins. Solid circles are figures reported by the operators, faint ones are estimates.' },
-  'layer-storage': { title: 'CO₂ storage', text: 'Where CO₂ is stored below the seabed or underground, where it is permitted, and where companies are exploring for it.' },
+  'layer-storage': { title: 'CO₂ storage', text: 'Where CO₂ is stored underground or pumped into oil fields to get more oil out. In the North Sea also where storage is permitted or explored for.' },
   'layer-countries': { title: 'Producers & consumers', text: 'Countries coloured by what they produce, what they use, or the difference.' },
   'layer-flows': { title: 'Trade flows', text: 'Oil and gas sold from one country to another. The line runs from exporter to importer.' },
 

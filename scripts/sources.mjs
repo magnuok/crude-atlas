@@ -113,10 +113,10 @@ const ALL = [
     note: 'CO₂ a year of the oil and gas sites in Norway, Denmark, the Netherlands and the UK, in place of the estimates there. Which site is which field, platform or plant is kept by hand in scripts/siteEmissionsList.mjs; the build names new sites that are not in it.',
   },
   {
-    id: 'storage', label: 'CO₂ storage – Sodir / NSTA / NLOG / Danish Energy Agency', kind: 'layer', group: 'layers',
+    id: 'storage', label: 'CO₂ storage – Sodir / NSTA / NLOG / Danish Energy Agency / London Register', kind: 'layer', group: 'layers',
     script: './fetch-storage.mjs', outputs: ['extra/storage'], staleAfterDays: 60, target: 'storage',
-    licence: 'NLOD 2.0 / OGL v3', attribution: 'CO₂ storage: Norwegian Offshore Directorate, North Sea Transition Authority, NLOG, Danish Energy Agency', url: 'https://factpages.sodir.no/storage',
-    note: 'Licences and permits to store CO₂ in Norway, the UK, the Netherlands and Denmark, and what Northern Lights stores a month. A country whose regulator cannot be read keeps its last published areas. Sites and names the regulators leave out: scripts/storageSites.mjs.',
+    licence: 'NLOD 2.0 / OGL v3 / CC BY 4.0', attribution: 'CO₂ storage: Norwegian Offshore Directorate, North Sea Transition Authority, NLOG, Danish Energy Agency, London Register of Subsurface CO₂ Storage (Imperial College London)', url: 'https://factpages.sodir.no/storage',
+    note: 'Licences and permits to store CO₂ in Norway, the UK, the Netherlands and Denmark, and what Northern Lights stores a month; in the rest of the world the projects that store CO₂ of the oil and gas industry or pump it into oil fields, with yearly tonnes. A part that cannot be read keeps what was last published. Kept by hand: sites and names the regulators leave out (scripts/storageSites.mjs), which projects of the register belong here and where they are (scripts/storageProjects.mjs).',
   },
 
   // ---- world energy (country level) -------------------------------------------------------

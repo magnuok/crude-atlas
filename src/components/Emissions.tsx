@@ -94,10 +94,10 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
                 <li key={s.id} onClick={() => onPick(s, 'storage')} title={s.country ? countryName(s.country) : undefined}>
                   <RowButton className="rank-name">
                     <i className={s.stage === 'Oil recovery' ? 'diamond' : undefined} style={s.stage !== 'Permitted' ? { background: STORAGE_COLOR } : { boxShadow: `inset 0 0 0 2px ${STORAGE_COLOR}` }} />
-                    {s.name}
+                    <span className="rank-text">{s.name}</span>
                   </RowButton>
                   <span className="small">{s.stage}</span>
-                  <span className="rank-v">{storedText(s)}</span>
+                  <span className="rank-v">{storedText(s, true)}</span>
                 </li>
               ))}
             </ol>
