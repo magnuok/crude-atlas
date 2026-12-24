@@ -8,12 +8,13 @@ const MIN_RATIO = 0.7;
  * published snapshot (`previous`) and is listed in `problems`; when every country failed the build fails.
  * @param {Record<string, {features?: any[], problems?: string[], error?: Error}>} results by country
  * @param {any[]} previous published features
- * @param {{one: string, many: string}} noun what a feature is called in the messages, e.g. "an area", "areas"
+ * @param {{one: string, many: string, partOf?: (f: any) => string}} noun what a feature is called in the messages, e.g. "an area",
+ *   "areas"; `partOf`: the key in `results` a published feature belongs to, when that is not its country
  */
-export function combineCountries(results, previous, { one, many }) {
+export function combineCountries(results, previous, { one, many, partOf = (f) => f.properties.country }) {
   const features = [], problems = [], failed = [];
   for (const [country, r] of Object.entries(results)) {
-    const old = previous.filter((f) => f.properties.country === country);
+    const old = previous.filter((f) => partOf(f) === country);
     const n = r.features?.length ?? 0;
     const ids = (r.features ?? []).map((f) => f.properties.id);
     const twice = ids.find((id, i) => ids.indexOf(id) !== i);

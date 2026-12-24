@@ -9,6 +9,7 @@ import { feature, iso, labelPoint, monthIndex, num, slug } from './lib.mjs';
 import { combineCountries } from './countriesCore.mjs';
 import { niceName } from '../shared/names.ts';
 import { HAND_SITES, LICENCES } from './storageSites.mjs';
+import { REGISTER_CREDIT } from './storageRegister.mjs';
 
 const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 /** without the empty ones; coordinates and list entries as they are */
@@ -153,5 +154,7 @@ export function denmark(files) {
 export const handSites = (country) => HAND_SITES.filter((s) => !country || s.country === country)
   .map(({ source, ...s }) => feature({ type: 'Point', coordinates: s.at }, clean({ kind: 'storage', ...s, url: source })));
 
-/** The countries together (scripts/countriesCore.mjs). */
-export const combine = (results, previous) => combineCountries(results, previous, { one: 'an area', many: 'areas' });
+/** The countries and the register of the rest of the world (`Register`) together (scripts/countriesCore.mjs). */
+export const combine = (results, previous) => combineCountries(results, previous, {
+  one: 'an area', many: 'areas', partOf: (f) => (f.properties.credit === REGISTER_CREDIT ? 'Register' : f.properties.country),
+});
