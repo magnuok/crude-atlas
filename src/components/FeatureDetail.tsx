@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Charts from './Charts';
+import ChartTable from './ChartTable';
 import { extraSource } from '../lib/extras';
 import { EMISSION_COLOR, FACILITY_COLORS, FACILITY_LABELS, FLARE_COLOR, HC_COLORS, HC_FALLBACK, HC_LABELS, PIPE_COLORS, mediumLabel } from '../config/colors';
 import { regionById } from '../config/regions';
@@ -584,7 +585,8 @@ function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
       {rows.length > 1 && (
         <>
           <h3>Stored <span className="muted small">(tonnes a month)</span></h3>
-          <div style={{ height: 150 }}>
+          <ChartTable caption="CO₂ stored a month" rows={rows.map((r) => [r.month, r.t == null ? 'no figure' : `${fmt(r.t, 0)} t`])} />
+          <div style={{ height: 150 }} aria-hidden="true">
             <Charts height="100%">
               {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
                 <ResponsiveContainer>

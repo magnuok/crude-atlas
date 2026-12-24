@@ -77,6 +77,7 @@ import { useSearchIndex } from './app/useSearchIndex';
 import { useTimeline } from './app/useTimeline';
 import { useTour } from './app/useTour';
 import { useUrlState } from './app/useUrlState';
+import { storageWhat } from '../shared/storageCore.ts';
 
 /** Panel shown over the current tab – on phones – the map layers. */
 type Overlay = 'layers';
@@ -542,7 +543,7 @@ export default function App() {
     const f = index.current.get(p.id);
     const snap = p.kind === 'field' ? fieldOe12.get(p.id) : undefined;
     const waitForSnap = p.kind === 'field' && snap == null;
-    const what = p.kind === 'storage' ? 'CO₂ storage area' : KIND_NAMES[p.kind]?.toLowerCase() ?? 'feature';
+    const what = p.kind === 'storage' ? storageWhat({ stage: p.stage }) : KIND_NAMES[p.kind]?.toLowerCase() ?? 'feature';
     const sub = [KIND_NAMES[p.kind] ?? p.kind, p.country ? countryName(String(p.country)) : ''].filter(Boolean).join(', ');
     return saveShare(star({
       kind: 'feature', id: p.id, name: niceName(p.name), fk: p.kind,

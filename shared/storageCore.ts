@@ -158,3 +158,8 @@ export function missingText(p: { years: { from: number; mt: (number | null)[] };
   const gaps = p.years.mt.flatMap((mt, i) => (mt == null ? [p.years.from + i] : []));
   return gaps.length ? `There are no figures for ${yearList(gaps)}${p.total == null ? '' : '; the total leaves them out'}.` : null;
 }
+
+/** What Save and Share call it: "Share a link to this …" */
+export function storageWhat(p: { stage?: unknown }): string {
+  return p.stage === 'Oil recovery' ? 'oil recovery project' : p.stage === 'Exploring' ? 'CO₂ exploration area' : 'CO₂ storage site';
+}

@@ -262,6 +262,7 @@ production. NLOG's `release_annual_report.zip` has monthly production per well a
 |---|---|
 | Data | [Climate TRACE](https://climatetrace.org/) API v7 (`https://api.climatetrace.org/v7/sources?subsectors=…&year=…&gas=…`, no key), CC BY 4.0. Subsectors `oil-and-gas-refining` (one source per refinery, ~730), `oil-and-gas-production` and `oil-and-gas-transport` (one source per country × basin × resource type, ~730 each – modelled basin totals placed at the basin centre, not single fields; Climate TRACE rates their confidence *low*) |
 | Layer `emissions` | CO₂e (100-year GWP) per year from 2021 to the last full year, plus methane for that year. Production + transport of a basin are merged into one point; sources under 10 kt in every year are dropped (1 220 kept: 695 refineries, 525 basins; 5.2 Gt CO₂e in 2025) → `extra/emissions/<region>.geojson`, map layer *Greenhouse-gas emissions*. Activity, capacity and emission factors are "license restricted" in the API and not used |
+| Names | `Norway_Northern North Sea_Conventional shelf`, but in the USA `Williston Light Oil ND (Bakken)`: `basinName` reads both, and shows a name it cannot read as it is |
 | Script | `scripts/fetch-climatetrace.mjs` (registry id `emissions`) |
 
 ### ✅ CO₂ per site – EU emissions trading register, UK inventory (supplementary layer)

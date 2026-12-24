@@ -48,13 +48,36 @@ async function get(url) {
 const sources = async (subsector, year, gas = 'co2e_100yr') =>
   (await get(`${API}?subsectors=${subsector}&year=${year}&gas=${gas}&limit=10000`)) ?? [];
 
-/** "Norway_Northern North Sea_Conventional shelf" → { basin: "Northern North Sea", resource: "conventional shelf" } */
-function basinName(raw) {
-  const [, basin = '', resource = ''] = String(raw).split('_');
-  return {
-    basin: /^OtherBasins$/i.test(basin) ? 'Other basins' : basin.trim(),
-    resource: /^OtherResources$/i.test(resource) ? '' : resource.trim().toLowerCase(),
-  };
+const STATES = {
+  AK: 'Alaska', AL: 'Alabama', AR: 'Arkansas', AZ: 'Arizona', CA: 'California', CO: 'Colorado', FL: 'Florida', KS: 'Kansas', KY: 'Kentucky',
+  LA: 'Louisiana', MD: 'Maryland', MI: 'Michigan', MO: 'Missouri', MS: 'Mississippi', MT: 'Montana', ND: 'North Dakota', NE: 'Nebraska',
+  NM: 'New Mexico', NV: 'Nevada', NY: 'New York', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', SD: 'South Dakota',
+  TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WY: 'Wyoming',
+};
+const US_NAME = /^(.+?)(?:\s+((?:Extra-Heavy|Ultra-Light|Heavy|Medium|Light) Oil|(?:Dry|Wet|Acid|Coal-bed) Gas|Condensate))?(?:\s+([A-Z]{2}))?(?:\s+\((.+)\))?$/;
+
+/**
+ * Climate TRACE's name of a production area → the name shown, and whether it is offshore.
+ *   "Norway_Northern North Sea_Conventional shelf"  →  "Northern North Sea – conventional shelf"
+ *   "Williston Light Oil ND (Bakken)" (USA)         →  "Williston (Bakken) – light oil, North Dakota"
+ */
+export function basinName(raw, iso3 = 'USA') {
+  const text = String(raw).trim();
+  const [, basin = '', resource = ''] = text.split('_').map((s) => s.trim());
+  if (basin) {
+    const kind = /^OtherResources$/i.test(resource) ? '' : resource.toLowerCase();
+    return { name: [/^OtherBasins$/i.test(basin) ? 'Other basins' : basin, kind].filter(Boolean).join(' – '), offshore: /shelf|deep ?water|offshore/i.test(kind) };
+  }
+  const m = US_NAME.exec(text);
+  const [, area, fluid, code, within = ''] = m ?? [];
+  if (!area || !(fluid || code)) return { name: text, offshore: false };
+  const state = iso3 === 'USA' ? STATES[code] ?? code : '';
+  const gulf = /^(Ultra Deep|Deep|Mid|Shallow) Water$/.test(area);
+  const play = gulf ? `US Gulf, ${area.toLowerCase()}` : /^Remaining .*Other Basin$/.test(area) ? 'Other basins' : area;
+  // "Mid-Continent Other", "Rockies Other Mission Canyon", "Remaining Los Angeles Basin", "Offshore Ventura Basin"
+  const part = /^Remaining /.test(within) ? 'other fields' : /^Offshore /.test(within) ? 'offshore' : within.replace(/^(.+) Other$/, 'other $1').replace(/^.*\bOther\b\s*/, '');
+  const named = part && part !== area && part !== state ? `${play} (${part})` : play;
+  return { name: [named, [fluid?.toLowerCase(), state].filter(Boolean).join(', ')].filter(Boolean).join(' – '), offshore: gulf || part === 'offshore' };
 }
 
 export async function build() {
@@ -106,8 +129,7 @@ export async function build() {
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
     const ne = names.get(p.src.country) ?? ISO3_EXTRA[p.src.country] ?? p.src.country;
     const country = NE_ALIAS[ne] ?? ne;
-    const { basin, resource } = p.upstream ? basinName(p.src.name) : {};
-    const offshore = p.upstream ? /shelf|deep ?water|offshore/i.test(resource) : false;
+    const { name, offshore } = p.upstream ? basinName(p.src.name, p.src.country) : { name: p.src.name, offshore: false };
     const reg = regionOfPlace(country, lon, lat, offshore);
     if (!reg) { unknown.set(country, (unknown.get(country) ?? 0) + 1); continue; }
     const vols = years.map((y) => round((p.total.get(y) ?? 0) / 1e6, 3)); // t → Mt CO₂e
@@ -122,7 +144,7 @@ export async function build() {
         kind: 'emission',
         src: 'emissions',
         country: reg.iso,
-        name: p.upstream ? `${basin}${resource ? ` – ${resource}` : ''} (${country})` : p.src.name,
+        name: p.upstream ? `${name} (${country})` : name,
         type: p.upstream ? 'Upstream & midstream (basin estimate)' : 'Refinery',
         basin: p.upstream || null,
         offshore: offshore || null,

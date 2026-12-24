@@ -153,3 +153,16 @@ test('what the list knows better than the register', () => {
   assert.match(PROJECTS['PRJ-CRO-croatia'].says, /81 %/);
   assert.match(PROJECTS['PRJ-UAE-adnoc'].says, /can capture/);
 });
+
+test('a negative figure, or two for one year, is reported and not added up', () => {
+  const twice = read(row('PRJ-CAN-quest', [year(2023, 1), year(2024, 1), year(2024, 1.2)]));
+  assert.deepEqual([twice.one.latest, twice.one.total], [1.2, 2.2]);
+  assert.match(twice.problems[0], /Quest.*more than one figure for 2024/);
+  const below = read(row('PRJ-CAN-quest', [year(2023, 1), year(2024, -0.2)]));
+  assert.deepEqual([below.one.year, below.one.total], [2023, 1]);
+  assert.match(below.problems[0], /Quest.*negative figure for 2024/);
+});
+
+test('Gorgon says that its years are financial years', () => {
+  assert.match(PROJECTS['PRJ-AUS-gorgon'].note, /July 2024 to June 2025/);
+});

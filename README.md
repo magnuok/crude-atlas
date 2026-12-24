@@ -338,6 +338,7 @@ scripts/fetch-gem.mjs     Global Energy Monitor + OOGPs → one snapshot per GEM
 scripts/gem*.mjs          its parts: gemFeeds (downloads), gemText (names, owners, shapes), gemReports (regulators' production
                           in place of GEM's estimates), gemFields (added fields, sub-units), gemInfrastructure (pipelines, platforms)
 scripts/gem-regions.mjs   country lists of the GEM regions (ids match src/config/regions.ts)
+scripts/gemPlaces.mjs     hand-kept: fields GEM puts in the wrong place (Jilin), with where they are instead
 scripts/fetch-countries.mjs OWID/Energy Institute/EIA → annual country production & consumption
 scripts/fetch-trade.mjs   Natural Earth outlines + Energy Institute trade matrices → countries.geojson, trade.json
 scripts/fetch-ais.mjs     AIS (aisstream.io / BarentsWatch) → ais/vessels.json + tracks.json: tankers only, calls at loading sites

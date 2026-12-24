@@ -65,6 +65,7 @@ import {
 } from './gemReports.mjs';
 import { addBcField, addMine, addOilSandsScheme, addStateGroup, markSubunits, rollUpParts } from './gemFields.mjs';
 import { gemPipelines, gemPlatforms, matchers, NATIONAL_SOURCE_COUNTRIES } from './gemInfrastructure.mjs';
+import { placeField } from './gemPlaces.mjs';
 
 const THIS_YEAR = new Date().getUTCFullYear();
 const BBL_PER_SM3 = 6.2898;
@@ -194,6 +195,7 @@ async function buildRegion(regionId) {
     const status = refYear ? 'Producing' : stopped ? stopped : /operat/i.test(p.Status) ? 'Producing' : /mothball|idle/i.test(p.Status) ? 'Production suspended' : /decommission|abandon|retired/i.test(p.Status) ? 'Shut down' : 'Unknown';
     const hc = hcOf(p.FuelType, oilY, gasY);
     const country = regionCountry(p.CountriesOrAreas);
+    const place = placeField(`${REGION.id}-field-${id}`, f.geometry);
     const props = {
       id: `${REGION.id}-field-${id}`,
       npdid: id,
@@ -206,13 +208,13 @@ async function buildRegion(regionId) {
       rawStatus: p.Status && p.Status !== 'not found' ? p.Status : null,
       hc,
       area: p['StartState/Province'] || null,
-      areaKm2: areaKm2(f.geometry),
+      areaKm2: areaKm2(place.geometry),
       basin: p.Basin || null,
       operator,
       productionType: p.ProductionType || null,
       discoveryYear: Number(p.DiscoveryYear) || null,
       startYear: Number(p.StartYear1) || null,
-      locationAccuracy: p.LocationAccuracy || null,
+      locationAccuracy: place.moved ? 'approximate' : p.LocationAccuracy || null,
       oe12: round(oilY + gasY, 4),
       oil12: round(oilY, 4),
       gas12: round(gasY, 4),
@@ -221,13 +223,13 @@ async function buildRegion(regionId) {
       recoverableOe: null,
       url: p.Wiki || null,
     };
-    fieldFeatures.push(feature(fieldGeometry(f.geometry), props));
+    fieldFeatures.push(feature(fieldGeometry(place.geometry), props));
     fieldInfo.push({ ...props, licensees: owners.map((o) => ({ company: o.company, share: o.share ?? 0 })), monthly });
 
     fieldDocs.push({
       npdid: id,
       name,
-      note: reported
+      note: (reported
         ? `Production is the crude bitumen reported to the Alberta Energy Regulator for in-situ scheme ${reported.scheme.approval} (${reported.scheme.name}, ${reported.scheme.operator}; AER ST53, monthly to ${reported.to}) – not an estimate.`
         : anhRep
         ? anhNote(anhRep)
@@ -245,7 +247,7 @@ async function buildRegion(regionId) {
         ? stateNote(stRep)
         : refYear
         ? `Production is Global Energy Monitor's latest annual estimate (oil ${oilOk ? oilYear : '–'}, gas ${gasOk ? gasYear : '–'}) shown as a flat monthly profile – not reported monthly data.${calNote(calOf(cal, p), oilOk ? oilYear : null)}${gasOk && ak?.keys.has(p) ? alaskaGasNote(ak, p.ProdGas / 1000) : ''}`
-        : 'No production estimate available from Global Energy Monitor for this unit.',
+        : 'No production estimate available from Global Energy Monitor for this unit.') + place.note,
       description: [],
       images: [],
       reserves: null,

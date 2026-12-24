@@ -1,4 +1,5 @@
 import Charts from './Charts';
+import ChartTable from './ChartTable';
 import { ESTIMATE_OPACITY } from '../map/emissionCircle.ts';
 import { co2Rows, co2Text, co2Unit } from '../../shared/siteEmissionsCore.ts';
 import { STORAGE_COLOR, measureText, missingText, repeatedText, spreadText, yearsTitle } from '../../shared/storageCore.ts';
@@ -53,7 +54,8 @@ export default function StorageYears({ p }: { p: StorageProject }) {
       {rows.length > 1 && (
         <>
           <h3>{yearsTitle(p)} <span className="muted small">({unit} CO₂ a year)</span></h3>
-          <div style={{ height: 150 }}>
+          <ChartTable caption={`${yearsTitle(p)}, CO₂ a year`} rows={rows.map((r) => [String(r.year), r.v == null ? 'no figure' : `${co2Text(unit === 'kt' ? r.v / 1000 : r.v)}${r.faint ? r.faint.replace('CO₂', '') : ''}`])} />
+          <div style={{ height: 150 }} aria-hidden="true">
             <Charts height="100%">
               {({ Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
                 <ResponsiveContainer>
