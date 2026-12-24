@@ -56,11 +56,17 @@ async function r2() {
   const { AwsClient } = await import('aws4fetch');
   const client = new AwsClient({ accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY, service: 's3', region: 'auto' });
   const base = `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}`;
+  // tried again when the connection drops or the server answers 5xx: a version is some 12,000 calls
   const call = async (method, key, init = {}) => {
     for (let i = 1; ; i++) {
-      const r = await client.fetch(`${base}/${key.split('/').map(encodeURIComponent).join('/')}${init.query ?? ''}`, { method, body: init.body, headers: init.headers });
-      if (r.ok || r.status === 404) return r;
-      if (i >= 4 || r.status < 500) throw new Error(`${method} ${key}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+      let r;
+      try {
+        r = await client.fetch(`${base}/${key.split('/').map(encodeURIComponent).join('/')}${init.query ?? ''}`, { method, body: init.body, headers: init.headers });
+      } catch (e) {
+        if (i >= 4) throw new Error(`${method} ${key}: ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ''}`, { cause: e });
+      }
+      if (r?.ok || r?.status === 404) return r;
+      if (r && (i >= 4 || r.status < 500)) throw new Error(`${method} ${key}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
       await new Promise((res) => setTimeout(res, 1000 * i));
     }
   };

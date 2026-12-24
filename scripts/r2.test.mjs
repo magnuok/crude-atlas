@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -90,4 +91,39 @@ test('prune keeps the newest versions and the one that is live', (t) => {
   const s = setup(t, { bucket: { ...v(1), ...v(2), ...v(3), ...v(4), 'current.json': '{"base":"v20261201T000000"}' } });
   s.r2('prune', '--keep', '2');
   assert.deepEqual([1, 2, 3, 4].map((d) => s.inBucket(`v2026120${d}T000000/manifest.json`)), [true, false, true, true]);
+});
+
+/** Runs `prune` against a bucket whose connections drop: the first `drops` DELETE calls end without an answer. */
+function pruneWithDrops(drops) {
+  const stub = `
+    const list = (tag, names) => '<R>' + names.map((n) => tag === 'Key' ? '<Key>' + n + '</Key>' : '<CommonPrefixes><Prefix>' + n + '</Prefix></CommonPrefixes>').join('') + '</R>';
+    let drops = ${drops};
+    globalThis.setTimeout = ((real) => (f, ms, ...a) => real(f, Math.min(ms, 1), ...a))(setTimeout);
+    globalThis.fetch = async (req) => {
+      const url = new URL(req.url);
+      if (req.method === 'DELETE') {
+        if (drops-- > 0) throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+        console.log('gone ' + url.pathname);
+        return new Response(null, { status: 204 });
+      }
+      const prefix = url.searchParams.get('prefix');
+      if (prefix === 'v') return new Response(list('Prefix', ['v1/', 'v2/']));
+      if (prefix) return new Response(list('Key', [prefix + 'a.json']));
+      return new Response('', { status: 404 });
+    };`;
+  return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(stub)}`, 'scripts/r2.mjs', 'prune', '--keep', '1'], {
+    encoding: 'utf8', env: { ...process.env, R2_ACCOUNT_ID: 'x', R2_BUCKET: 'b', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's' },
+  });
+}
+
+test('a connection that drops is tried again, not the end of the run', () => {
+  const r = pruneWithDrops(2);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /gone \/b\/v1\/a\.json/);
+});
+
+test('a bucket that never answers ends the run, saying which object and why', () => {
+  const r = pruneWithDrops(99);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /DELETE v1\/a\.json: fetch failed \(ECONNRESET\)/);
 });
