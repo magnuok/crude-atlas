@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STORAGE_COLOR, longDate, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText } from '../shared/storageCore.ts';
+import { LIST_LIMIT, STORAGE_COLOR, longDate, measureText, spreadText, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText } from '../shared/storageCore.ts';
 import { OWN_CREDITS } from '../src/lib/creditsCore.ts';
 import { niceName } from '../shared/names.ts';
 import { INTERACTIVE_LAYERS, firstPick } from '../src/map/pickCore.ts';
@@ -102,7 +102,7 @@ test('the list: storing first, the most stored on top, then permitted by name; e
 
 test('the list holds what is in view, and only the country in focus', () => {
   const points = [pt('a', { name: 'A', stage: 'Storing' }), pt('b', { name: 'B', stage: 'Permitted', country: 'UK' }, [1, 54]), pt('c', { name: 'C', stage: 'Exploring', country: 'UK' }, [1, 54])];
-  assert.deepEqual(storageInView(points, { inView: (x, y) => y > 59, country: null }), { sites: storageInView([points[0]], everywhere).sites, exploring: 0 });
+  assert.deepEqual(storageInView(points, { inView: (x, y) => y > 59, country: null }), { sites: storageInView([points[0]], everywhere).sites, more: 0, exploring: 0 });
   const uk = storageInView(points, { inView: () => true, country: 'UK' });
   assert.deepEqual([uk.sites.map((x) => x.id), uk.exploring], [['b'], 1]);
 });
@@ -116,7 +116,7 @@ test('the list follows the countries chosen in Layers, as the map does', () => {
 });
 
 test('no storage in the published data yet: an empty list, no error', () => {
-  assert.deepEqual(storageInView([], everywhere), { sites: [], exploring: 0 });
+  assert.deepEqual(storageInView([], everywhere), { sites: [], more: 0, exploring: 0 });
 });
 
 test('what a site has stored: tonnes only where they are published', () => {
@@ -155,4 +155,68 @@ test('About the data credits each of the four regulators', () => {
   const credits = OWN_CREDITS.storage;
   assert.deepEqual(credits.map((c) => c.name), ['Norwegian Offshore Directorate', 'North Sea Transition Authority', 'NLOG', 'Danish Energy Agency']);
   assert.deepEqual(credits.map((c) => c.licence), ['NLOD 2.0', 'OGL v3', undefined, undefined]);
+});
+
+// --- the rest of the world: projects of the London Register -------------------------------------------
+
+test('the list: storing, then oil recovery, then permitted; the most a year on top, Northern Lights’ tonnes among them', () => {
+  const { sites, exploring } = storageInView([
+    pt('e', { name: 'Endurance', stage: 'Permitted' }),
+    pt('d', { name: 'Denver Unit', stage: 'Oil recovery', latest: 6.77, year: 2024 }),
+    pt('b', { name: 'Santos Basin', stage: 'Oil recovery', latest: 19.61, year: 2025 }),
+    pt('s', { name: 'Sleipner', stage: 'Storing', since: '1996' }),
+    pt('i', { name: 'Glacier', stage: 'Storing', latest: 0.026, year: 2024, since: '2022' }),
+    pt('n', { name: 'Northern Lights', stage: 'Storing', stored: 252304, since: '2025-08' }),
+    pt('g', { name: 'Gorgon', stage: 'Storing', latest: 1.33, year: 2024, since: '2019' }),
+  ], everywhere);
+  assert.deepEqual(sites.map((x) => x.id), ['g', 'n', 'i', 's', 'b', 'd', 'e']);
+  assert.equal(exploring, 0, 'oil recovery is no exploration area');
+  assert.deepEqual([sites[0].latest, sites[0].year], [1.33, 2024]);
+});
+
+test('the list has at most ten of each kind and counts the rest', () => {
+  assert.equal(LIST_LIMIT, 10);
+  const many = (stage, n) => Array.from({ length: n }, (_, i) => pt(`${stage}${i}`, { name: `${stage} ${i}`, stage, latest: n - i, year: 2024 }));
+  const { sites, more } = storageInView([...many('Oil recovery', 28), ...many('Storing', 12), ...many('Permitted', 10)], everywhere);
+  assert.deepEqual(['Storing', 'Oil recovery', 'Permitted'].map((k) => sites.filter((s) => s.stage === k).length), [10, 10, 10]);
+  assert.equal(more, 20);
+  assert.equal(sites.filter((s) => s.stage === 'Oil recovery').at(-1).latest, 19, 'the largest are kept');
+});
+
+test('a yearly figure is named with its year, not as a sum', () => {
+  assert.equal(storedText({ latest: 1.330994, year: 2024, since: '2019' }), '1.3 Mt in 2024');
+  assert.equal(storedText({ latest: 0.002569, year: 2024, since: '2024' }), '2.6 kt in 2024');
+});
+
+test('a project is found by its field, its plant and its operator', () => {
+  assert.equal(storageAlso({ name: 'Denver Unit', operator: 'Occidental', field: { id: 'x', name: 'Wasson' } }), 'Occidental Wasson');
+  assert.equal(storageAlso({ name: 'Quest', operator: 'Shell Canada', plant: { id: 'x', name: 'Shell Scotford Upgrader' } }), 'Shell Canada Shell Scotford Upgrader');
+  assert.equal(storageAlso({ name: 'Rangely', field: { id: 'x', name: 'Rangely' } }), '');
+});
+
+test('oil recovery says what its figure measures; storage needs no such sentence', () => {
+  const text = (measure, more = {}) => measureText({ stage: 'Oil recovery', measure, ...more });
+  assert.equal(text('net'), 'The figure is the CO₂ that stayed underground.');
+  assert.equal(text('gross'), 'The figure is the CO₂ pumped down. The source does not say how much came back up with the oil.');
+  assert.equal(text('unknown'), 'The source does not say whether all of it stayed underground.');
+  assert.equal(text('net', { mixed: true }), 'The figure is the CO₂ that stayed underground. Some earlier years measure something else, so the total is a mix.');
+  assert.equal(measureText({ stage: 'Storing', measure: 'net' }), null);
+  assert.equal(measureText({ stage: 'Storing' }), null, 'the North Sea sites have none');
+});
+
+test('years spread from a total are named in runs', () => {
+  assert.equal(spreadText([2016, 2017, 2018, 2019, 2021, 2024, 2025]), 'Only a total is published for the years 2016–2019, 2021 and 2024–2025: it is spread evenly over them.');
+  assert.equal(spreadText([2013, 2014]), 'Only a total is published for the years 2013–2014: it is spread evenly over them.');
+  assert.equal(spreadText([]), null);
+  assert.equal(spreadText(undefined), null);
+});
+
+test('a link preview tells oil recovery from storage, and gives the figure', () => {
+  const p = { kind: 'storage', name: 'Denver Unit', country: 'US', stage: 'Oil recovery', operator: 'Occidental', latest: 6.766, year: 2024 };
+  const d = describeFeature(['us-storage-denver-unit', 'Denver Unit', 'storage', 'us', [-103, 33, -102, 34], 'US', 'Oil recovery', 0, 'storage', 'Occidental Wasson'], p);
+  assert.equal(d.title, 'Denver Unit – oil recovery with CO₂, United States');
+  assert.match(d.description, /^Oil recovery with CO₂ in the United States\. Operated by Occidental\. 6\.8 Mt of CO₂ in 2024\./);
+  assert.deepEqual(d.card, { kicker: 'Oil recovery with CO₂ · United States', name: 'Denver Unit', line: '6.8 Mt in 2024 · Occidental' });
+  const g = describeFeature(null, { ...p, name: 'Gorgon', country: 'AU', stage: 'Storing', operator: 'Chevron', latest: 1.33 });
+  assert.match(g.description, /^CO₂ storage site in Australia\. Operated by Chevron\. 1\.3 Mt of CO₂ in 2024\./);
 });

@@ -1,3 +1,5 @@
+import { co2Text } from './siteEmissionsCore.ts';
+
 /**
  * CO₂ storage: the colour, stages and texts of the layer. Shared by the app, scripts/build-tiles.mjs and the node
  * tests (scripts/storageApp.test.mjs). The data comes from scripts/fetch-storage.mjs.
@@ -6,8 +8,9 @@
 /** Storage areas and CO₂ pipelines, everywhere (told apart from the other map colours, also when colour-blind) */
 export const STORAGE_COLOR = '#0d9488';
 
-export type StorageStage = 'Storing' | 'Permitted' | 'Exploring';
-export const STAGES: StorageStage[] = ['Storing', 'Permitted', 'Exploring'];
+/** 'Oil recovery': the CO₂ is pumped into an oil field to get more oil out */
+export type StorageStage = 'Storing' | 'Oil recovery' | 'Permitted' | 'Exploring';
+export const STAGES: StorageStage[] = ['Storing', 'Oil recovery', 'Permitted', 'Exploring'];
 
 /** Where an area's marker sits (`at`), as a geometry for the tiles. */
 export function storagePoint(p: { at?: unknown }): { type: 'Point'; coordinates: [number, number] } | null {
@@ -15,9 +18,10 @@ export function storagePoint(p: { at?: unknown }): { type: 'Point'; coordinates:
   return Array.isArray(at) && at.length === 2 && at.every(Number.isFinite) ? { type: 'Point', coordinates: [at[0], at[1]] } : null;
 }
 
-/** Words an area is found by besides its name: its licence number, its operator, the licence it is part of. */
-export function storageAlso(p: { name?: unknown; licence?: unknown; operator?: unknown; part?: unknown }): string {
-  return [p.licence !== p.name ? p.licence : '', p.operator, p.part].filter(Boolean).join(' ');
+/** Words an area is found by besides its name: its licence number, its operator, the licence it is part of, its field or plant. */
+export function storageAlso(p: { name?: unknown; licence?: unknown; operator?: unknown; part?: unknown; field?: unknown; plant?: unknown }): string {
+  const nameOf = (v: unknown) => (v as { name?: string } | undefined)?.name;
+  return [p.licence, p.operator, p.part, nameOf(p.field), nameOf(p.plant)].filter((v) => v && v !== p.name).join(' ');
 }
 
 /** A site in the Emissions panel's list. */
@@ -27,19 +31,29 @@ export interface StorageSite {
   region: string | null;
   country: string | null;
   stage: StorageStage;
+  /** tonnes since `since` (monthly figures) */
   stored?: number;
   since?: string;
+  /** Mt in `year`, the latest year with a figure (yearly figures) */
+  latest?: number;
+  year?: number;
   lon: number;
   lat: number;
 }
 type Point = { geometry: { type: string; coordinates?: unknown }; properties: Record<string, unknown> | null };
 
+/** The list shows at most this many sites of a stage */
+export const LIST_LIMIT = 10;
+/** For the order in the list: Mt a year, or what is stored so far where that is published (Northern Lights, since August 2025) */
+const amount = (s: StorageSite) => s.latest ?? (s.stored ?? 0) / 1e6;
+
 /**
- * The sites in view: storing first (the most stored on top), then permitted. Exploration areas are only counted.
+ * The sites in view: storing first, then oil recovery, then permitted, each with the most CO₂ on top. At most LIST_LIMIT of
+ * each; `more` counts the others. Exploration areas are only counted.
  * Only the `country` in focus, and only the `countries` chosen in Layers (none: all).
  * `points` are those of the loaded map tiles, where one at a tile's edge comes twice.
  */
-export function storageInView(points: Point[], { inView, country, countries = [] }: { inView: (lon: number, lat: number) => boolean; country: string | null; countries?: string[] }): { sites: StorageSite[]; exploring: number } {
+export function storageInView(points: Point[], { inView, country, countries = [] }: { inView: (lon: number, lat: number) => boolean; country: string | null; countries?: string[] }): { sites: StorageSite[]; more: number; exploring: number } {
   const seen = new Set<string>();
   const sites: StorageSite[] = [];
   let exploring = 0;
@@ -50,14 +64,17 @@ export function storageInView(points: Point[], { inView, country, countries = []
     seen.add(id);
     const [lon, lat] = geometry.coordinates as [number, number];
     if (!inView(lon, lat) || (country && p.country !== country) || (countries.length && !countries.includes(String(p.country)))) continue;
-    if (p.stage !== 'Storing' && p.stage !== 'Permitted') { exploring++; continue; }
+    if (p.stage !== 'Storing' && p.stage !== 'Oil recovery' && p.stage !== 'Permitted') { exploring++; continue; }
     sites.push({
       id, name: String(p.name ?? ''), region: p.region ? String(p.region) : null, country: p.country ? String(p.country) : null, stage: p.stage,
-      ...(p.stored != null ? { stored: Number(p.stored) } : {}), ...(p.since ? { since: String(p.since) } : {}), lon, lat,
+      ...(p.stored != null ? { stored: Number(p.stored) } : {}), ...(p.since ? { since: String(p.since) } : {}),
+      ...(p.latest != null ? { latest: Number(p.latest), year: Number(p.year) } : {}), lon, lat,
     });
   }
-  sites.sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || (b.stored ?? 0) - (a.stored ?? 0) || a.name.localeCompare(b.name));
-  return { sites, exploring };
+  sites.sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || amount(b) - amount(a) || a.name.localeCompare(b.name));
+  const count: Partial<Record<StorageStage, number>> = {};
+  const shown = sites.filter((s) => (count[s.stage] = (count[s.stage] ?? 0) + 1) <= LIST_LIMIT);
+  return { sites: shown, more: sites.length - shown.length, exploring };
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -71,8 +88,9 @@ export function longDate(v: unknown): string | null {
 /** "2025-08" → "Aug 2025" */
 const shortMonth = (v: unknown) => longDate(v)?.replace(/([A-Z][a-z]{2})[a-z]+/, '$1') ?? '';
 
-/** "252,304 t since Aug 2025", or only "since 1996" where no tonnes are published. */
-export function storedText(p: { stored?: unknown; since?: unknown }): string {
+/** "1.3 Mt in 2024", "252,304 t since Aug 2025", or only "since 1996" where no tonnes are published. */
+export function storedText(p: { stored?: unknown; since?: unknown; latest?: unknown; year?: unknown }): string {
+  if (p.latest != null && p.year) return `${co2Text(Number(p.latest))} in ${p.year}`;
   const tonnes = Number(p.stored) > 0 ? `${Number(p.stored).toLocaleString('en')} t` : '';
   return [tonnes, p.since ? `since ${shortMonth(p.since)}` : ''].filter(Boolean).join(' ');
 }
@@ -91,4 +109,27 @@ export function storageMonths(months: { from: string; t: (number | null)[] } | u
 export function storageTitle(p: { name?: unknown; licence?: unknown }): string {
   const name = String(p.name ?? '');
   return p.licence && !name.includes(String(p.licence)) ? `${name} (${p.licence})` : name;
+}
+
+/** What a figure of oil recovery measures, in words (scripts/storageRegister.mjs). Storage has none: what goes down stays. */
+export function measureText(p: { stage?: unknown; measure?: unknown; mixed?: unknown }): string | null {
+  if (p.stage !== 'Oil recovery') return null;
+  const text = p.measure === 'net' ? 'The figure is the CO₂ that stayed underground.'
+    : p.measure === 'gross' ? 'The figure is the CO₂ pumped down. The source does not say how much came back up with the oil.'
+      : 'The source does not say whether all of it stayed underground.';
+  return p.mixed ? `${text} Some earlier years measure something else, so the total is a mix.` : text;
+}
+
+/** Which years are a published total spread evenly, or null: "… for the years 2016–2019 and 2021: …" */
+export function spreadText(years: number[] | undefined): string | null {
+  if (!years?.length) return null;
+  const runs: [number, number][] = [];
+  for (const y of years) {
+    const run = runs.at(-1);
+    if (run && y === run[1] + 1) run[1] = y;
+    else runs.push([y, y]);
+  }
+  const names = runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`));
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  return `Only a total is published for the years ${list}: it is spread evenly over them.`;
 }

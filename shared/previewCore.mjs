@@ -4,6 +4,7 @@
  * instead of the generic card. Without DOM or Workers APIs, so node --test can run it
  * (scripts/preview.test.mjs).
  */
+import { co2Text } from './siteEmissionsCore.ts';
 
 /** Link-preview fetchers and search engines. Everyone else gets the page untouched, without any data lookup. */
 const BOTS =
@@ -157,16 +158,21 @@ export function describeFeature(row, p = null) {
     const kicker = [sentence(`${hc ? `${hc} ` : ''}${label}`), country].filter(Boolean).join(' · ');
     return { title: `${name} – ${hc ? `${hc} ` : ''}${label}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}`, card: { kicker, name, line } };
   }
-  const exploring = kind === 'storage' && (p?.stage ?? sub) === 'Exploring';
-  const what = kind === 'facility' ? FACILITY[p?.category] ?? label : exploring ? 'CO₂ exploration area' : label;
-  const parts = [`${sentence(what)}${country ? ` ${inCountry(code)}` : ''}${sub ? ` – ${kind === 'storage' ? lower(sub) : fixCase(sub)}` : ''}.`];
+  const stage = kind === 'storage' ? p?.stage ?? sub : '';
+  const what = kind === 'facility' ? FACILITY[p?.category] ?? label
+    : stage === 'Exploring' ? 'CO₂ exploration area' : stage === 'Oil recovery' ? 'oil recovery with CO₂' : label;
+  // a yearly figure of CO₂ storage, and with it no need to say that it is storing
+  const stored = kind === 'storage' && p?.latest != null && p.year ? co2Text(Number(p.latest)) : '';
+  const about = stored || stage === 'Oil recovery' ? '' : sub;
+  const parts = [`${sentence(what)}${country ? ` ${inCountry(code)}` : ''}${about ? ` – ${kind === 'storage' ? lower(about) : fixCase(about)}` : ''}.`];
   if (p?.operator) parts.push(`Operated by ${operatorName(p.operator)}.`);
+  if (stored) parts.push(`${stored} of CO₂ in ${p.year}.`);
   const start = p?.startup ?? p?.startYear;
   if (start) parts.push(`Start-up ${String(start).slice(0, 4)}.`);
   if (p?.belongsTo) parts.push(`Part of ${niceName(p.belongsTo)}.`);
   // "Flaring – Sleipner Ost" says what it is already
   const said = name.toLowerCase().includes(what.split(' ')[0].replace('gas', 'flaring'));
-  const line = [sub ? fixCase(sub) : '', p?.operator ? operatorName(p.operator) : '', start ? `start-up ${String(start).slice(0, 4)}` : ''].filter(Boolean).join(' · ');
+  const line = [stored ? `${stored} in ${p.year}` : about ? fixCase(about) : '', p?.operator ? operatorName(p.operator) : '', start ? `start-up ${String(start).slice(0, 4)}` : ''].filter(Boolean).join(' · ');
   return { title: `${name}${said ? '' : ` – ${what}`}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}`, card: { kicker: [sentence(what), country].filter(Boolean).join(' · '), name, line } };
 }
 
