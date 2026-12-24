@@ -98,7 +98,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   circles are Climate TRACE's estimates for refineries and whole basins.
 * **CO₂ storage** in Norway, the UK, the Netherlands and Denmark, on from the start in *Emissions*: where CO₂ is being
   stored, where it is permitted and where companies are exploring, with the CO₂ pipelines and, for Northern Lights, the
-  tonnes stored each month.
+  tonnes stored each month. In the rest of the world 42 projects that store CO₂ of the oil and gas industry (circles) or
+  pump it into oil fields to get more oil out (diamonds), with the tonnes of every year and what the figure measures.
 * Click anything → fact box: status, operator, licensees, reserves, description, photos
   (Wikimedia Commons) and monthly/yearly **production charts** (kboe/d or MSm³).
 * **Companies** tab: who produces? Treemap + ranking by equity production, operated production or
@@ -320,8 +321,9 @@ scripts/remote-sqlite.mjs read tables of a remote SQLite/GeoPackage with HTTP ra
 scripts/fetch-ogim.mjs    OGIM → supplementary layers extra/ogim (plants, terminals, platforms) and extra/flaring
 scripts/fetch-site-emissions.mjs CO₂ per site (EU emissions trading register, UK inventory) → extra/site-emissions; siteEmissionsCore.mjs
                           reads both, siteEmissionsList.mjs is the hand-kept list of which site is which field, platform or plant
-scripts/fetch-storage.mjs CO₂ storage (Sodir, NSTA, NLOG, Danish Energy Agency) → extra/storage; storageCore.mjs reads the records,
-                          storageSites.mjs is the hand-kept list of sites and names the regulators' maps leave out
+scripts/fetch-storage.mjs CO₂ storage (Sodir, NSTA, NLOG, Danish Energy Agency, London Register) → extra/storage; storageCore.mjs
+                          reads the regulators' records, storageRegister.mjs the register's. Kept by hand: storageSites.mjs, the
+                          sites and names the regulators' maps leave out; storageProjects.mjs, the register's projects shown or left out
 scripts/fetch-anp.mjs     ANP (Brazil) → region snapshot br
 scripts/fetch-ens.mjs     Danish Energy Agency → region snapshot dk
 scripts/shapefile.mjs     minimal shapefile reader + UTM → WGS84 and ED50 → WGS84 conversion
@@ -368,7 +370,9 @@ docs/BRAND.md             brand guide: mark, colours (Paper / Ink), typography, 
   (European Commission, CC BY 4.0) and the UK's [National Atmospheric Emissions Inventory](https://naei.energysecurity.gov.uk/)
   (Crown copyright, OGL v3).
 * CO₂ storage: Norwegian Offshore Directorate (NLOD 2.0), North Sea Transition Authority (OGL v3),
-  [NLOG](https://www.nlog.nl/en) and the [Danish Energy Agency](https://ens.dk/en/supply-and-consumption/licenses-exploration-and-storage-co2-including-environmental-consultation).
+  [NLOG](https://www.nlog.nl/en) and the [Danish Energy Agency](https://ens.dk/en/supply-and-consumption/licenses-exploration-and-storage-co2-including-environmental-consultation);
+  outside the North Sea the [London Register of Subsurface CO₂ Storage](https://zenodo.org/records/15147435)
+  (Imperial College London, CC BY 4.0).
 * GEM regions: © [Global Energy Monitor](https://globalenergymonitor.org/) (GOGET, GOIT, GGIT) and the
   [OOGPs](https://doi.org/10.5281/zenodo.18350974) platform dataset, CC BY 4.0.
 * Country production & consumption: [Our World in Data](https://ourworldindata.org/fossil-fuels) (CC BY 4.0),

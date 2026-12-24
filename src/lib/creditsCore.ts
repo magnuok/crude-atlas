@@ -24,6 +24,7 @@ export const OWN_CREDITS: Record<string, Credit[]> = {
     { name: 'North Sea Transition Authority', url: 'https://www.nstauthority.co.uk/regulatory-information/carbon-storage/', licence: 'OGL v3' },
     { name: 'NLOG', url: 'https://www.nlog.nl/en' },
     { name: 'Danish Energy Agency', url: 'https://ens.dk/en/supply-and-consumption/licenses-exploration-and-storage-co2-including-environmental-consultation' },
+    { name: 'London Register of Subsurface CO₂ Storage', url: 'https://zenodo.org/records/15147435', licence: 'CC BY 4.0' },
   ],
   trade: [
     { name: 'Energy Institute Statistical Review of World Energy', url: 'https://www.energyinst.org/statistical-review' },

@@ -275,18 +275,20 @@ production. NLOG's `release_annual_report.zip` has monthly production per well a
 | Check | The offshore sum of each country against OSPAR for the same year; more than 15 % apart is reported (not for the Netherlands, whose small platforms are below the register's limit). 2024: UK 9.2 against 9.0 Mt, Norway 8.8 against 9.3, Denmark 1.09 against 1.07 |
 | Script | `scripts/fetch-site-emissions.mjs` (registry id `site-emissions`) → `extra/site-emissions/<region>.geojson` |
 
-### ✅ CO₂ storage – Sodir, NSTA, NLOG, Danish Energy Agency (supplementary layer)
+### ✅ CO₂ storage – Sodir, NSTA, NLOG, Danish Energy Agency, London Register (supplementary layer)
 | | |
 |---|---|
 | Norway | Sodir [DataService](https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer) layer 3300 (storage licences; needs `outFields=*`) and table 9001 (tonnes injected per well and month), NLOD 2.0. Northern Lights is the only licence with figures; checked December 2026: they add up to 252,304 t, as Sodir's own running total |
 | UK | NSTA `UKCS_current_carbon_storage_licences_(WGS84)` and `UKCS_current_carbon_storage_site_(WGS84)`, OGL v3: 24 licences and the 4 sites in them with a storage permit |
 | Netherlands | NLOG licence service (WFS layer `nlog:gdw_ng_licence_utm`, product `CO2`), no licence stated. Permits (`STR`) and exploration licences (`EXP`, one record per area); no operator |
 | Denmark | A zipped shapefile per licence on the agency's [CO₂ storage page](https://ens.dk/en/supply-and-consumption/licenses-exploration-and-storage-co2-including-environmental-consultation), found by the link's text; ED50 or ETRS89 by its `.prj`. No licence stated. Column names differ from file to file |
+| Rest of the world | [London Register of Subsurface CO₂ Storage](https://zenodo.org/records/15147435) (Imperial College London), a SQLite file on Zenodo, CC BY 4.0, one edition a year; the build takes the newest (it needs a User-Agent, else 403). Yearly tonnes from the view `v_headline_series`, what each measures from `raw_observation.metric_basis`. `method = cumulative_distributed` is a published total spread evenly over its years. The same figure three years or more in a row is a capacity or a yearly size, not a measurement (Al Reyadah, ‘Uthmaniyah, Karamay, Yanchang …): shown faintly, as "a year", without a total. The reasons are in the register's `metric_basis_notes`: read them when a project is added. Edition of October 2026: 70 projects, of which 42 are shown |
+| Which projects | `scripts/storageProjects.mjs`: shown when the CO₂ goes into an oil or gas field or comes from producing or processing oil and gas, with a figure from 2022 or later. The others are listed with the reason. The register has no positions: they come from the EPA's greenhouse gas reporting programme ([data summary spreadsheets](https://www.epa.gov/ghgreporting/data-sets)), the linked field or plant, or the page named in the list. Reported by the build: a project on neither list, one that has left the register, and a latest figure more than four years old |
 | By hand | `scripts/storageSites.mjs`, each line with an official source: Sleipner and Snøhvit (store under their field's own permission, so no area), Greensand, the name Porthos, holders of the Danish offshore licences |
-| Stages | *Storing* only from monthly figures or the hand-kept list, *Permitted* with a storage permit, else *Exploring*. Look at now and then: Greensand (inaugurated September 2026) and Porthos become *Storing* once an official source says that injection has started |
-| Failures | Each country is read on its own. One that fails, or loses more than 30 % of its areas, keeps those last published and is listed under `problems` in the manifest and in the build's failure report |
+| Stages | *Storing* only from monthly figures or the hand-kept list, *Permitted* with a storage permit, else *Exploring*. The register's projects are *Storing* or *Oil recovery*, by its `storage_type`. Look at now and then: Greensand (inaugurated September 2026) and Porthos become *Storing* once an official source says that injection has started |
+| Failures | Each country, and the register, is read on its own. One that fails, or loses more than 30 % of its areas, keeps those last published and is listed under `problems` in the manifest and in the build's failure report |
 | Script | `scripts/fetch-storage.mjs` (registry id `storage`) → `extra/storage/<region>.geojson` |
-| Not used | EPA (USA): its list of sites stops at 2023. Areas only applied for, and capacity estimates |
+| Not used | The register's three Norwegian projects (Sodir's own data is used). EPA (USA) as a source of tonnes: its list stops at 2023, and the register includes it. Areas only applied for, and capacity estimates |
 
 ### ✅ Photos – Wikimedia Commons (runtime)
 Searched from the browser when a field/facility is opened (`src/lib/images.ts`). Many NCS photos are

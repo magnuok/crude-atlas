@@ -3,6 +3,7 @@ import { focusFilter, type MapFocus } from './focus';
 import { EMISSION_COLOR, FLARE_COLOR, HC_COLORS, HC_FALLBACK, PIPE_COLORS, PROD_RAMP } from '../config/colors';
 import { emissionOpacity, emissionRadius } from './emissionCircle.ts';
 import { STORAGE_COLOR } from '../../shared/storageCore.ts';
+import { RECOVERY_ICON } from './icons';
 import type { LayerId, LayerState } from '../types';
 import { LABEL_FONT } from './basemap';
 import { HUB_TEXT, PART_LABELS_FROM, circleShown, fieldRadius, hubLabelOffset, hubRadius, isPart, markLabelAnchor, markLabelOffset, nameSize, productionFill, productionText } from '../lib/productionCore.ts';
@@ -213,6 +214,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
   const pipelines = withTime(state.showInactive ? ['all'] : ['==', ['get', 'phase'], 'IN SERVICE'], time, ['get', 'startYear'], ['get', 'startup']);
   const co2Pipelines = ['all', pipelines, ['==', ['get', 'medium'], 'Co2 injection']] as unknown as ExpressionSpecification;
   const exploring = ['==', ['get', 'stage'], 'Exploring'] as unknown as ExpressionSpecification;
+  const recovery = ['==', ['get', 'stage'], 'Oil recovery'] as unknown as ExpressionSpecification;
   const subsea = withTime(['all', ['==', ['get', 'category'], 'subsea'], state.showInactive ? true : ['get', 'active']], time, ['get', 'startup']);
   const surface = withTime(
     // thousands of compressor stations in North America: only from zoom 5
@@ -765,14 +767,38 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
         paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.4 },
       },
     },
-    // --- CO₂ storage markers: filled = storing, hollow = permitted; exploration areas have none ------------
+    // --- CO₂ storage markers: a circle where it is stored, filled = storing, hollow = permitted; a diamond where it is
+    // pumped into an oil field; exploration areas have none ------------------------------------------------
+    {
+      group: 'storage',
+      layer: {
+        id: 'storage-recovery-marker',
+        type: 'symbol',
+        source: 'storagepoints',
+        filter: recovery,
+        layout: {
+          'icon-image': RECOVERY_ICON,
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.58, 6, 1.02],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          // the most CO₂ on top
+          'symbol-sort-key': ['coalesce', ['get', 'latest'], 0] as unknown as ExpressionSpecification,
+        },
+        paint: {
+          'icon-color': STORAGE_COLOR,
+          // hovered or selected: its own colour, so that it grows as the circles do
+          'icon-halo-color': selected(STORAGE_COLOR, hover(STORAGE_COLOR, markEdge)),
+          'icon-halo-width': selected(2.5, hover(1.8, 1.2)),
+        },
+      },
+    },
     {
       group: 'storage',
       layer: {
         id: 'storage-marker',
         type: 'circle',
         source: 'storagepoints',
-        filter: ['!', exploring] as unknown as ExpressionSpecification,
+        filter: ['all', ['!', exploring], ['!', recovery]] as unknown as ExpressionSpecification,
         layout: { 'circle-sort-key': ['case', ['==', ['get', 'stage'], 'Storing'], 1, 0] as unknown as ExpressionSpecification },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, selected(6, hover(5, 3.5)), 6, selected(9, hover(8, 6.5))] as unknown as ExpressionSpecification,
@@ -798,7 +824,7 @@ export function buildLayers(state: LayerState, focus: MapFocus | null = null, ti
           'text-max-width': 9,
           'text-anchor': 'top',
           'text-offset': [0, 0.8],
-          'symbol-sort-key': ['match', ['get', 'stage'], 'Storing', 0, 'Permitted', 1, 2] as unknown as ExpressionSpecification,
+          'symbol-sort-key': ['match', ['get', 'stage'], 'Storing', 0, 'Oil recovery', 1, 'Permitted', 2, 3] as unknown as ExpressionSpecification,
         },
         paint: { 'text-color': dark ? '#5eead4' : '#115e59', 'text-halo-color': halo, 'text-halo-width': 1.4 },
       },

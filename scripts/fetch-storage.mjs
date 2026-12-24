@@ -1,26 +1,31 @@
 #!/usr/bin/env node
 /**
- * CO₂ storage in the North Sea countries, as a supplementary layer: public/data/extra/storage/<region>.geojson +
- * index.json. Areas with a stage (Storing, Permitted, Exploring), who runs them, and monthly injection where published.
+ * CO₂ storage, as a supplementary layer: public/data/extra/storage/<region>.geojson + index.json. In the North Sea countries
+ * areas with a stage (Storing, Permitted, Exploring), who runs them, and monthly injection where published; in the rest of
+ * the world a marker per project of the oil and gas industry (Storing, Oil recovery) with yearly tonnes.
  *
  *   Norway       Sodir DataService: storage licences (layer 3300) and monthly injection (table 9001) – NLOD 2.0
  *   UK           NSTA: carbon storage licences and permitted sites – OGL v3
  *   Netherlands  NLOG licence service, product CO2 – no licence stated
  *   Denmark      Danish Energy Agency: a map file per licence on its CO₂ storage page – no licence stated
+ *   the rest     London Register of Subsurface CO₂ Storage (Imperial College London), a SQLite file on Zenodo – CC BY 4.0;
+ *                scripts/storageProjects.mjs says which projects belong here, and where they are
  *   by hand      scripts/storageSites.mjs: sites and names the maps leave out
  *
- * Each country is read on its own: one that fails keeps its last published areas and is reported (index.json
+ * Each country, and the register, is read on its own: one that fails keeps its last published areas and is reported (index.json
  * `problems` → manifest → `node scripts/build.mjs --failures`).
  *
  * Usage: node scripts/fetch-storage.mjs   (normally via scripts/build.mjs storage)
  */
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { arcgisQuery, dataDir, fc, getJson, makeLog, runIfMain, writer } from './lib.mjs';
+import { arcgisQuery, dataDir, fc, fetchRetry, getJson, makeLog, runIfMain, writer } from './lib.mjs';
 import { mediaLinks, shapefiles } from './fetch-ens.mjs';
 import { readShapefile, utmToWgs84 } from './shapefile.mjs';
 import { combine, denmark, handSites, netherlands, norway, uk } from './storageCore.mjs';
+import { register } from './storageRegister.mjs';
 import { LICENCES } from './storageSites.mjs';
 
 const log = makeLog('storage');
@@ -67,6 +72,40 @@ async function readDenmark() {
   return denmark(files);
 }
 
+/** The record of all editions; Zenodo gives the newest */
+const ZENODO = 'https://zenodo.org/api/records/15147435/versions/latest';
+/** Zenodo answers 403 to a request without a User-Agent of its own */
+async function fromZenodo(url) {
+  const r = await fetchRetry(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; data build)' } });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r;
+}
+async function readRegister() {
+  const edition = await (await fromZenodo(ZENODO)).json();
+  const files = edition.files.filter((f) => /\.db$/i.test(f.key));
+  if (files.length !== 1) throw new Error(`the register's record ${edition.id} has ${files.length} database files, not one`);
+  const dir = await mkdtemp(path.join(tmpdir(), 'co2-register-'));
+  try {
+    const file = path.join(dir, 'register.db');
+    await writeFile(file, Buffer.from(await (await fromZenodo(files[0].links.self)).arrayBuffer()));
+    // loaded here: Node warns that it is experimental, which the other countries need not hear about
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const projects = /** @type {any[]} */ (db.prepare('SELECT project_id AS id, project_name AS name, country, storage_type AS type FROM project').all());
+      const figures = db.prepare(`
+        SELECT v.year, v.value_mt AS mt, v.method, r.metric_basis AS basis
+        FROM v_headline_series v LEFT JOIN raw_observation r ON r.raw_id = v.raw_id WHERE v.project_id = ?`);
+      log(`register: edition of ${edition.metadata?.publication_date}, ${projects.length} projects`);
+      return register(projects.map((p) => ({ ...p, years: figures.all(p.id) })), { url: `https://zenodo.org/records/${edition.id}` });
+    } finally {
+      db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /** The areas of the published snapshot, without those of the hand-kept list (they come from the list each time). */
 async function published() {
   if (!existsSync(PUBLISHED)) return [];
@@ -83,7 +122,7 @@ export async function build() {
   const write = writer(outDir);
   /** @type {Record<string, {features?: any[], problems?: string[], error?: Error}>} */
   const results = {};
-  for (const [country, read] of Object.entries({ NO: readNorway, UK: readUk, NL: readNetherlands, DK: readDenmark })) {
+  for (const [country, read] of Object.entries({ NO: readNorway, UK: readUk, NL: readNetherlands, DK: readDenmark, Register: readRegister })) {
     results[country] = await read().catch((error) => ({ error }));
     log(`${country}: ${results[country].error?.message ?? `${results[country].features.length} areas`}`);
   }
@@ -99,12 +138,12 @@ export async function build() {
   await writeFile(path.join(outDir, 'index.json'), JSON.stringify({
     id: 'storage',
     fetchedAt: new Date().toISOString(),
-    source: 'Sodir, NSTA, NLOG, Danish Energy Agency',
+    source: 'Sodir, NSTA, NLOG, Danish Energy Agency, London Register of Subsurface CO₂ Storage',
     regions: Object.fromEntries(Object.entries(regions).map(([r, list]) => [r, list.length])),
-    counts: { areas: features.length, storing: count('Storing'), permitted: count('Permitted'), exploring: count('Exploring') },
+    counts: { areas: features.length, storing: count('Storing'), recovering: count('Oil recovery'), permitted: count('Permitted'), exploring: count('Exploring') },
     problems,
   }, null, 1));
-  log(`${features.length} areas: ${count('Storing')} storing, ${count('Permitted')} permitted, ${count('Exploring')} exploring`);
+  log(`${features.length} areas: ${count('Storing')} storing, ${count('Oil recovery')} oil recovery, ${count('Permitted')} permitted, ${count('Exploring')} exploring`);
 }
 
 runIfMain(import.meta.url, build);
