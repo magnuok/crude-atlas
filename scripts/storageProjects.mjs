@@ -8,6 +8,8 @@
  *                         greenhouse gas reporting programme, "atlas" = the linked field or plant)
  *             from        the CO₂'s origin in plain words, after "CO₂ from"
  *             natural     a page that confirms CO₂ from natural underground deposits
+ *             says        what the latest figure measures, where the general sentence is wrong (shared/storageCore.ts measureText)
+ *             evenly      [first, last] year the register gives as measured, though its own note says it spread a total
  *             reviewed    the year someone looked at a project whose figures have stopped (asked again four years later)
  *             operator    as the register has it, or the EPA's newer list
  * LEFT_OUT  not shown, with the reason. `ended`: no figure since 2022; reported if it gets one again.
@@ -21,9 +23,10 @@ const REUSED = 'CO₂ that comes back up with the oil';
 
 export const PROJECTS = {
   // ---- storage ----------------------------------------------------------------------------------------
-  'PRJ-USA-30gas': { id: 'us-storage-30-30', country: 'US', name: '30-30 Gas Plant', operator: 'Stakeholder Midstream', at: [-102.88792, 33.05188], place: EPA, from: 'the plant’s own gas processing' },
+  // Targa bought Stakeholder Midstream, which had this plant and Campo Viejo, in January 2026
+  'PRJ-USA-30gas': { id: 'us-storage-30-30', country: 'US', name: '30-30 Gas Plant', operator: 'Targa Resources', at: [-102.88792, 33.05188], place: EPA, from: 'the plant’s own gas processing' },
   'PRJ-USA-barnett': { id: 'us-storage-barnett-rdc-1', country: 'US', name: 'Barnett RDC 1', operator: 'BKV dCarbon Ventures', at: [-97.82014, 33.18261], place: EPA, plant: field('ogim-108681', 'Bridgeport Plant'), from: 'the Bridgeport gas plant' },
-  'PRJ-USA-campo': { id: 'us-storage-campo-viejo', country: 'US', name: 'Campo Viejo Gas Plant', operator: 'Stakeholder Midstream', at: [-102.99117, 33.14992], place: EPA, from: 'the plant’s own gas processing' },
+  'PRJ-USA-campo': { id: 'us-storage-campo-viejo', country: 'US', name: 'Campo Viejo Gas Plant', operator: 'Targa Resources', at: [-102.99117, 33.14992], place: EPA, from: 'the plant’s own gas processing' },
   'PRJ-USA-darkhorse': { id: 'us-storage-dark-horse', country: 'US', name: 'Dark Horse Treating Plant', operator: 'Enterprise Products Partners', at: [-103.28747, 32.13715], place: EPA, from: 'the plant’s own gas processing' },
   'PRJ-USA-redhills': { id: 'us-storage-red-hills', country: 'US', name: 'Red Hills Gas Plant', operator: 'Targa Resources', at: [-103.52141, 32.21043], place: EPA, plant: field('ogim-108989', 'Red Hills'), from: 'the plant’s own gas processing' },
   'PRJ-USA-shutecreek': { id: 'us-storage-shute-creek', country: 'US', name: 'Shute Creek', operator: 'ExxonMobil', at: [-110.09446, 41.887], place: EPA, from: 'processing natural gas from fields in Wyoming', note: 'Only the CO₂ stored at the plant. What it sells to oil fields, Rangely among them, is not in this figure.' },
@@ -51,15 +54,15 @@ export const PROJECTS = {
   'PRJ-USA-petranova': { id: 'us-storage-west-ranch', country: 'US', name: 'West Ranch (Petra Nova)', operator: 'ENEOS Xplora', at: [-96.62646, 28.80207], place: EPA, from: `the W. A. Parish coal power plant, and ${REUSED}` },
   'PRJ-USA-rangely': { id: 'us-storage-rangely', country: 'US', name: 'Rangely', operator: 'Scout Energy Management', at: [-108.87681, 40.09751], place: EPA, field: field('us-field-rangely', 'Rangely'), from: `ExxonMobil’s Shute Creek gas plant, and ${REUSED}` },
   // the Dover 33 reef, one of ten or so in the county
-  'PRJ-USA-otsego': { id: 'us-storage-otsego', country: 'US', name: 'Otsego County', operator: 'Core Energy', at: [-84.5631, 45.0396], place: 'https://www.shalexp.com/core-energy-llc', from: `plants that clean Antrim Shale gas, and ${REUSED}`, note: 'Several small oil fields; the marker is at one of them.' },
-  // the register's figures end in 2022
-  'PRJ-CAN-weyburn': { id: 'ca-storage-weyburn', country: 'CA', name: 'Weyburn-Midale', operator: 'Whitecap Resources', at: [-103.672, 49.488], place: ATLAS, field: field('ca-field-weyburn-midale-oil-pool', 'Weyburn Midale'), from: 'the Boundary Dam coal power plant', reviewed: 2026 },
+  'PRJ-USA-otsego': { id: 'us-storage-otsego', country: 'US', name: 'Otsego County', operator: 'Core Energy', at: [-84.5631, 45.0396], place: 'https://www.shalexp.com/core-energy-llc', from: `plants that clean Antrim Shale gas, and ${REUSED}`, evenly: [2013, 2017], note: 'Several small oil fields; the marker is at one of them.' },
+  // the register's figures end in 2022, and it names only Boundary Dam; both sources: https://wcap.ca/sustainability/co2-sequestration
+  'PRJ-CAN-weyburn': { id: 'ca-storage-weyburn', country: 'CA', name: 'Weyburn-Midale', operator: 'Whitecap Resources', at: [-103.672, 49.488], place: ATLAS, field: field('ca-field-weyburn-midale-oil-pool', 'Weyburn Midale'), from: 'the Great Plains Synfuels plant in North Dakota, which makes gas from coal, and since 2014 also the Boundary Dam coal power plant', reviewed: 2026 },
   'PRJ-CAN-ACTL': { id: 'ca-storage-clive', country: 'CA', name: 'Clive', operator: 'Enhance Energy', at: [-113.403, 52.411], place: ATLAS, field: field('ca-field-clive', 'Clive'), from: 'the Sturgeon refinery and the Redwater fertilizer plant' },
   'PRJ-BRA-petrobras': { id: 'br-storage-santos-basin', country: 'BR', name: 'Santos Basin', operator: 'Petrobras', at: [-42.839, -25.398], place: ATLAS, field: field('br-field-tupi', 'Tupi'), from: 'the fields’ own oil and gas', note: 'All of Petrobras’ pre-salt fields in the basin together; the marker is at Tupi.' },
-  'PRJ-CRO-croatia': { id: 'eu-storage-ivanic-zutica', country: 'HR', name: 'Ivanić and Žutica', operator: 'INA (MOL Group)', at: [16.3947, 45.7081], place: 'https://en.wikipedia.org/wiki/Ivani%C4%87-Grad', from: 'the Molve gas plant', note: 'Two oil fields; the marker is at the town of Ivanić-Grad.' },
+  'PRJ-CRO-croatia': { id: 'eu-storage-ivanic-zutica', country: 'HR', name: 'Ivanić and Žutica', operator: 'INA (MOL Group)', at: [16.3947, 45.7081], place: 'https://en.wikipedia.org/wiki/Ivani%C4%87-Grad', from: 'the Molve gas plant', says: 'The figure is the CO₂ pumped down. INA says that about 81 % of all it has pumped down since 2014 is stored.', note: 'Two oil fields; the marker is at the town of Ivanić-Grad.' },
   'PRJ-HUN-szank': { id: 'eu-storage-szank', country: 'HU', name: 'Szank', operator: 'MOL', at: [19.667, 46.554], place: 'https://en.wikipedia.org/wiki/Szank', from: 'natural gas production at the field' },
   'PRJ-CHN-shengli': { id: 'asia-storage-shengli', country: 'CN', name: 'Shengli', operator: 'Sinopec', at: [118.52, 37.489], place: ATLAS, field: field('asia-field-shengli', 'Shengli'), from: 'making hydrogen from coal at Qilu Petrochemical' },
-  'PRJ-CHN-jilin': { id: 'asia-storage-jilin', country: 'CN', name: 'Jilin', operator: 'CNPC', at: [125.553, 43.649], place: ATLAS, field: field('asia-field-jilin', 'Jilin'), from: 'the Changling gas field' },
+  'PRJ-CHN-jilin': { id: 'asia-storage-jilin', country: 'CN', name: 'Jilin', operator: 'CNPC', at: [124.825, 45.141], place: 'https://en.wikipedia.org/wiki/Songyuan', field: field('asia-field-jilin', 'Jilin'), from: 'the Changling gas field', note: 'The marker is at the city of Songyuan, not at the wells.' },
   'PRJ-CHN-daqing-aonan': { id: 'asia-storage-daqing-aonan', country: 'CN', name: 'Daqing Aonan', operator: 'CNPC', at: [124.719, 46.837], place: ATLAS, field: field('asia-field-daqing', 'Daqing'), from: 'capture plants the source does not name' },
   'PRJ-CHN-huabei': { id: 'asia-storage-huabei', country: 'CN', name: 'Huabei', operator: 'CNPC', at: [116.03, 38.592], place: ATLAS, field: field('asia-field-huabei', 'Huabei'), from: 'Huabei Petrochemical' },
   'PRJ-CHN-liaohe': { id: 'asia-storage-liaohe', country: 'CN', name: 'Liaohe', operator: 'CNPC', at: [121.479, 41.241], place: ATLAS, field: field('asia-field-liaohe', 'Liaohe'), from: 'petrochemical plants and other industry' },
@@ -68,8 +71,8 @@ export const PROJECTS = {
   'PRJ-CHN-karamay': { id: 'asia-storage-karamay', country: 'CN', name: 'Karamay Dunhua', operator: 'Xinjiang Dunhua Oil Technology', at: [84.8892, 45.5799], place: 'https://en.wikipedia.org/wiki/Karamay', from: 'the methanol plant of Karamay Petrochemical', note: 'The marker is at the city of Karamay, not at the wells.' },
   'PRJ-CHN-yanchang': { id: 'asia-storage-yanchang', country: 'CN', name: 'Yanchang', operator: 'Shaanxi Yanchang Petroleum', at: [108.9128, 37.4231], place: 'https://www.geos.ed.ac.uk/sccs/project-info/605', from: 'coal chemical plants in Shaanxi' },
   // the end of the atlas's Haradh–Uthmaniya pipeline
-  'PRJ-SAU-uthmaniyah': { id: 'me-storage-uthmaniyah', country: 'SA', name: '‘Uthmaniyah', operator: 'Saudi Aramco', at: [49.313, 25.179], place: ATLAS, field: field('me-field-ghawar', 'Ghawar'), from: 'the Hawiyah gas plant' },
-  'PRJ-UAE-adnoc': { id: 'me-storage-al-reyadah', country: 'AE', name: 'Al Reyadah', operator: 'ADNOC', at: [54.333, 24.061], place: ATLAS, field: field('me-field-rumaitha', 'Rumaitha'), from: 'the Emirates Steel plant in Abu Dhabi', note: 'Pumped into the Rumaitha and Bab fields; the marker is at Rumaitha.' },
+  'PRJ-SAU-uthmaniyah': { id: 'me-storage-uthmaniyah', country: 'SA', name: '‘Uthmaniyah', operator: 'Saudi Aramco', at: [49.313, 25.179], place: ATLAS, field: field('me-field-ghawar', 'Ghawar'), from: 'the Hawiyah gas plant', says: 'The page the register names for this figure gives no tonnes, so read it as a rough size.' },
+  'PRJ-UAE-adnoc': { id: 'me-storage-al-reyadah', country: 'AE', name: 'Al Reyadah', operator: 'ADNOC', at: [54.333, 24.061], place: ATLAS, field: field('me-field-rumaitha', 'Rumaitha'), from: 'the Emirates Steel plant in Abu Dhabi', says: 'The figure is what the plant can capture in a year, not what was pumped down.', note: 'Pumped into the Rumaitha and Bab fields; the marker is at Rumaitha.' },
 };
 
 const ETHANOL = 'CO₂ from an ethanol plant, not into an oil or gas field';

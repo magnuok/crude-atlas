@@ -11,13 +11,27 @@ import { LEFT_OUT, PROJECTS } from './storageProjects.mjs';
 export const REGISTER_CREDIT = 'London Register of Subsurface CO₂ Storage';
 
 const STAGE = { 'Geological Storage': 'Storing', 'Geological Storage with Oil Recovery': 'Oil recovery' };
-/** What a figure measures. The register leaves it empty for pure storage: what went down stays. */
+/** What a figure measures. Left empty it says nothing, except for pure storage: what went down stays. */
 const MEASURE = { net_stored: 'net', program_net: 'net', gross_injected: 'gross', co2_received: 'gross' };
-const measureOf = (y) => (y.basis == null ? 'net' : MEASURE[y.basis] ?? 'unknown');
+const measureOf = (y, stage) => (y.basis == null && stage === 'Storing' ? 'net' : MEASURE[y.basis] ?? 'unknown');
 /** A project's latest figure may be this many years old before someone should look at it */
 const MAX_AGE = 4;
 /** Projects without a figure since then are not shown (docs/superpowers/specs/2026-12-24-world-co2-storage-design.md) */
 const ACTIVE_FROM = 2022;
+/** The same figure this many years in a row is a capacity or a yearly size, not a measurement of each year */
+const REPEATED = 3;
+/** The years whose figure is one of a row of equal ones (a total spread evenly is not meant: that adds up) */
+function repeatedYears(years) {
+  const out = [];
+  let run = [];
+  for (const y of [...years, null]) {
+    const before = run.at(-1);
+    if (before && y && y.mt === before.mt && y.year === before.year + 1) { run.push(y); continue; }
+    if (run.length >= REPEATED && run[0].mt > 0) out.push(...run.map((r) => r.year));
+    run = y ? [y] : [];
+  }
+  return out;
+}
 const round = (v) => Math.round(v * 1e6) / 1e6;
 
 /**
@@ -49,17 +63,21 @@ export function register(rows, { url, today = new Date().toISOString() }) {
 
     const by = new Map(years.map((y) => [y.year, round(y.mt)]));
     const from = years[0].year;
-    const spread = years.filter((y) => y.method === 'cumulative_distributed').map((y) => y.year);
-    const { place, from: origin, reviewed, at, ...shown } = p;
+    const { place, from: origin, reviewed, at, evenly = [], ...shown } = p;
+    const isSpread = (y) => y.method === 'cumulative_distributed' || (y.year >= evenly[0] && y.year <= evenly[1]);
+    const spread = years.filter(isSpread).map((y) => y.year);
+    const repeated = repeatedYears(years.filter((y) => !isSpread(y)));
+    const typical = repeated.includes(last.year);
     features.push(feature({ type: 'Point', coordinates: at }, {
       kind: 'storage', stage, ...shown, at, origin,
       latest: round(last.mt), year: last.year,
       since: String((years.find((y) => y.mt > 0) ?? last).year),
-      total: round(years.reduce((sum, y) => sum + y.mt, 0)),
+      ...(typical ? { typical } : { total: round(years.reduce((sum, y) => sum + y.mt, 0)) }),
       years: { from, mt: Array.from({ length: last.year - from + 1 }, (_, i) => by.get(from + i) ?? null) },
       ...(spread.length ? { spread } : {}),
-      measure: measureOf(last),
-      ...(years.some((y) => y.mt > 0 && measureOf(y) !== measureOf(last)) ? { mixed: true } : {}),
+      ...(repeated.length ? { repeated } : {}),
+      measure: measureOf(last, stage),
+      ...(years.some((y) => y.mt > 0 && measureOf(y, stage) !== measureOf(last, stage)) ? { mixed: true } : {}),
       url, credit: REGISTER_CREDIT,
     }));
   }

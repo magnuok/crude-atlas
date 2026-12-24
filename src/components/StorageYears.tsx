@@ -1,7 +1,7 @@
 import Charts from './Charts';
 import { ESTIMATE_OPACITY } from '../map/emissionCircle.ts';
 import { co2Rows, co2Text, co2Unit } from '../../shared/siteEmissionsCore.ts';
-import { STORAGE_COLOR, measureText, spreadText, yearsTitle } from '../../shared/storageCore.ts';
+import { STORAGE_COLOR, measureText, missingText, repeatedText, spreadText, yearsTitle } from '../../shared/storageCore.ts';
 
 /** A project of the London Register (scripts/storageRegister.mjs), as the fact box gets it */
 export interface StorageProject {
@@ -14,6 +14,12 @@ export interface StorageProject {
   years: { from: number; mt: (number | null)[] };
   /** years that are a published total spread evenly */
   spread?: number[];
+  /** years with a figure the register repeats, not measured each year */
+  repeated?: number[];
+  /** the latest figure is such a one: there is no total */
+  typical?: boolean;
+  /** what the figure measures, in the project's own words */
+  says?: string;
   measure?: string;
   mixed?: boolean;
   natural?: string;
@@ -24,17 +30,18 @@ export default function StorageYears({ p }: { p: StorageProject }) {
   const { from, mt } = p.years;
   const unit = co2Unit(mt);
   const spread = new Set(p.spread);
+  const repeated = new Set(p.repeated);
   const rows = co2Rows({ from, vols: mt, year: p.year }).map((r) => ({
-    ...r, v: r.v == null ? null : unit === 'kt' ? r.v * 1000 : r.v, spread: spread.has(Number(r.year)),
+    ...r, v: r.v == null ? null : unit === 'kt' ? r.v * 1000 : r.v, faint: spread.has(Number(r.year)) ? 'CO₂, from a total' : repeated.has(Number(r.year)) ? 'CO₂, not measured that year' : null,
   }));
   const measures = measureText(p);
-  const spreadOver = spreadText(p.spread);
+  const about = [missingText(p), spreadText(p.spread), repeatedText(p.repeated)].filter(Boolean).join(' ');
   return (
     <>
       <div className="tiles">
         <div className="tile big">
           <div className="tile-v">{co2Text(p.latest)}</div>
-          <div className="tile-l">CO₂ in {p.year}</div>
+          <div className="tile-l">CO₂ {p.typical ? 'a year' : `in ${p.year}`}</div>
         </div>
         {p.total != null && p.since !== String(p.year) && (
           <div className="tile">
@@ -53,9 +60,9 @@ export default function StorageYears({ p }: { p: StorageProject }) {
                   <BarChart data={rows} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
                     <XAxis dataKey="year" tick={{ fontSize: 10 }} interval="equidistantPreserveStart" minTickGap={12} />
                     <YAxis tick={{ fontSize: 10 }} unit={` ${unit}`} width={64} />
-                    <Tooltip formatter={(v: number, _name: unknown, item: { payload?: { spread?: boolean } }) => [co2Text(unit === 'kt' ? v / 1000 : v), item.payload?.spread ? 'CO₂, from a total' : 'CO₂']} />
+                    <Tooltip formatter={(v: number, _name: unknown, item: { payload?: { faint?: string | null } }) => [co2Text(unit === 'kt' ? v / 1000 : v), item.payload?.faint ?? 'CO₂']} />
                     <Bar dataKey="v" fill={STORAGE_COLOR} radius={[3, 3, 0, 0]}>
-                      {rows.map((r) => <Cell key={r.year} fillOpacity={r.spread ? ESTIMATE_OPACITY : 1} />)}
+                      {rows.map((r) => <Cell key={r.year} fillOpacity={r.faint ? ESTIMATE_OPACITY : 1} />)}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -64,7 +71,7 @@ export default function StorageYears({ p }: { p: StorageProject }) {
           </div>
         </>
       )}
-      {spreadOver && <p className="small muted">{spreadOver}</p>}
+      {about && <p className="small muted">{about}</p>}
       {p.stage === 'Oil recovery' && <p className="small">CO₂ is pumped into the field to get more oil out. {measures}</p>}
       {p.natural && (
         <p className="small">

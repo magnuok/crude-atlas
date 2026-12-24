@@ -37,6 +37,8 @@ export interface StorageSite {
   /** Mt in `year`, the latest year with a figure (yearly figures) */
   latest?: number;
   year?: number;
+  /** `latest` is a figure repeated year after year, not that year's */
+  typical?: boolean;
   lon: number;
   lat: number;
 }
@@ -68,7 +70,7 @@ export function storageInView(points: Point[], { inView, country, countries = []
     sites.push({
       id, name: String(p.name ?? ''), region: p.region ? String(p.region) : null, country: p.country ? String(p.country) : null, stage: p.stage,
       ...(p.stored != null ? { stored: Number(p.stored) } : {}), ...(p.since ? { since: String(p.since) } : {}),
-      ...(p.latest != null ? { latest: Number(p.latest), year: Number(p.year) } : {}), lon, lat,
+      ...(p.latest != null ? { latest: Number(p.latest), year: Number(p.year) } : {}), ...(p.typical ? { typical: true } : {}), lon, lat,
     });
   }
   sites.sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || amount(b) - amount(a) || a.name.localeCompare(b.name));
@@ -88,9 +90,9 @@ export function longDate(v: unknown): string | null {
 /** "2025-08" → "Aug 2025" */
 const shortMonth = (v: unknown) => longDate(v)?.replace(/([A-Z][a-z]{2})[a-z]+/, '$1') ?? '';
 
-/** "1.3 Mt in 2024", "252,304 t since Aug 2025" (`short`: "252 kt"), or only "since 1996" where no tonnes are published. */
-export function storedText(p: { stored?: unknown; since?: unknown; latest?: unknown; year?: unknown }, short = false): string {
-  if (p.latest != null && p.year) return `${co2Text(Number(p.latest))} in ${p.year}`;
+/** "1.3 Mt in 2024", "800 kt a year" (a repeated figure), "252,304 t since Aug 2025" (`short`: "252 kt"), or only "since 1996" where no tonnes are published. */
+export function storedText(p: { stored?: unknown; since?: unknown; latest?: unknown; year?: unknown; typical?: unknown }, short = false): string {
+  if (p.latest != null && p.year) return `${co2Text(Number(p.latest))} ${p.typical ? 'a year' : `in ${p.year}`}`;
   const tonnes = Number(p.stored) > 0 ? (short ? co2Text(Number(p.stored) / 1e6) : `${Number(p.stored).toLocaleString('en')} t`) : '';
   return [tonnes, p.since ? `since ${shortMonth(p.since)}` : ''].filter(Boolean).join(' ');
 }
@@ -112,24 +114,23 @@ export function storageTitle(p: { name?: unknown; licence?: unknown }): string {
 }
 
 /** What a figure of oil recovery measures, in words (scripts/storageRegister.mjs). Storage has none: what goes down stays. */
-export function measureText(p: { stage?: unknown; measure?: unknown; mixed?: unknown }): string | null {
+export function measureText(p: { stage?: unknown; measure?: unknown; mixed?: unknown; says?: unknown; typical?: unknown }): string | null {
   if (p.stage !== 'Oil recovery') return null;
-  const text = p.measure === 'net' ? 'The figure is the CO₂ that stayed underground.'
+  const text = p.says ? String(p.says) : p.measure === 'net' ? 'The figure is the CO₂ that stayed underground.'
     : p.measure === 'gross' ? 'The figure is the CO₂ pumped down. The source does not say how much came back up with the oil.'
       : 'The source does not say whether all of it stayed underground.';
-  return p.mixed ? `${text} Some earlier years measure something else, so the total is a mix.` : text;
+  return p.mixed ? `${text} Some earlier years measure something else${p.typical ? '' : ', so the total is a mix'}.` : text;
 }
 
 /** The heading of the yearly chart: what its bars are, where they are all the same thing */
-export function yearsTitle(p: { stage?: unknown; measure?: unknown; mixed?: unknown }): string {
+export function yearsTitle(p: { stage?: unknown; measure?: unknown; mixed?: unknown; typical?: unknown }): string {
   if (p.stage !== 'Oil recovery') return 'Stored';
-  if (p.mixed) return 'Every year';
+  if (p.mixed || p.typical) return 'Every year';
   return p.measure === 'net' ? 'Stayed underground' : p.measure === 'gross' ? 'Pumped into the field' : 'Every year';
 }
 
-/** Which years are a published total spread evenly, or null: "The years 2016–2019 and 2021 are …" */
-export function spreadText(years: number[] | undefined): string | null {
-  if (!years?.length) return null;
+/** "2016–2019, 2021 and 2024–2025" */
+function yearList(years: number[]): string {
   const runs: [number, number][] = [];
   for (const y of years) {
     const run = runs.at(-1);
@@ -137,6 +138,23 @@ export function spreadText(years: number[] | undefined): string | null {
     else runs.push([y, y]);
   }
   const names = runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`));
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+}
+
+/** Which years are a published total spread evenly, or null: "The years 2016–2019 and 2021 are …" */
+export function spreadText(years: number[] | undefined): string | null {
+  if (!years?.length) return null;
+  const list = yearList(years);
   return years.length > 1 ? `The years ${list} are worked out from published totals, spread evenly between them.` : `The year ${list} is worked out from published totals.`;
+}
+
+/** Which years have a figure the register repeats: a capacity or a yearly size (scripts/storageRegister.mjs) */
+export function repeatedText(years: number[] | undefined): string | null {
+  return years?.length ? `For the years ${yearList(years)} the register repeats a figure year after year. It was not measured each year.` : null;
+}
+
+/** Which years between the first and the last have no figure */
+export function missingText(p: { years: { from: number; mt: (number | null)[] }; total?: number }): string | null {
+  const gaps = p.years.mt.flatMap((mt, i) => (mt == null ? [p.years.from + i] : []));
+  return gaps.length ? `There are no figures for ${yearList(gaps)}${p.total == null ? '' : '; the total leaves them out'}.` : null;
 }

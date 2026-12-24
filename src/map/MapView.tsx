@@ -1043,7 +1043,7 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
   else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
   else if (p.kind === 'emission') sub = emissionHover(p);
   else if (p.kind === 'pipeline') sub += ` · ${mediumLabel(String(p.medium ?? ''))} ${p.dimension ? `${p.dimension}"` : ''}`;
-  else if (p.kind === 'storage') sub += ` · ${String(p.stage ?? '').toLowerCase()}${p.latest != null ? `, ${storedText({ latest: p.latest, year: p.year })}` : ''}`;
+  else if (p.kind === 'storage') sub += ` · ${String(p.stage ?? '').toLowerCase()}${p.latest != null ? `, ${storedText({ latest: p.latest, year: p.year, typical: p.typical })}` : ''}`;
   else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;
   return { name: niceName(p.name), sub };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LIST_LIMIT, STORAGE_COLOR, longDate, measureText, spreadText, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText, yearsTitle } from '../shared/storageCore.ts';
+import { LIST_LIMIT, STORAGE_COLOR, longDate, measureText, missingText, repeatedText, spreadText, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText, yearsTitle } from '../shared/storageCore.ts';
 import { OWN_CREDITS } from '../src/lib/creditsCore.ts';
 import { niceName } from '../shared/names.ts';
 import { INTERACTIVE_LAYERS, firstPick } from '../src/map/pickCore.ts';
@@ -235,4 +235,31 @@ test('a link preview tells oil recovery from storage, and gives the figure', () 
   assert.deepEqual(d.card, { kicker: 'Oil recovery with CO₂ · United States', name: 'Denver Unit', line: '6.8 Mt in 2024 · Occidental' });
   const g = describeFeature(null, { ...p, name: 'Gorgon', country: 'AU', stage: 'Storing', operator: 'Chevron', latest: 1.33 });
   assert.match(g.description, /^CO₂ storage site in Australia\. Operated by Chevron\. 1\.3 Mt of CO₂ in 2024\./);
+});
+
+test('a figure repeated year after year is given as a yearly size, not as one year’s figure', () => {
+  assert.equal(storedText({ latest: 0.8, year: 2024, typical: true }), '800 kt a year');
+  assert.equal(repeatedText([2013, 2014, 2015]), 'For the years 2013–2015 the register repeats a figure year after year. It was not measured each year.');
+  assert.equal(repeatedText(undefined), null);
+  assert.equal(yearsTitle({ stage: 'Oil recovery', measure: 'gross', typical: true }), 'Every year');
+  const p = { id: 'a', name: 'A', stage: 'Oil recovery', latest: 0.8, year: 2024, typical: true };
+  const { sites } = storageInView([{ geometry: { type: 'Point', coordinates: [54, 24] }, properties: p }], { inView: () => true, country: null });
+  assert.equal(storedText(sites[0], true), '800 kt a year');
+});
+
+test('a link preview gives a repeated figure as a yearly size too', () => {
+  const d = describeFeature(['me-storage-al-reyadah', 'Al Reyadah', 'storage', 'me', [54, 24, 55, 25], 'AE', 'Oil recovery', 0, 'storage', ''], { kind: 'storage', stage: 'Oil recovery', latest: 0.8, year: 2024, typical: true });
+  assert.match(d.description, /800 kt of CO₂ a year\./);
+  assert.match(d.card.line, /^800 kt a year/);
+});
+
+test('years without a figure are named, and that the total leaves them out', () => {
+  assert.equal(missingText({ years: { from: 2010, mt: [1, 1, null, null, 2] }, total: 4 }), 'There are no figures for 2012–2013; the total leaves them out.');
+  assert.equal(missingText({ years: { from: 2010, mt: [1, null, 2] } }), 'There are no figures for 2011.');
+  assert.equal(missingText({ years: { from: 2010, mt: [1, 1] }, total: 2 }), null);
+});
+
+test('a project’s own words on its figure go before the general ones', () => {
+  assert.equal(measureText({ stage: 'Oil recovery', measure: 'gross', says: 'INA says so.' }), 'INA says so.');
+  assert.equal(measureText({ stage: 'Oil recovery', measure: 'unknown', mixed: true, typical: true }), 'The source does not say whether all of it stayed underground. Some earlier years measure something else.', 'there is no total to mix');
 });

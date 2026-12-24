@@ -163,16 +163,17 @@ export function describeFeature(row, p = null) {
     : stage === 'Exploring' ? 'CO₂ exploration area' : stage === 'Oil recovery' ? 'oil recovery with CO₂' : label;
   // a yearly figure of CO₂ storage, and with it no need to say that it is storing
   const stored = kind === 'storage' && p?.latest != null && p.year ? co2Text(Number(p.latest)) : '';
+  const when = p?.typical ? 'a year' : `in ${p?.year}`;
   const about = stored || stage === 'Oil recovery' ? '' : sub;
   const parts = [`${sentence(what)}${country ? ` ${inCountry(code)}` : ''}${about ? ` – ${kind === 'storage' ? lower(about) : fixCase(about)}` : ''}.`];
   if (p?.operator) parts.push(`Operated by ${operatorName(p.operator)}.`);
-  if (stored) parts.push(`${stored} of CO₂ in ${p.year}.`);
+  if (stored) parts.push(`${stored} of CO₂ ${when}.`);
   const start = p?.startup ?? p?.startYear;
   if (start) parts.push(`Start-up ${String(start).slice(0, 4)}.`);
   if (p?.belongsTo) parts.push(`Part of ${niceName(p.belongsTo)}.`);
   // "Flaring – Sleipner Ost" says what it is already
   const said = name.toLowerCase().includes(what.split(' ')[0].replace('gas', 'flaring'));
-  const line = [stored ? `${stored} in ${p.year}` : about ? fixCase(about) : '', p?.operator ? operatorName(p.operator) : '', start ? `start-up ${String(start).slice(0, 4)}` : ''].filter(Boolean).join(' · ');
+  const line = [stored ? `${stored} ${when}` : about ? fixCase(about) : '', p?.operator ? operatorName(p.operator) : '', start ? `start-up ${String(start).slice(0, 4)}` : ''].filter(Boolean).join(' · ');
   return { title: `${name}${said ? '' : ` – ${what}`}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}`, card: { kicker: [sentence(what), country].filter(Boolean).join(' · '), name, line } };
 }
 

@@ -275,7 +275,7 @@ const DENSITY_SKIP = new Set(['landfall', 'wind', 'other']);
 /** Properties used by src/map/layers.ts (styles, filters) and MapView (hover) – everything else stays in the lookup. */
 const TILE_PROPS = new Set([
   'id', 'kind', 'name', 'region', 'src', 'sup', 'category', 'processing', 'active', 'startup', 'status', 'hc', 'oe12', 'areaKm2',
-  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'reported', 'year', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid', 'same', 'stage', 'stored', 'since',
+  'cap', 'n', 'top', 'bb', 'host', 'discoveryYear', 'startYear', 'fieldNpdid', 'phase', 'medium', 'dimension', 'label', 'latest', 'reported', 'year', 'from', 'vols', 'type', 'content', 'operator', 'country', 'basin', 'sub', 'opg', 'fid', 'same', 'stage', 'stored', 'since', 'typical',
 ]);
 
 /**

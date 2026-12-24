@@ -67,7 +67,8 @@ test('years spread evenly from a published total are named', () => {
 test('what a figure measures: stayed underground, pumped down, or not said', () => {
   const measure = (basis) => read(row('PRJ-CHN-jilin', [year(2024, 0.4, basis)], { type: EOR })).one.measure;
   assert.deepEqual(['net_stored', 'program_net', 'gross_injected', 'co2_received', 'not_stated'].map(measure), ['net', 'net', 'gross', 'gross', 'unknown']);
-  assert.equal(measure(null), 'net', 'the register leaves it empty for pure storage');
+  assert.equal(measure(null), 'unknown', 'empty says nothing about oil recovery');
+  assert.equal(read(row('PRJ-AUS-gorgon', [year(2024, 1.3)])).one.measure, 'net', 'the register leaves it empty for pure storage');
   assert.equal(measure('something new'), 'unknown');
 });
 
@@ -127,4 +128,28 @@ test('the register fails: its projects stay as last published, and a regulator i
   }, previous);
   assert.deepEqual(features.map((f) => f.properties.id), ['eu-storage-y', 'uk-storage-z', 'eu-storage-ravenna', 'uk-storage-reg']);
   assert.match(problems[0], /^Register: HTTP 503 \(keeps its last published areas\)/);
+});
+
+test('a figure repeated three years or more is not a measurement of each year', () => {
+  const eor = (id, ...years) => read(row(id, years, { type: EOR })).one;
+  const plant = eor('PRJ-UAE-adnoc', year(2022, 0.8, 'co2_received'), year(2023, 0.8, 'co2_received'), year(2024, 0.8, 'co2_received'));
+  assert.deepEqual([plant.repeated, plant.typical, plant.total], [[2022, 2023, 2024], true, undefined], 'nothing to add up');
+  const later = eor('PRJ-CHN-xinjiang', year(2021, 0.03), year(2022, 0.03), year(2023, 0.03), year(2025, 1));
+  assert.deepEqual([later.repeated, later.typical, later.total], [[2021, 2022, 2023], undefined, 1.09]);
+  assert.equal(eor('PRJ-CHN-xinjiang', year(2022, 0.03), year(2023, 0.03), year(2024, 0.05)).repeated, undefined, 'twice can be chance');
+  assert.equal(eor('PRJ-CHN-xinjiang', year(2021, 0.03), year(2022, 0.03), year(2024, 0.03)).repeated, undefined, 'not in a row');
+  assert.equal(eor('PRJ-USA-petranova', year(2021, 0), year(2022, 0), year(2023, 0), year(2024, 0.4)).repeated, undefined, 'nothing pumped is a figure');
+  const shared = (y) => year(y, 0.4, 'net_stored', 'cumulative_distributed');
+  assert.deepEqual([eor('PRJ-CHN-jilin', shared(2022), shared(2023), shared(2024))].map((p) => [p.repeated, p.spread.length, p.total]), [[undefined, 3, 1.2]], 'a total spread evenly is a real total');
+});
+
+test('Otsego’s first five years are a total the register spread evenly, by its own note', () => {
+  const { one } = read(row('PRJ-USA-otsego', [2013, 2014, 2015, 2016, 2017, 2018].map((y) => year(y, y < 2018 ? 0.3277384 : 0.31, 'gross_injected')), { type: EOR }));
+  assert.deepEqual([one.spread, one.repeated], [[2013, 2014, 2015, 2016, 2017], undefined]);
+});
+
+test('what the list knows better than the register', () => {
+  assert.match(PROJECTS['PRJ-CAN-weyburn'].from, /Great Plains Synfuels/, 'the source since 2000; the register names only the one since 2014');
+  assert.match(PROJECTS['PRJ-CRO-croatia'].says, /81 %/);
+  assert.match(PROJECTS['PRJ-UAE-adnoc'].says, /can capture/);
 });
