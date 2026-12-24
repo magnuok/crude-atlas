@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LIST_LIMIT, STORAGE_COLOR, longDate, measureText, missingText, repeatedText, spreadText, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storedText, yearsTitle } from '../shared/storageCore.ts';
+import { LIST_LIMIT, STORAGE_COLOR, longDate, measureText, missingText, repeatedText, spreadText, storageAlso, storageInView, storageMonths, storagePoint, storageTitle, storageWhat, storedText, yearsTitle } from '../shared/storageCore.ts';
 import { OWN_CREDITS } from '../src/lib/creditsCore.ts';
 import { niceName } from '../shared/names.ts';
 import { INTERACTIVE_LAYERS, firstPick } from '../src/map/pickCore.ts';
@@ -262,4 +262,8 @@ test('years without a figure are named, and that the total leaves them out', () 
 test('a project’s own words on its figure go before the general ones', () => {
   assert.equal(measureText({ stage: 'Oil recovery', measure: 'gross', says: 'INA says so.' }), 'INA says so.');
   assert.equal(measureText({ stage: 'Oil recovery', measure: 'unknown', mixed: true, typical: true }), 'The source does not say whether all of it stayed underground. Some earlier years measure something else.', 'there is no total to mix');
+});
+
+test('Save and Share call each kind by its own name', () => {
+  assert.deepEqual(['Storing', 'Permitted', 'Oil recovery', 'Exploring'].map((stage) => storageWhat({ stage })), ['CO₂ storage site', 'CO₂ storage site', 'oil recovery project', 'CO₂ exploration area']);
 });

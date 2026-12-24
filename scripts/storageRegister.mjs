@@ -47,7 +47,9 @@ export function register(rows, { url, today = new Date().toISOString() }) {
   for (const { id, name, country, type, years: all } of rows) {
     // Norway has its regulator's own data (scripts/storageCore.mjs)
     if (country === 'Norway') continue;
-    const years = all.filter((y) => Number.isFinite(y.mt)).sort((a, b) => a.year - b.year);
+    // the last of two figures for a year; none below zero
+    const by = new Map(all.filter((y) => Number.isFinite(y.mt) && y.mt >= 0).map((y) => [y.year, { ...y, mt: round(y.mt) }]));
+    const years = [...by.values()].sort((a, b) => a.year - b.year);
     const last = years.at(-1);
     const p = PROJECTS[id];
     if (!p) {
@@ -61,7 +63,12 @@ export function register(rows, { url, today = new Date().toISOString() }) {
     if (!last) { problems.push(`${p.name} (${id}) has no figure`); continue; }
     if (now - Math.max(last.year, p.reviewed ?? 0) > MAX_AGE) problems.push(`${p.name} (${id}) has its latest figure for ${last.year}: is it still running?`);
 
-    const by = new Map(years.map((y) => [y.year, round(y.mt)]));
+    const seen = new Set(), twice = new Set();
+    for (const y of all) { if (seen.has(y.year)) twice.add(y.year); seen.add(y.year); }
+    if (twice.size) problems.push(`${p.name} (${id}) has more than one figure for ${[...twice].join(', ')}`);
+    const below = all.filter((y) => y.mt < 0).map((y) => y.year);
+    if (below.length) problems.push(`${p.name} (${id}) has a negative figure for ${below.join(', ')}`);
+
     const from = years[0].year;
     const { place, from: origin, reviewed, at, evenly = [], ...shown } = p;
     const isSpread = (y) => y.method === 'cumulative_distributed' || (y.year >= evenly[0] && y.year <= evenly[1]);
@@ -73,7 +80,7 @@ export function register(rows, { url, today = new Date().toISOString() }) {
       latest: round(last.mt), year: last.year,
       since: String((years.find((y) => y.mt > 0) ?? last).year),
       ...(typical ? { typical } : { total: round(years.reduce((sum, y) => sum + y.mt, 0)) }),
-      years: { from, mt: Array.from({ length: last.year - from + 1 }, (_, i) => by.get(from + i) ?? null) },
+      years: { from, mt: Array.from({ length: last.year - from + 1 }, (_, i) => by.get(from + i)?.mt ?? null) },
       ...(spread.length ? { spread } : {}),
       ...(repeated.length ? { repeated } : {}),
       measure: measureOf(last, stage),

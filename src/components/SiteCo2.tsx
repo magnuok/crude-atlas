@@ -1,4 +1,5 @@
 import Charts from './Charts';
+import ChartTable from './ChartTable';
 import RowButton from './RowButton';
 import { EMISSION_COLOR } from '../config/colors';
 import { ESTIMATE_OPACITY } from '../map/emissionCircle.ts';
@@ -60,8 +61,9 @@ export function SiteCo2Full({ site, named = false }: { site: SiteEmission; named
           </div>
         )}
       </div>
+      {rows.length > 1 && <ChartTable caption="CO₂ emitted a year" rows={rows.map((r) => [String(r.year), r.v == null ? 'no figure' : `${co2Text(unit === 'kt' ? r.v / 1000 : r.v)}${r.estimated ? ', estimate' : ''}`])} />}
       {rows.length > 1 && (
-        <div style={{ height: 150 }}>
+        <div style={{ height: 150 }} aria-hidden="true">
           <Charts height="100%">
             {({ Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
               <ResponsiveContainer>
