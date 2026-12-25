@@ -13,6 +13,7 @@ import { Protocol } from 'pmtiles';
 import { DATA_BASE, DATA_URL } from '../config/regions';
 import { createLoader, fetchRetry } from './loadCore.ts';
 import type { BasinsFile } from '../map/basins';
+import { boxGeometry } from '../map/markerCore.ts';
 
 export interface TileIndex {
   version: string;
@@ -75,12 +76,7 @@ export function loadLookup(index: TileIndex, region: string, wells = false): Pro
 
 /** A lookup record as a GeoJSON feature whose geometry is its bounding box (enough for fly-to). */
 export function lookupFeature({ p, b }: LookupRecord): GeoJSON.Feature {
-  const [w, s, e, n] = b;
-  const geometry: GeoJSON.Geometry =
-    w === e && s === n
-      ? { type: 'Point', coordinates: [w, s] }
-      : { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] };
-  return { type: 'Feature', geometry, properties: p };
+  return { type: 'Feature', geometry: boxGeometry(b), properties: p };
 }
 
 /** The big producing basins with their summed production (tiles/lookup/basins.json, a few kB). Null for data built before basins existed. */

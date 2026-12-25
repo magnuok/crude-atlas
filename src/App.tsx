@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import MapView from './map/MapView';
+import { hasPosition } from './map/markerCore.ts';
+import type { Marked } from './map/selectionMarker';
 import { clusteredView } from './map/layers';
 import { isOn, resolveLayers, setToggle } from '../shared/lensCore.ts';
 import LayerControl from './components/LayerControl';
@@ -77,7 +79,7 @@ import { useSearchIndex } from './app/useSearchIndex';
 import { useTimeline } from './app/useTimeline';
 import { useTour } from './app/useTour';
 import { useUrlState } from './app/useUrlState';
-import { storageWhat } from '../shared/storageCore.ts';
+import { storageTitle, storageWhat } from '../shared/storageCore.ts';
 
 /** Panel shown over the current tab – on phones – the map layers. */
 type Overlay = 'layers';
@@ -376,12 +378,13 @@ export default function App() {
   /**
    * A lens chip, or History in the rail: the map's layers and the Explore panel switch together. A company or country in focus stays –
    * the timeline shows the past instead. Energy & trade and History are about countries: they start from the world.
+   * A selected object stays open and marked on the map too; the chip that is on already closes it, back to the lens's own panel.
    */
   const setLens = useCallback((next: Lens) => {
     setLayers((l) => (l.lens === next ? l : { ...l, lens: next }));
     setTab('explore');
     setOverlay(null);
-    setSelectedId(null);
+    if (next === lens || next === 'history') setSelectedId(null);
     setPanelOpenDesktop(true);
     if (next === 'history') {
       setCompanyId(null);
@@ -792,6 +795,26 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
 
+  /** what the map keeps a marker on, however far it is zoomed out */
+  const markedBox = selectedId ? index.current.get(selectedId)?.geometry : undefined;
+  const markedKind = selected?.kind;
+  const markedName = !selected ? '' : selected.kind === 'storage' ? storageTitle(selected) : niceName(selected.name);
+  const marked = useMemo<Marked | null>(
+    () => (selectedId && markedKind ? { id: selectedId, kind: markedKind, name: markedName, box: markedBox ? bbox(markedBox) : null } : null),
+    [selectedId, markedKind, markedName, markedBox],
+  );
+  /** Back to the selected object: from its marker on the map, or "Show on map" in its fact box. */
+  const showSelected = () => {
+    if (!marked) return;
+    const ship = vesselMmsi != null ? ais.data?.vessels.find((v) => v.m === vesselMmsi) : undefined;
+    if (full) closeFull();
+    if (ship) {
+      const [lon, lat] = estimatePosition(ship, Date.now() / 1000);
+      limitSheet('half');
+      setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 });
+    } else pick(marked.id);
+  };
+
   // a refinery's former id in a saved or shared link: on to the site that took its place
   const movedTo = selected?.movedTo;
   useEffect(() => {
@@ -917,6 +940,8 @@ export default function App() {
         basins={basins}
         layers={mapLayers}
         selectedId={selectedId}
+        marked={marked}
+        onShowMarked={showSelected}
         onSelect={select}
         onPickCountry={(code) => pickCountry(code)}
         selectedCountry={lens === 'energy' ? countryCode : null}
@@ -1050,7 +1075,7 @@ export default function App() {
               star={<span className="head-actions">{vesselStar(vesselMmsi)}{fullButton}</span>}
             />
           ) : selected ? (
-            <FeatureDetail wide={wide} emissions={emissions} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
+            <FeatureDetail wide={wide} onShow={hasPosition(marked?.box) ? showSelected : undefined} emissions={emissions} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
               <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} />

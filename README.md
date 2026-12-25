@@ -209,6 +209,9 @@ of its fields ("Permian Basin · 10.8 Mboe/d", `tiles/lookup/basins.json`, a few
 lists its largest fields; a click flies in. Per-hub bubbles, platform icons and tankers take over from zoom 4. GEM units
 that are parts of another field (company assets, development phases) are left out of these and all other production
 sums (Explore, region totals, hub bubbles, company equity) so they are not counted twice. With a filter, a company in focus or the timeline the basins step aside and every field is shown on its own.
+**The selected object stays in sight** (`src/map/selectionMarker.ts`): when it is under 28 px on the screen, not drawn at this
+zoom or filtered out, a ring with its name takes over. A click on it, or *Show on map* in the fact box, flies back. When it
+shows is decided in `src/map/markerCore.ts` (`node --test scripts/marker.test.mjs`).
 **Circle or fill.** A single field shows its circle only while the circle is larger than its outline on the screen; from
 then on the fill carries the production (stronger = more) and nothing covers the outline. Fields without an outline
 (about a third of the output: Greater Burgan, Qurna West …) keep the circle. Parts of another field (`sub`) get no

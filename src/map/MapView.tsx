@@ -9,6 +9,8 @@ import { CLUSTER_UNTIL, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOU
 import { storageInView, storedText } from '../../shared/storageCore.ts';
 import { emissionHover } from './emissionCircle.ts';
 import { INTERACTIVE_LAYERS, firstPick } from './pickCore.ts';
+import { hasPosition } from './markerCore.ts';
+import { SelectionMarker, onSelectionMarker, type Marked } from './selectionMarker';
 import { BASIN_SOURCE, BASIN_UNTIL, DETAIL_LAYERS, TERMINAL_LAYER_IDS, TERMINAL_SOURCE, basinFeatures, basinLayers, terminalFeatures, terminalLayers, type BasinFeatureProps, type BasinsFile } from './basins';
 import { BASEMAP_SOURCE, basemapStyle, fallbackStyle, glyphsUrl } from './basemap';
 import type { ExtraSource } from '../lib/extras';
@@ -25,7 +27,7 @@ import { HISTORY_INTERACTIVE, HISTORY_LAYER_IDS, HISTORY_SOURCES, buildHistoryBu
 import { EVENT_KIND_LABELS } from '../config/historyEvents';
 import type { LocateStatus, UserLocation } from '../lib/nearby';
 import { VESSEL_INTERACTIVE, VESSEL_LAYER_IDS, VESSEL_SOURCES, addVesselIcons, buildTrackData, buildVesselData, buildVesselLayers, type VesselFeatureProps } from './vessels';
-import { VESSEL_LABELS, loadTracks, type TracksFile, type VesselsFile } from '../lib/ais';
+import { VESSEL_LABELS, estimatePosition, loadTracks, type TracksFile, type VesselsFile } from '../lib/ais';
 
 /** Timeline state mirrored to the map while the History tab is open */
 export interface MapHistory {
@@ -54,6 +56,10 @@ interface Props {
   basins?: BasinsFile | null;
   layers: LayerState;
   selectedId: string | null;
+  /** the selected object's name and place: marked on the map while it is too small to see or not drawn */
+  marked?: Marked | null;
+  /** the marker was clicked: go to the object */
+  onShowMarked?: () => void;
   onSelect: (p: BaseProps | null) => void;
   /** a country was clicked on the world choropleth (ISO3) */
   onPickCountry: (code: string) => void;
@@ -126,7 +132,7 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, onContextMenu, onUserMove, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
+export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, marked = null, onShowMarked, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, onContextMenu, onUserMove, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
@@ -169,8 +175,11 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   const focusRef = useRef(focus);
   focusRef.current = focus;
   const focusKey = focus ? (focus.kind === 'company' ? `c:${focus.id}:${focus.fieldIds.length}` : `k:${focus.code}`) : '';
-  const cb = useRef({ onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove });
-  cb.current = { onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove };
+  const markedRef = useRef(marked);
+  markedRef.current = marked;
+  const selMarker = useRef<SelectionMarker | null>(null);
+  const cb = useRef({ onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked });
+  cb.current = { onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked };
   const imageryBtn = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef(heading);
   headingRef.current = heading;
@@ -230,6 +239,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     );
     userMarker.current = null;
     placeUserMarker(map);
+    selMarker.current = new SelectionMarker(map, ATLAS, () => cb.current.onShowMarked?.());
+    applyMarked();
     // a control of a previous map instance (React strict mode mounts twice) cannot be removed from this one
     attributionRef.current = null;
     setAttribution(map);
@@ -264,7 +275,17 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       if (hovered?.id != null) map.setFeatureState({ source: hovered.source, sourceLayer: hovered.sourceLayer, id: hovered.id }, { hover: false });
       hovered = null;
     };
+    /** the pointer rests where a label is open */
+    let tip = false;
+    const closeTip = () => {
+      clearHover();
+      if (tip) cb.current.onHover(null);
+      tip = false;
+    };
+    // zooming moves the map away under a pointer that rests: its label would stay, at the wrong place
+    map.on('zoom', closeTip);
     map.on('mousemove', (e) => {
+      if (onSelectionMarker(e.originalEvent.target)) return closeTip();
       const f = pick(map, e.point);
       if (f?.id !== hovered?.id || f?.source !== hovered?.source || f?.sourceLayer !== hovered?.sourceLayer) {
         clearHover();
@@ -274,6 +295,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
         }
       }
       map.getCanvas().style.cursor = f ? 'pointer' : '';
+      tip = !!f;
       cb.current.onHover(f ? { ...hoverText(f, layersRef.current), x: e.point.x, y: e.point.y } : null);
     });
     // the map menu: right-click, or a long press with one finger (iOS Safari sends no contextmenu for touch)
@@ -302,10 +324,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       if ((e as { originalEvent?: Event }).originalEvent) cb.current.onUserMove?.();
     });
 
-    map.on('mouseout', () => {
-      clearHover();
-      cb.current.onHover(null);
-    });
+    map.on('mouseout', closeTip);
     map.on('click', (e) => {
       // flows and history bubbles are hover-only: a click goes to what is underneath
       const f = pick(map, e.point, (layerId) => layerId !== 'world-flows-hit' && layerId !== 'history-bubbles-circle');
@@ -348,6 +367,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       stopVesselTimer();
       stopCountries.current();
       stopFlows.current();
+      selMarker.current?.remove();
+      selMarker.current = null;
       map.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -488,6 +509,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     const { cats, tracks } = layersRef.current.tankers;
     const now = Date.now() / 1000;
     src.setData(buildVesselData(data.vessels, cats, now));
+    if (selectedMmsi() != null) applyMarked();
     if (withTracks) {
       const only = tracks ? null : selectedMmsi();
       const trackSrc = map.getSource(VESSEL_SOURCES.tracks) as GeoJSONSource | undefined;
@@ -745,6 +767,19 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tilesUrl.atlas, tilesUrl.wells, dataVersion]);
 
+  /** The marker of the selected object; a ship's follows its estimated position. */
+  function applyMarked() {
+    const m = markedRef.current;
+    const ship = m?.kind === 'vessel' ? vesselsRef.current?.vessels.find((v) => v.m === selectedMmsi()) : undefined;
+    if (!m || !ship) return selMarker.current?.set(m);
+    const [lon, lat] = estimatePosition(ship, Date.now() / 1000);
+    selMarker.current?.set({ ...m, name: ship.n ?? m.name, box: [lon, lat, lon, lat] });
+  }
+  useEffect(() => {
+    applyMarked();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marked, vessels]);
+
   // --- user position ---------------------------------------------------------
   function placeUserMarker(map: MLMap) {
     const loc = userLocRef.current;
@@ -795,7 +830,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !flyTo) return;
+    // (an object without a position in the source data: nowhere to go)
+    if (!map || !flyTo || !hasPosition(flyTo.bbox)) return;
     const [w, s, e, n] = flyTo.bbox;
     const desktop = window.innerWidth > 800;
     // a sheet still on its way down from full height would leave no map to fit into
