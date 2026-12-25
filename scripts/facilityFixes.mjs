@@ -91,6 +91,9 @@ export const FACILITY_FIXES = [
   { ids: ['ogim-123838'], fix: 'type', type: LNG_IMPORT, why: 'The ship turns LNG back into gas for Kaliningrad; OGIM lists it as an export plant' },
   // the position is Wikidata's (Q30972428); the satellite's flares at the plant lie within a kilometre
   { ids: ['ogim-123535'], fix: 'move', at: [130.9225, -12.5215], name: 'Ichthys LNG Terminal', why: 'The plant is on land at Bladin Point near Darwin; OGIM places it at Broome and calls it a floating plant' },
+  // the positions are those of the satellite's flares: "Petronas Flng 1", 87 km from Kota Kinabalu, and the one by Rotan
+  { ids: ['ogim-123489'], fix: 'move', at: [115.4343, 6.4457], why: 'The floating plant has been at the Kebabangan field, some 90 km off Sabah, since 2019; OGIM places it 100 km further north' },
+  { ids: ['ogim-123490'], fix: 'move', at: [115.8511, 7.3827], why: 'The floating plant is at the Rotan field, 140 km off Sabah; OGIM places it 600 km away, in the middle of the South China Sea' },
   // wrong country, wrong kind
   { ids: ['ogim-188'], fix: 'country', country: 'IE', why: 'Whitegate refinery is in Ireland (Cork harbour), not the United Kingdom' },
   { ids: ['ogim-200'], fix: 'remove', why: 'Tiszaújváros is MOL’s petrochemical plant, not a refinery (Hungary’s refinery is Százhalombatta)' },

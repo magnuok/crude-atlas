@@ -55,6 +55,7 @@ export const LNG_CAPACITY = [
   { plant: 'ogim-123754', mtpa: 14.1, trains: 3, from: offshoreTechnology('ras-laffan-ii-lng-liquefaction-terminal-qatar') },
   { plant: 'ogim-123757', mtpa: 15.6, trains: 2, from: offshoreTechnology('ras-laffan-iii-lng-liquefaction-terminal-qatar') },
   { plant: 'ogim-123831', mtpa: 32, trains: 4, from: { label: 'Enerdata', url: 'https://www.enerdata.net/publications/daily-energy-news/qatarenergy-plans-start-north-field-east-lng-production-mid-2027.html' } },
+  { plant: 'ogim-123734', mtpa: 10.8, trains: 2, from: { label: 'Argus', url: 'https://www.argusmedia.com/en/news/2488305-iran-says-progress-on-revived-lng-project-near-50pc' } },
   { plant: 'ogim-123759', mtpa: 6, trains: 3, from: { label: 'ADNOC Gas', url: 'https://adnocgas.ae/en/our-operations/lng' } },
   { plant: 'ogim-123764', mtpa: 6.7, trains: 2, from: wikipedia('Yemen_LNG') },
   // the Americas
@@ -76,14 +77,17 @@ const WORDS = { 2: 'both', 3: 'all three', 4: 'all four', 5: 'all five', 6: 'all
 const fmtInt = (n) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ');
 const round1 = (n) => Math.round(n * 10) / 10;
 
+const mtpaOf = (r) => r.mtpa ?? round1(r.mmcfd / MMCFD_PER_MTPA);
+
+/** The capacity as OGIM's plants have it, from `mtpa` or `mmcfd`. */
+export const lngCapacityText = (r) => `${fmtInt(r.mmcfd ?? r.mtpa * MMCFD_PER_MTPA)} MMcf/d (≈ ${mtpaOf(r)} Mt/yr LNG)`;
+
 /** The plant with its whole capacity; other facilities come back as they are. */
 export function withLngCapacity(p) {
   const r = BY_PLANT.get(p.id);
   if (!r) return p;
-  const mmcfd = r.mmcfd ?? r.mtpa * MMCFD_PER_MTPA;
-  const mtpa = r.mtpa ?? round1(r.mmcfd / MMCFD_PER_MTPA);
   const whole = r.trains > 1 ? `The capacity is for ${WORDS[r.trains] ?? `all ${r.trains}`} trains together` : 'The capacity is the whole plant’s';
   const was = /≈ ([\d.]+) Mt\/yr/.exec(p.capacity ?? '')?.[1];
   const note = `${whole}, from ${r.from.label}${was ? `; OGIM gives ${was} Mt/yr` : ''}.`;
-  return { ...p, capacity: `${fmtInt(mmcfd)} MMcf/d (≈ ${mtpa} Mt/yr LNG)`, fixNote: p.fixNote ? `${p.fixNote} ${note}` : note };
+  return { ...p, capacity: lngCapacityText(r), fixNote: p.fixNote ? `${p.fixNote} ${note}` : note };
 }

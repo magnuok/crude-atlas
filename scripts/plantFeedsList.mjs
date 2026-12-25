@@ -52,7 +52,7 @@ export const PLANT_FEEDS = [
 
   // Middle East
   { plant: 'ogim-123741', fields: ['me-field-khazzan', 'me-field-saih-rawl', 'me-field-barik', 'me-field-saih-nihayda'], from: [wikipedia('Oman_LNG'), { label: 'Oman Observer', url: 'https://www.omanobserver.om/ampArticle/77639' }] },
-  { plant: ['ogim-123745', 'ogim-123748', 'ogim-123752', 'ogim-123754', 'ogim-123757', 'ogim-123831'], fields: ['me-field-north-field'], from: wikipedia('QatarEnergy_LNG') },
+  { plant: ['ogim-123745', 'ogim-123748', 'ogim-123752', 'ogim-123754', 'ogim-123757', 'ogim-123831', 'me-facility-qatargas-3', 'me-facility-qatargas-4'], fields: ['me-field-north-field'], from: wikipedia('QatarEnergy_LNG') },
 
   // South America: block 88 of Camisea is kept for Peru itself
   { plant: 'ogim-123727', fields: ['sa-field-pagoreni-56'], from: wikipedia('Camisea_Gas_Project') },

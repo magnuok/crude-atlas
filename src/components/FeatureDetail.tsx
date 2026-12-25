@@ -344,6 +344,7 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
         ]}
       />
       {p.fixNote ? <p className="muted small">Corrected by Crude Atlas: {String(p.fixNote)}</p> : null}
+      {p.addedFrom ? <AddedNote from={p.addedFrom as Page} place={p.placeFrom as Page} /> : null}
       {graph && parent ? (
         <>
           <h3>
@@ -713,6 +714,14 @@ function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
 }
 
 /** Credit line for features that come from a supplementary layer source. */
+type Page = { label: string; url: string };
+const pageLink = (s: Page) => <a href={s.url} target="_blank" rel="noreferrer">{s.label}</a>;
+
+/** A plant that the atlas added itself (scripts/addedPlants.mjs). */
+function AddedNote({ from, place }: { from: Page; place: Page }) {
+  return <p className="muted small">Added by Crude Atlas, because the plant is missing from OGIM. Source: {pageLink(from)}; position: {pageLink(place)}.</p>;
+}
+
 function SourceNote({ src }: { src: unknown }) {
   const s = extraSource(src);
   if (!s) return null;

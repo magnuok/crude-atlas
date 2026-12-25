@@ -56,6 +56,13 @@ test('a plant in the wrong place is moved, and its name put right', () => {
   assert.deepEqual(f.geometry.coordinates, [122.236, -17.962], 'the source is left as it was');
 });
 
+test('Malaysia’s two floating plants are at their fields off Sabah', () => {
+  const at = (id) => fixFeature({ geometry: { type: 'Point', coordinates: [113, 12] }, properties: fac(id, { name: 'Dua Flng Terminal' }) });
+  assert.deepEqual(at('ogim-123490').geometry.coordinates, [115.8511, 7.3827]);
+  assert.equal(at('ogim-123490').properties.name, 'Dua Flng Terminal');
+  assert.deepEqual(at('ogim-123489').geometry.coordinates, [115.4343, 6.4457]);
+});
+
 test('a feature that is left out is null; one without a move keeps its place', () => {
   const at = { type: 'Point', coordinates: [1, 2] };
   assert.equal(fixFeature({ geometry: at, properties: fac('ogim-511') }), null);
