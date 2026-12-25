@@ -19,6 +19,7 @@ import { mapAppLinks, representativePoint } from '../lib/nearby';
 import { dataErrorLink } from '../lib/feedback';
 import RowButton from './RowButton';
 import { productionField } from '../../shared/facilityField.ts';
+import RefineryRuns, { type Runs } from './RefineryRuns';
 import SiteCo2, { SiteCo2Full } from './SiteCo2';
 import { SITE_SOURCE, type Co2, type SiteEmission } from '../../shared/siteEmissionsCore.ts';
 
@@ -310,6 +311,7 @@ function ReportedReserves({ r }: { r: NonNullable<FieldDetail['reportedReserves'
 function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: string; index: Props['index']; onPick: Props['onPick'] }) {
   const from = productionField(p, region);
   const parent = from ? (index.get(from.id)?.properties as BaseProps | undefined) : undefined;
+  const runs = p.runs as Runs | undefined;
   const [d, setD] = useState<FieldDetail | null>(null);
   useEffect(() => {
     setD(null);
@@ -328,7 +330,7 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
           ['Operator', p.operator ? niceOperator(p.operator) : null],
           ['Belongs to', p.belongsTo ? `${niceName(p.belongsTo)} (${nice(p.belongsToKind).toLowerCase()})` : null],
           ['Pipeline system', p.system],
-          ['Capacity', p.capacity],
+          ['Capacity', runs?.cap ? null : p.capacity], // the two lists differ in age: one capacity, beside the runs
           ['Products', p.commodity],
           ['Start-up', p.startup],
           ['Removed', p.removed],
@@ -352,7 +354,15 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
         </>
       ) : null}
       {Array.isArray(p.fedBy) && <FedBy key={p.id} ids={p.fedBy as string[]} index={index} onPick={onPick} />}
+      {runs && <RefineryRuns runs={runs} />}
+      {Array.isArray(p.pipes) && <Pipelines key={`${p.id}-pipes`} ids={p.pipes as string[]} index={index} onPick={onPick} />}
       {/* what it emits comes after what it produces */}
+      {runs && !p.co2 && (
+        <>
+          <h3>Greenhouse gases emitted</h3>
+          <p className="small"><button type="button" className="row-btn link" onClick={() => onPick(runs.ghg.id)}>{fmt(runs.ghg.mt, 2)} Mt CO₂e in {runs.ghg.year}</button> (estimate)</p>
+        </>
+      )}
       <SiteCo2 sites={p.co2 as Co2[] | undefined} isField={false} onPick={onPick} />
     </>
   );
@@ -377,6 +387,29 @@ function FedBy({ ids, index, onPick }: { ids: string[]; index: Props['index']; o
         <button className="link-btn show-all" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${fields.length}`}</button>
       )}
       <p className="muted small">Production is reported per field, not per plant. The figures are all that each field produced in the last 12 months; some of it can go elsewhere.</p>
+    </>
+  );
+}
+
+/** Pipelines whose line starts or ends at a plant or terminal (scripts/plantPipelines.mjs). */
+function Pipelines({ ids, index, onPick }: { ids: string[]; index: Props['index']; onPick: Props['onPick'] }) {
+  const [all, setAll] = useState(false);
+  const pipes = ids.map((id) => index.get(id)?.properties as BaseProps | undefined).filter((x): x is BaseProps => !!x);
+  if (!pipes.length) return null;
+  return (
+    <>
+      <h3>Pipelines that start or end here <span className="muted small">({pipes.length})</span></h3>
+      <ul className="links unbounded">
+        {pipes.slice(0, all ? undefined : FACILITIES_SHOWN).map((x) => (
+          <li key={x.id} onClick={() => onPick(x.id)}>
+            <RowButton>{niceName(x.name)}<span className="muted small"> · {String(x.medium)}{x.from && x.to && !(x.name.includes(String(x.from)) && x.name.includes(String(x.to))) ? `, ${niceName(String(x.from))} – ${niceName(String(x.to))}` : ''}</span></RowButton>
+          </li>
+        ))}
+      </ul>
+      {pipes.length > FACILITIES_SHOWN && (
+        <button className="link-btn show-all" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${pipes.length}`}</button>
+      )}
+      <p className="muted small">Pipelines in use whose line on the map ends within 2 km.</p>
     </>
   );
 }

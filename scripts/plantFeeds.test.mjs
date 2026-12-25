@@ -30,6 +30,14 @@ test('the Åsgard Transport System ends at Kårstø, and Brage is added by hand'
   assert.deepEqual(plantFeeds(FIELDS).get(KARSTO), ['he', 'no-field-43651', 'fe'], 'not Oseberg, whose gas passes by, nor Veslefrikk, which is shut down');
 });
 
+test('the oil terminals: Sture and Mongstad', () => {
+  const feeds = plantFeeds([
+    field('gr', 'Bestla', 1, 'The oil is transported further through the Oseberg Transport System (OTS) pipeline to the Sture terminal.'),
+    field('js', 'Johan Sverdrup', 38, 'Stabilised oil is exported from the riser platform through a new oil export pipeline that is connected to existing underground storage caverns at the Mongstad terminal.'),
+  ]);
+  assert.deepEqual([feeds.get('no-facility-286253'), feeds.get('no-facility-286701')], [['gr'], ['js']]);
+});
+
 test('no texts, no lists', () => {
   assert.equal(plantFeeds([]).size, 0);
 });

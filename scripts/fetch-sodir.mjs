@@ -189,7 +189,7 @@ export async function build() {
   const [fclRaw, fclFunctions] = await Promise.all([query(6000), query(6001, { geometry: false })]);
   const fnBy = group(fclFunctions, 'fclNpdidFacility');
   const feeds = plantFeeds(fieldFeatures.map(({ properties: p }) => ({ ...p, transport: descBy.get(String(p.npdid))?.find((d) => d.fldDescriptionHeading === 'Transport')?.fldDescriptionText })));
-  log(`fields per gas plant on land: ${[...feeds].map(([id, ids]) => `${id} ${ids.length}`).join(', ') || 'none – has the wording of the field descriptions changed?'}`);
+  log(`fields per plant on land: ${[...feeds].map(([id, ids]) => `${id} ${ids.length}`).join(', ') || 'none – has the wording of the field descriptions changed?'}`);
   // Moveable units (drilling rigs, supply/dive vessels) have no meaningful fixed position → skip
   const fclFeatures = fclRaw
     .filter((f) => f.geometry && f.properties.fclFixedOrMoveable !== 'MOVEABLE')

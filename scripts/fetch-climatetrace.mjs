@@ -17,6 +17,7 @@ import { existsSync } from 'node:fs';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { regionOfPlace } from './sources.mjs';
+import { runsOf } from './refineryRuns.mjs';
 import { dataDir, makeLog, round, runIfMain, slug, writer } from './lib.mjs';
 
 const log = makeLog('climatetrace');
@@ -97,8 +98,10 @@ export async function build() {
     for (const y of years) {
       for (const s of await sources(sub, y)) {
         const k = `${sub}|${s.id}`;
-        if (!series.has(k)) series.set(k, { sub, src: s, vols: new Map(), ch4: 0 });
+        if (!series.has(k)) series.set(k, { sub, src: s, vols: new Map(), ch4: 0, runs: new Map(), cap: null });
         series.get(k).vols.set(y, (series.get(k).vols.get(y) ?? 0) + (s.emissionsQuantity || 0));
+        if (s.activityUnits === 'BBL') series.get(k).runs.set(y, s.activity);
+        if (s.capacity > 0 && s.capacityUnits === 'BBL per day') series.get(k).cap = s.capacity;
       }
     }
     for (const s of await sources(sub, lastYear, 'ch4')) {
@@ -113,7 +116,7 @@ export async function build() {
   for (const e of series.values()) {
     const upstream = e.sub !== 'oil-and-gas-refining';
     const k = upstream ? `basin|${e.src.name}` : `ref|${e.src.id}`;
-    if (!points.has(k)) points.set(k, { upstream, src: e.src, total: new Map(), production: 0, transport: 0, ch4: 0 });
+    if (!points.has(k)) points.set(k, { upstream, src: e.src, total: new Map(), production: 0, transport: 0, ch4: 0, ...(upstream ? {} : { runs: runsOf(e.runs, years), cap: e.cap }) });
     const p = points.get(k);
     for (const [y, v] of e.vols) p.total.set(y, (p.total.get(y) ?? 0) + v);
     if (e.sub === 'oil-and-gas-production') p.production += e.vols.get(lastYear) ?? 0;
@@ -154,6 +157,8 @@ export async function build() {
         production: p.upstream ? round(p.production / 1e6, 3) : null,
         transport: p.upstream ? round(p.transport / 1e6, 3) : null,
         ch4: round(p.ch4 / 1e6, 4), // Mt CH₄
+        runs: p.runs, // crude processed, thousand barrels a day for each year of `vols` (scripts/refineryRuns.mjs)
+        runsCap: p.runs && p.cap ? round(p.cap / 1000, 1) : null, // capacity, thousand barrels a day
         sourceId: p.src.id,
       }).filter(([, v]) => v != null)),
     };

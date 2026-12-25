@@ -1,5 +1,5 @@
 /**
- * Which fields send oil or gas to the gas plants on land, read from the Norwegian Offshore Directorate's description of each
+ * Which fields send oil or gas to the plants and terminals on land, read from the Norwegian Offshore Directorate's description of each
  * field ("Transport"). Nobody publishes how much each plant takes in per field, so the fact box lists the fields.
  */
 const PLANTS = {
@@ -7,6 +7,8 @@ const PLANTS = {
   'no-facility-286169': /Kårstø|Åsgard Transport System/,
   'no-facility-286729': /Kollsnes/,
   'no-facility-364693': /Nyhamna/,
+  'no-facility-286253': /Sture terminal/,
+  'no-facility-286701': /Mongstad/,
 };
 
 /** Fields whose own text does not name the plant: plant → fields */
