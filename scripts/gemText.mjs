@@ -5,6 +5,10 @@ import { round } from './lib.mjs';
 
 export const splitCountries = (s) => String(s ?? '').split(/;\s*|,\s*/).map((c) => c.trim()).filter(Boolean);
 
+/** GEM's editors mark companies they mean to merge: "Bashneft [TO BE DELETED]", at times misspelt. Taken out of the raw
+ * JSON of a feed (scripts/gemFeeds.mjs), so nothing that reads one meets the mark. */
+export const withoutEditorsMarks = (text) => text.replace(/ *\[TO BE D[A-Z]*\]/g, '');
+
 /** "Saudi Arabian Oil Co [100.0%]; TotalEnergies SE [30.0%]" → [{company, share}] */
 export function parseOwners(s) {
   const out = [];
