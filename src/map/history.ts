@@ -2,6 +2,7 @@ import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { EVENT_KIND_COLORS, HISTORY_EVENTS } from '../config/historyEvents';
 import { HC_COLORS } from '../config/colors';
 import { fmtEnergy, seriesValue } from '../lib/history';
+import { figuresYear } from '../lib/timelineCore.ts';
 import type { HistoryFile, HistoryFuel } from '../types';
 import { LABEL_FONT } from './basemap';
 
@@ -25,6 +26,8 @@ export interface HistoryBubbleProps {
   oil: number | null;
   gas: number | null;
   approx: boolean;
+  /** the timeline is past the last figures: these are the last year's (drawn fainter) */
+  older: boolean;
   /** hover text */
   sub: string;
 }
@@ -37,7 +40,8 @@ export interface HistoryEventProps {
   active: boolean;
 }
 
-export function buildHistoryBubbles(h: HistoryFile, fuel: HistoryFuel, year: number): GeoJSON.FeatureCollection {
+export function buildHistoryBubbles(h: HistoryFile, fuel: HistoryFuel, at: number): GeoJSON.FeatureCollection {
+  const year = figuresYear(at, h.to), older = year < at;
   const features: GeoJSON.Feature[] = [];
   for (const s of h.countries) {
     const value = seriesValue(s, fuel, year);
@@ -46,8 +50,8 @@ export function buildHistoryBubbles(h: HistoryFile, fuel: HistoryFuel, year: num
     const approx = (s.approxUntil ?? 0) >= year;
     const parts = [oil ? `oil ${fmtEnergy(oil, 'oil')}` : null, gas ? `gas ${fmtEnergy(gas, 'gas')}` : null].filter(Boolean);
     const props: HistoryBubbleProps = {
-      code: s.code, name: s.name, year, value, oil, gas, approx,
-      sub: `${year} · ${parts.join(' · ')}${approx ? ' · approximate' : ''}`,
+      code: s.code, name: s.name, year, value, oil, gas, approx, older,
+      sub: `${older ? `${year} figures, latest available` : year} · ${parts.join(' · ')}${approx ? ' · approximate' : ''}`,
     };
     features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: props });
   }
@@ -69,6 +73,7 @@ export function buildHistoryEvents(year: number, activeId: string | null): GeoJS
 
 const textFont = LABEL_FONT;
 const hover = (a: unknown, b: unknown) => ['case', ['boolean', ['feature-state', 'hover'], false], a, b] as unknown as ExpressionSpecification;
+const older = (a: unknown, b: unknown) => ['case', ['get', 'older'], a, b] as unknown as ExpressionSpecification;
 const kindColor = ['match', ['get', 'kind'], ...Object.entries(EVENT_KIND_COLORS).flat(), '#ffffff'] as unknown as ExpressionSpecification;
 
 /** Bubble radius in px: area ∝ value, scaled so that ~10 000 TWh (today's US oil) is ~45 px at zoom 2. */
@@ -87,10 +92,10 @@ export function buildHistoryLayers(fuel: HistoryFuel, dark: boolean): LayerSpeci
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, radius(0.3), 3, radius(0.6), 6, radius(1.4)] as unknown as ExpressionSpecification,
         'circle-color': fill,
-        'circle-opacity': hover(0.7, 0.42),
+        'circle-opacity': older(hover(0.45, 0.16), hover(0.7, 0.42)),
         'circle-stroke-color': fill,
         'circle-stroke-width': hover(2, 1.2),
-        'circle-stroke-opacity': 0.9,
+        'circle-stroke-opacity': older(0.45, 0.9),
         'circle-radius-transition': { duration: 300 },
       },
     },

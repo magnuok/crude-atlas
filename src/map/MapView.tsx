@@ -38,6 +38,8 @@ maplibregl.setWorkerUrl(maplibreWorker);
 export interface MapHistory {
   data: HistoryFile;
   year: number;
+  /** the timeline's last year – the present day: everything on the map is shown */
+  to: number;
   fuel: HistoryFuel;
   eventId: string | null;
 }
@@ -441,7 +443,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     if (!styleReady.current) return;
     const state = layersRef.current;
     const history = historyRef.current;
-    const specs = buildLayers(state, focusRef.current, history ? { year: history.year, present: history.data.to } : undefined);
+    const specs = buildLayers(state, focusRef.current, history ? { year: history.year, present: history.to } : undefined);
     const showRegions = state.mode !== 'world';
     // the timeline replaces the present-day world layers with its own bubbles
     const showWorld = state.mode !== 'regions' && !history;
@@ -608,7 +610,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     const history = historyRef.current;
     if (!history || !styleReady.current || !map.getSource(HISTORY_SOURCES.bubbles)) return;
     syncHistorySources(map, history);
-    const specs = buildLayers(layersRef.current, focusRef.current, { year: history.year, present: history.data.to });
+    const specs = buildLayers(layersRef.current, focusRef.current, { year: history.year, present: history.to });
     for (const { layer } of specs) {
       if (PIPE_HIGHLIGHT_IDS.includes(layer.id)) continue; // the selected one stays
       const l = toAtlas(withFocus(layer, focusRef.current));

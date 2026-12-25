@@ -12,7 +12,8 @@
  *   - U.S. EIA International Energy Statistics (INTL.zip, public domain): annual production in energy terms per
  *     country from 1980 – the same series as the Countries panel (fetch-countries.mjs). From each country's first
  *     EIA year on the timeline shows the EIA's values; OWID's older years are scaled to meet them
- *     (historyCore.mjs), so the series does not jump. The timeline ends with the EIA's latest year.
+ *     (historyCore.mjs), so the series does not jump. The figures end with the EIA's latest year
+ *     (the timeline runs on to its latest event, src/lib/timelineCore.ts).
  *   - U.S. EIA "U.S. Field Production of Crude Oil" (public domain): annual 1859–today, used for the
  *     years before 1900 and scaled so the series joins OWID's value in 1900.
  *   - Approximate pre-1900 Russian Empire (Baku) output from standard histories, flagged as approximate.
@@ -187,7 +188,7 @@ export async function build() {
   // three-letter codes are countries (aggregates have four); the EIA's former states are OWID's historical entities
   const missing = [...eia].filter(([code, s]) => code.length === 3 && !['SUN', 'YUG', 'CSK', 'DDR', 'SCG'].includes(code) && !owidCodes.has(code) && Math.max(0, ...s.oil.values(), ...s.gas.values()) > 50).map(([code]) => code);
   log(`EIA from 1980: ${joined} country series joined${unscaled.length ? `; not scaled (sources too far apart where they meet): ${unscaled.join(', ')}` : ''}${missing.length ? `; EIA producers without an OWID series (left out): ${missing.join(', ')}` : ''}`);
-  // the timeline ends with the EIA's latest year
+  // the figures end with the EIA's latest year
   const to = Math.max(...[...eia.get('WORL').oil].filter(([, v]) => v > 0).map(([y]) => y));
   const names = new Set([...oil.keys(), ...gas.keys()]);
   const countries = [];
