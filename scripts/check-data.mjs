@@ -115,6 +115,7 @@ const findings = [
   ...checkFacilityCaps(facilities),
   ...checkCompanyCountries([...groups.values()], officialKboed, { max: baseline.companyMax, known: new Map(Object.entries(baseline.countries).filter(([iso3]) => iso2Of.has(iso3)).map(([iso3, k]) => [iso2Of.get(iso3), k.why])) }),
   ...checkShares(companyFiles),
+  ...(index.feedProblems ?? []).map((text) => ({ level: 'warning', code: 'plant-fields', text: `Fields of a plant: ${text} – review scripts/plantFeedsList.mjs` })),
   ...missingOverlaps(ids).map((o) => ({ level: 'warning', code: 'overlap-gone', text: `Curated overlap ${o.part} → ${o.of} no longer matches the data (renamed upstream?) – review scripts/overlaps.mjs` })),
 ];
 const totals = {
