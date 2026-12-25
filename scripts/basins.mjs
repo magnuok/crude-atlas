@@ -7,7 +7,9 @@
  *
  * Boxes are [west, south, east, north] in degrees and deliberately coarse – they only sort fields, they are
  * never drawn. ORDER MATTERS: where boxes overlap, the earlier basin wins, so small basins come before the big
- * provinces around them. Check the build log ("basins: … of world production assigned") after editing.
+ * provinces around them. `countries` limits a basin to fields of those countries: around the Gulf and the eastern
+ * Mediterranean no box follows the borders, and Saudi Zuluf was in "Iran (Zagros)". Where one basin lies on both sides of
+ * a border (Eastern Venezuela and Trinidad, the Amu Darya) leave it out. Check the build log ("basins: … of world production assigned") after editing.
  */
 export const BASINS = [
   // --- North America ---------------------------------------------------------------------------------------
@@ -32,11 +34,11 @@ export const BASINS = [
   { id: 'northsea', name: 'North Sea', box: [-4.5, 51, 9.5, 62] },
   { id: 'norwegiansea', name: 'Norwegian Sea', box: [2, 62, 40, 75] },
   // --- Middle East -----------------------------------------------------------------------------------------
-  { id: 'southpars', name: 'South Pars / North Field', box: [51, 25.4, 55, 27.6] },
-  { id: 'basra-kuwait', name: 'Basra & Kuwait', box: [44.5, 28.3, 48.3, 33.5] },
-  { id: 'ghawar', name: 'Ghawar (Saudi Arabia)', box: [44, 19, 51.3, 28.3] },
-  { id: 'uae-oman', name: 'Abu Dhabi & Oman', box: [51.3, 16.5, 60, 25.4] },
-  { id: 'zagros', name: 'Iran (Zagros)', box: [47.8, 27.6, 57, 34] },
+  { id: 'southpars', name: 'South Pars / North Field', box: [50.6, 24.4, 55, 27.6], countries: ['IR', 'QA'] },
+  { id: 'basra-kuwait', name: 'Basra & Kuwait', box: [44.5, 28.3, 49.8, 33.5], countries: ['IQ', 'KW'] },
+  { id: 'ghawar', name: 'Ghawar (Saudi Arabia)', box: [44, 19, 55.7, 29], countries: ['SA', 'BH'] },
+  { id: 'uae-oman', name: 'Abu Dhabi & Oman', box: [51.3, 16.5, 60, 26.5], countries: ['AE', 'OM'] },
+  { id: 'zagros', name: 'Iran (Zagros)', box: [45.4, 27.6, 57, 34.1], countries: ['IR'] },
   { id: 'kurdistan', name: 'Kurdistan & Kirkuk', box: [40.5, 33.5, 46.5, 37.5] },
   // --- Caspian & Russia ------------------------------------------------------------------------------------
   { id: 'caspian', name: 'Caspian', box: [46, 37, 56.5, 48.5] },
@@ -49,7 +51,8 @@ export const BASINS = [
   // --- Africa ----------------------------------------------------------------------------------------------
   { id: 'algeria', name: 'Algeria', box: [-2.5, 25, 10.5, 34.5] },
   { id: 'sirte', name: 'Libya', box: [14, 24, 25, 32.5] },
-  { id: 'nile', name: 'Egypt', box: [25, 26, 35, 34.5] },
+  { id: 'nile', name: 'Egypt', box: [25, 26, 35, 34.5], countries: ['EG'] },
+  { id: 'eastmed', name: 'Eastern Mediterranean', box: [31, 31, 36.5, 35], countries: ['IL', 'CY', 'PS', 'LB'] },
   { id: 'nigerdelta', name: 'Niger Delta', box: [2.5, 2.5, 9.5, 7.5] },
   { id: 'sudan', name: 'Sudan', box: [26, 7, 34, 13] },
   { id: 'lowercongo', name: 'Angola & Congo', box: [8, -13, 14.5, -3] },
@@ -68,9 +71,10 @@ export const BASINS = [
   { id: 'surat', name: 'Queensland gas', box: [145.5, -29.5, 152, -23.5] },
 ];
 
-/** The basin a producing field belongs to (first match), or null. */
-export function basinOf(region, lon, lat) {
+/** The basin a field, discovery or facility belongs to (first match), or null. Without a country only the box counts. */
+export function basinOf(region, lon, lat, country) {
   for (const b of BASINS) {
+    if (b.countries && country && !b.countries.includes(country)) continue;
     if (b.region ? b.region === region : lon >= b.box[0] && lon <= b.box[2] && lat >= b.box[1] && lat <= b.box[3]) return b;
   }
   return null;
