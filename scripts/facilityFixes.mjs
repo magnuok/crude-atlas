@@ -7,7 +7,7 @@
  *   scale      the capacity is in the wrong unit: multiplied by `factor`
  *   duplicate  the same plant listed again under another name (the one kept is `of`): left out
  *   closed     no longer runs: inactive, phase "CLOSED <year>"
- *   open       runs, though OGIM says it does not; with `type` and `startup` where those are wrong too
+ *   open       runs, though OGIM says it does not; with `type`, `startup` and `at` (see move) where those are wrong too
  *   type       is what `type` says: an LNG import or export terminal
  *   move       is at `at` [longitude, latitude], and is called `name`
  *   country    the plant is in `country`
@@ -78,7 +78,8 @@ export const FACILITY_FIXES = [
   { ids: ['ogim-123474'], fix: 'open', why: 'Bontang LNG runs on two of its trains, with a third in reserve, and plans to restart more; OGIM lists it as abandoned' },
   { ids: ['ogim-123416'], fix: 'open', why: 'The Arzew and Bethioua plants ship LNG; only the oldest, GL4Z, closed in 2010. OGIM lists them all as abandoned' },
   { ids: ['ogim-123430'], fix: 'open', why: 'Skikda ships LNG from the train that opened in 2013; OGIM lists the older plant, as abandoned' },
-  { ids: ['ogim-123775'], fix: 'open', startup: '2025-01-01', why: 'Greater Tortue Ahmeyim has shipped LNG since 2025; OGIM lists it as under construction' },
+  // two flares have burned there since 2024–25: this one at the LNG plant's hub near the coast, the other on the production ship 40 km out
+  { ids: ['ogim-123775'], fix: 'open', startup: '2025-01-01', at: [-16.6026, 16.0664], why: 'Greater Tortue Ahmeyim has shipped LNG since 2025, from a hub 10 km off the coast; OGIM lists it as under construction and places it some 125 km away, far out at sea' },
   { ids: ['ogim-123886'], fix: 'open', startup: '2025-01-01', why: 'The Nguya floating plant started in December 2025 and shipped its first cargo in February 2026; OGIM lists it as under construction' },
   { ids: ['ogim-123550'], fix: 'open', startup: '2025-01-01', why: 'LNG Canada has shipped LNG since 2025, and its second train started in November that year; OGIM lists it as under construction' },
   { ids: ['ogim-123689'], fix: 'open', why: 'Arctic LNG 2 has delivered LNG to China since August 2025; OGIM lists it as inactive' },
@@ -94,6 +95,9 @@ export const FACILITY_FIXES = [
   // the positions are those of the satellite's flares: "Petronas Flng 1", 87 km from Kota Kinabalu, and the one by Rotan
   { ids: ['ogim-123489'], fix: 'move', at: [115.4343, 6.4457], why: 'The floating plant has been at the Kebabangan field, some 90 km off Sabah, since 2019; OGIM places it 100 km further north' },
   { ids: ['ogim-123490'], fix: 'move', at: [115.8511, 7.3827], why: 'The floating plant is at the Rotan field, 140 km off Sabah; OGIM places it 600 km away, in the middle of the South China Sea' },
+  // flares again, each seen from the year the plant started: "Prelude Flng" (2018) and "Coral" (2022)
+  { ids: ['ogim-123544'], fix: 'move', at: [123.3183, -13.7858], why: 'The floating plant is at the Prelude field, some 475 km from Broome; OGIM places it 165 km further south' },
+  { ids: ['ogim-123451'], fix: 'move', at: [41.1354, -11.2143], why: 'The floating plant is at the Coral field, where satellites see its flare; OGIM gives a rounded position 35 km further north' },
   // wrong country, wrong kind
   { ids: ['ogim-188'], fix: 'country', country: 'IE', why: 'Whitegate refinery is in Ireland (Cork harbour), not the United Kingdom' },
   { ids: ['ogim-200'], fix: 'remove', why: 'Tiszaújváros is MOL’s petrochemical plant, not a refinery (Hungary’s refinery is Százhalombatta)' },

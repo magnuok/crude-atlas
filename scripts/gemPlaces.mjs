@@ -7,6 +7,8 @@
 const PLACES = {
   // GEM has it at 43.6487, 125.5528, near Changchun and some 170 km from the field; https://en.wikipedia.org/wiki/Jilin_oil_field
   'asia-field-jilin': { at: [124.8253, 45.1419], note: 'The marker is at the city of Songyuan, where the oil field is, not at the wells.', from: 'https://en.wikipedia.org/wiki/Songyuan' },
+  // GEM has it at -15.2539, 123.5382; the plant's flare is by the Prelude field, some 475 km from Broome as Shell says
+  'au-field-prelude-flng': { at: [123.3183, -13.7858], note: 'The marker is at the floating plant, where satellites see its flare; Global Energy Monitor places it 165 km further south.', from: 'https://zenodo.org/records/24505991' },
 };
 
 /** The field's geometry, or the place it is moved to, with the sentence that says so. */
