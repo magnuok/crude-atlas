@@ -1,6 +1,6 @@
 import { fitPadding } from '../lib/fitCore.ts';
 import { groupOf } from '../../shared/companyGroups.ts';
-import { niceName, niceText } from '../../shared/names.ts';
+import { niceName } from '../../shared/names.ts';
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { DataDrivenPropertyValueSpecification, ExpressionSpecification, FilterSpecification, GeoJSONSource, LayerSpecification, Map as MLMap, MapGeoJSONFeature, StyleSpecification } from 'maplibre-gl';
@@ -8,8 +8,8 @@ import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { withFocus, type MapFocus } from './focus';
 import { CLUSTER_UNTIL, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
-import { storageInView, storedText } from '../../shared/storageCore.ts';
-import { emissionHover } from './emissionCircle.ts';
+import { storageInView } from '../../shared/storageCore.ts';
+import { featureText } from './featureText';
 import { INTERACTIVE_LAYERS, firstPick } from './pickCore.ts';
 import { hasPosition } from './markerCore.ts';
 import { SelectionMarker, onSelectionMarker, type Marked } from './selectionMarker';
@@ -22,7 +22,6 @@ import { keepTrying } from '../lib/loadCore.ts';
 import { countryMetric } from '../lib/energy';
 import { scopeKey, toMtoe, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
 import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, ViewSource, ViewStats } from '../types';
-import { mediumLabel } from '../config/colors';
 import { REGIONS, regionById } from '../config/regions';
 import { addFacilityIcons, addStorageIcon } from './icons';
 import { DASH_SEQUENCE, WORLD_INTERACTIVE, WORLD_LAYER_IDS, WORLD_ON_TOP, WORLD_SOURCES, addFlowArrowIcons, buildCountriesData, buildFlowsData, buildWorldLayers, type CountryFeatureProps, type FlowFeatureProps, type NodeFeatureProps } from './world';
@@ -1140,27 +1139,7 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
       ? { name: `${niceName(f.properties.name)} + ${n - 1} more field${n > 2 ? 's' : ''}`, sub: `${kboed.toLocaleString('en')} kboe/d together · click to zoom in` }
       : { name: niceName(f.properties.name), sub: `Field · ${kboed.toLocaleString('en')} kboe/d` };
   }
-  const p = asProps(f);
-  const kindLabel: Record<string, string> = {
-    field: 'Field',
-    discovery: 'Discovery',
-    facility: 'Facility',
-    pipeline: 'Pipeline',
-    wellbore: 'Wellbore',
-    licence: 'Production licence',
-    flare: 'Gas flaring',
-    emission: 'Emissions',
-    storage: 'CO₂ storage',
-  };
-  let sub = kindLabel[p.kind] ?? p.kind;
-  if (p.kind === 'field' && typeof p.oe12 === 'number' && p.oe12 > 0) sub += ` · ${p.oe12.toFixed(2)} MSm³ o.e. last 12 mo`;
-  else if (p.kind === 'facility') sub += ` · ${niceText(p.type).toLowerCase()}`;
-  else if (p.kind === 'flare') sub = `Gas flaring · ${Number(p.latest ?? 0).toFixed(1)} million m³ in ${Number(p.from) + (Array.isArray(p.vols) ? p.vols.length : 1) - 1}`;
-  else if (p.kind === 'emission') sub = emissionHover(p);
-  else if (p.kind === 'pipeline') sub += ` · ${mediumLabel(String(p.medium ?? ''))} ${p.dimension ? `${p.dimension}"` : ''}`;
-  else if (p.kind === 'storage') sub += ` · ${String(p.stage ?? '').toLowerCase()}${p.latest != null ? `, ${storedText({ latest: p.latest, year: p.year, typical: p.typical })}` : ''}`;
-  else if (p.status) sub += ` · ${String(p.status).toLowerCase()}`;
-  return { name: niceName(p.name), sub };
+  return featureText(asProps(f));
 }
 
 /** Map buttons that stay visible on phones: satellite/map toggle and "Near me" location. */

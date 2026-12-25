@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ORDER, afterDrag, createSpeed, isDrag, tapped, type Snap } from './sheetCore.ts';
 
-/** Bottom-sheet snap points on phones: just the search bar, half the screen, or (almost) full screen. */
-export type Snap = 'peek' | 'half' | 'full';
-const ORDER: Snap[] = ['peek', 'half', 'full'];
+export type { Snap };
+
+/** What drags the sheet by a touch wherever the text under it is scrolled to: the heads that stay in view. */
+const HEADS = '.detail-head, .place-bar';
+/** ms in which a click belongs to the tap that was already answered */
+const SAME_TAP = 400;
 
 /** Reads the iOS safe-area insets (notch / home indicator) once per resize. */
 function safeAreas(): { top: number; bottom: number } {
@@ -51,27 +55,48 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
 
   const apply = (h: number) => rootRef.current?.style.setProperty('--sheet-h', `${h}px`);
 
-  const setSnap = useCallback((s: Snap) => {
+  const go = useCallback((s: Snap) => {
     snapRef.current = s;
     setSnapState(s);
     apply(sizesRef.current[s]);
   }, []);
 
-  /** Make sure at least `min` of the sheet is showing (e.g. half when something was selected). */
+  /** the height before something was opened: back to it when that is closed again (null: the user chose the height since) */
+  const before = useRef<Snap | null>(null);
+
+  const setSnap = useCallback((s: Snap) => {
+    before.current = null;
+    go(s);
+  }, [go]);
+
+  /** Make sure at least `min` of the sheet is showing (e.g. half when a tab was opened). */
   const ensure = useCallback((min: Snap) => {
-    if (ORDER.indexOf(snapRef.current) < ORDER.indexOf(min)) setSnap(min);
-  }, [setSnap]);
+    before.current = null;
+    if (ORDER.indexOf(snapRef.current) < ORDER.indexOf(min)) go(min);
+  }, [go]);
   /** Lower the sheet to at most `max` (e.g. half when flying to something so it stays visible). */
   const limit = useCallback((max: Snap) => {
     if (ORDER.indexOf(snapRef.current) > ORDER.indexOf(max)) setSnap(max);
   }, [setSnap]);
+  /** Half the screen for something that was opened, with the map in view. `restore` goes back to the height before the first of them. */
+  const show = useCallback((first: boolean) => {
+    if (first) before.current = snapRef.current;
+    go('half');
+  }, [go]);
+  const restore = useCallback(() => {
+    if (before.current) setSnap(before.current);
+  }, [setSnap]);
+  /** The handle: open or closed. */
+  const toggle = useCallback(() => setSnap(tapped(snapRef.current)), [setSnap]);
 
   // ---- drag ---------------------------------------------------------------------------------
-  const drag = useRef<{ y0: number; h0: number; h: number; lastY: number; lastT: number; v: number; moved: boolean } | null>(null);
+  const drag = useRef<{ y0: number; h0: number; h: number; speed: ReturnType<typeof createSpeed> } | null>(null);
 
   const start = useCallback((y: number) => {
     const h0 = sizesRef.current[snapRef.current];
-    drag.current = { y0: y, h0, h: h0, lastY: y, lastT: performance.now(), v: 0, moved: false };
+    const speed = createSpeed();
+    speed.add(y, performance.now());
+    drag.current = { y0: y, h0, h: h0, speed };
     rootRef.current?.classList.add('sheet-dragging');
   }, []);
 
@@ -82,11 +107,7 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
     const raw = d.h0 + (d.y0 - y);
     // rubber-band beyond the ends
     d.h = raw < peek ? peek - (peek - raw) * 0.3 : raw > full ? full + (raw - full) * 0.3 : raw;
-    const t = performance.now();
-    if (t > d.lastT) d.v = (d.lastY - y) / (t - d.lastT); // px/ms, positive = upwards
-    d.lastY = y;
-    d.lastT = t;
-    if (Math.abs(y - d.y0) > 4) d.moved = true;
+    d.speed.add(y, performance.now());
     apply(d.h);
   }, []);
 
@@ -94,29 +115,54 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
     const d = drag.current;
     drag.current = null;
     rootRef.current?.classList.remove('sheet-dragging');
-    if (!d) return;
-    if (!d.moved) {
-      // a tap on the handle cycles peek → half → full → peek
-      const i = ORDER.indexOf(snapRef.current);
-      setSnap(ORDER[(i + 1) % ORDER.length]);
-      return;
-    }
-    const projected = d.h + d.v * 180;
-    const s = sizesRef.current;
-    let best: Snap = 'half';
-    for (const k of ORDER) if (Math.abs(s[k] - projected) < Math.abs(s[best] - projected)) best = k;
-    setSnap(best);
+    if (d) setSnap(afterDrag({ from: snapRef.current, h: d.h, v: d.speed.at(performance.now()), sizes: sizesRef.current }));
   }, [setSnap]);
 
-  /** Pointer handlers for the grab handle. */
-  const handleProps = {
+  // The head of the sheet (handle, tabs, the line of a lowered fact box) and a strip of the map above it: a drag
+  // anywhere on it moves the sheet, a tap on the handle opens or closes it, a tap on a button in it is the button's.
+  const press = useRef<{ x: number; y: number; id: number } | null>(null);
+  /** when the last press was answered as a drag or a tap of the handle: its click is not one more */
+  const answered = useRef(-Infinity);
+  const headProps = {
     onPointerDown: (e: React.PointerEvent) => {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      start(e.clientY);
+      if (!e.isPrimary || e.button !== 0) return;
+      answered.current = -Infinity;
+      press.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     },
-    onPointerMove: (e: React.PointerEvent) => move(e.clientY),
-    onPointerUp: end,
-    onPointerCancel: end,
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = press.current;
+      if (!p || e.pointerId !== p.id) return;
+      if (!drag.current) {
+        if (!isDrag(e.clientX - p.x, e.clientY - p.y)) return;
+        // from here on the drag is the head's, also when what was pressed is hidden by it
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        start(e.clientY);
+      }
+      move(e.clientY);
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const p = press.current;
+      if (!p || e.pointerId !== p.id) return;
+      press.current = null;
+      if (drag.current) end();
+      else if ((e.target as Element).closest('[data-sheet-toggle]') && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 24) toggle();
+      else return;
+      answered.current = performance.now();
+    },
+    onPointerCancel: () => {
+      press.current = null;
+      if (drag.current) end();
+    },
+    // the sheet has moved from under the finger: the click that follows a touch would land on what is there now
+    onTouchEnd: (e: React.TouchEvent) => {
+      if (e.cancelable && performance.now() - answered.current <= SAME_TAP) e.preventDefault();
+    },
+    onClickCapture: (e: React.MouseEvent) => {
+      if (performance.now() - answered.current > SAME_TAP) return;
+      answered.current = -Infinity;
+      e.preventDefault();
+      e.stopPropagation();
+    },
   };
 
   // Pulling the content down while it is scrolled to the top drags the sheet (like iOS sheets).
@@ -125,9 +171,11 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
     if (!enabled || !el) return;
     let y0: number | null = null;
     let active = false;
+    let onHead = false;
     const ts = (e: TouchEvent) => {
       y0 = e.touches[0].clientY;
       active = false;
+      onHead = !!(e.target as Element | null)?.closest(HEADS);
     };
     const tm = (e: TouchEvent) => {
       if (y0 == null) return;
@@ -138,8 +186,8 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
           y0 = null;
           return;
         }
-        const pullingDown = y - y0 > 6 && el.scrollTop <= 0;
-        const pushingUp = y0 - y > 6 && snapRef.current !== 'full' && el.scrollTop <= 0;
+        const pullingDown = y - y0 > 6 && (onHead || el.scrollTop <= 0);
+        const pushingUp = y0 - y > 6 && snapRef.current !== 'full' && (onHead || el.scrollTop <= 0);
         if (!pullingDown && !pushingUp) {
           if (Math.abs(y - y0) > 6) y0 = null; // normal scroll, stop watching
           return;
@@ -167,5 +215,5 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
     };
   }, [enabled, start, move, end]);
 
-  return { snap, setSnap, ensure, limit, height: sizes[snap], rootRef, scrollRef, handleProps };
+  return { snap, setSnap, ensure, limit, show, restore, toggle, height: sizes[snap], rootRef, scrollRef, headProps };
 }
