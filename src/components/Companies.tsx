@@ -187,7 +187,7 @@ export function CompanyDetail({
   const through = c.yearlyThrough ?? Infinity;
   const unfinished = c.yearly.filter((y) => y.y > through).map((y) => y.y);
   const history = c.yearly.filter((y) => y.y >= 1990 && y.y <= through).map((y) => ({ t: String(y.y), v: msm3ToKboed(y.oe, 365) }));
-  const maxNet = Math.max(...c.fields.map((f) => f.oe12 * f.share), 0.0001);
+  const maxNet = Math.max(...c.fields.map((f) => f.oe12 * (f.share ?? 0)), 0.0001);
 
   return (
     <div className="panel-body">
@@ -256,7 +256,7 @@ export function CompanyDetail({
       <ListHead title="Field portfolio" note={<>share, net <Term k="kboed">kboe/d</Term></>} />
       <ul className="list portfolio">
         {c.fields.map((f) => {
-          const net = f.oe12 * (f.share / 100);
+          const net = f.oe12 * ((f.share ?? 0) / 100);
           return (
             <li key={f.id} onClick={() => onPickField(f.id)}>
               <RowButton className="rank-name">
@@ -264,8 +264,12 @@ export function CompanyDetail({
                 <span className="rank-text">{niceName(f.name)}</span>
                 {f.operator && <span className="op-badge" title="Operator">OP</span>}
               </RowButton>
-              <span className="rank-v muted">{fmt(f.share, 1)} %</span>
-              <span className="rank-bar"><span style={{ width: `${(net / (maxNet / 100)) * 100}%`, background: color }} /></span>
+              {f.share == null
+                ? <span className="rank-v muted no-share">share not known</span>
+                : <>
+                  <span className="rank-v muted">{fmt(f.share, 1)} %</span>
+                  <span className="rank-bar"><span style={{ width: `${(net / (maxNet / 100)) * 100}%`, background: color }} /></span>
+                </>}
               <span className="rank-v">{net > 0 ? oeNumber(msm3ToKboed(net, 365)) : '–'}</span>
             </li>
           );

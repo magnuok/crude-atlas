@@ -196,6 +196,9 @@ li:has(> .row-btn:focus-visible), .row-btn.link:focus-visible { outline: 2px sol
 .rank-v .muted, .rank-v.muted { font-weight: 400; }
 /* lists with columns of their own */
 .portfolio { --cols: minmax(0, 1fr) auto minmax(24px, .3fr) auto; }
+/* "share not known" stands where the share and its bar would */
+.list.bars .no-share { grid-column: 2 / -1; }
+.portfolio .no-share { grid-column: 2 / 4; text-align: left; }
 .storage-rank .rank-name i { border-radius: 50%; width: 9px; height: 9px; }
 .storage-rank .rank-name i.diamond { border-radius: 1px; width: 8px; height: 8px; margin: 0 1px 0 0; transform: rotate(45deg) scale(0.95); }
 .nearby-list { --cols: 20px minmax(0, 1fr) auto; }

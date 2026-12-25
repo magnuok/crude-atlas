@@ -2,6 +2,9 @@ import { groupOf } from '../../shared/companyGroups.ts';
 import { completeThrough } from '../lib/yearsCore.ts';
 import type { CompaniesFile, Company } from '../types';
 
+/** Shares of two members of a group in one field: percent, null where neither is known. */
+const addShares = (a: number | null, b: number | null) => (a == null && b == null ? null : Math.min(100, (a ?? 0) + (b ?? 0)));
+
 /**
  * The companies of several regions as one list, with every company merged into its group: "Equinor Energy
  * AS", "Equinor UK Limited" and "Equinor Canada" become one "Equinor". A field held by two members of a
@@ -26,12 +29,12 @@ export function mergeCompanies(files: CompaniesFile[]): CompaniesFile {
       for (const row of company.yearly) m.years.set(row.y, (m.years.get(row.y) ?? 0) + row.oe);
       for (const f of company.fields) {
         const prev = m.byField.get(f.id);
-        m.byField.set(f.id, prev ? { ...prev, share: Math.min(100, prev.share + f.share), operator: prev.operator || f.operator } : { ...f });
+        m.byField.set(f.id, prev ? { ...prev, share: addShares(prev.share, f.share), operator: prev.operator || f.operator } : { ...f });
       }
     }
   }
   const companies: Company[] = [...merged.values()].map(({ byField, years, cutoffs, ...c }) => {
-    const fields = [...byField.values()].sort((a, b) => b.oe12 * b.share - a.oe12 * a.share);
+    const fields = [...byField.values()].sort((a, b) => b.oe12 * (b.share ?? 0) - a.oe12 * (a.share ?? 0));
     return {
       ...c,
       fields,

@@ -165,7 +165,7 @@ export async function build() {
   const gemOwners = new Map();
   for (const u of await gemUnits()) {
     if (!splitCountries(u.properties.CountriesOrAreas).includes('Denmark')) continue;
-    const owners = parseOwners(u.properties.Parent || u.properties.Owner).filter((o) => o.share > 0).map((o) => ({ ...o, company: company(o.company) }));
+    const owners = parseOwners(u.properties.Parent || u.properties.Owner, u.properties.Owner).filter((o) => o.share > 0).map((o) => ({ ...o, company: company(o.company) }));
     if (owners.length) gemOwners.set(key(gemFieldName(u.properties.PipelineName)), owners);
   }
   const licenceOperator = new Map(licenceShapes.map((l) => [key(l.properties.POLYGON_NA), company(l.properties.Operator_1 || l.properties.OPERATOR)]));

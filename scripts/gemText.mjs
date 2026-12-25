@@ -9,23 +9,56 @@ export const splitCountries = (s) => String(s ?? '').split(/;\s*|,\s*/).map((c) 
  * JSON of a feed (scripts/gemFeeds.mjs), so nothing that reads one meets the mark. */
 export const withoutEditorsMarks = (text) => text.replace(/ *\[TO BE D[A-Z]*\]/g, '');
 
-/** "Saudi Arabian Oil Co [100.0%]; TotalEnergies SE [30.0%]" → [{company, share}] */
-export function parseOwners(s) {
+/** "Saudi Arabian Oil Co" vs "Saudi Arabian Oil" / "ADNOC Offshore" vs "Abu Dhabi National Oil Company PJSC" */
+const companyTokens = (s) =>
+  String(s ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !/^(co|ltd|plc|company|corp|corporation|sa|se|pjsc|saog|saoc|inc|llc|nv|bv|holdings?|group|limited|the)$/.test(w));
+
+/** "Saudi Arabian Oil Co [100.0%]; TotalEnergies SE [0.0%]; Chevron Corp" → [{ company, share }], share null where GEM has none */
+function ownerList(s) {
   const out = [];
   for (const part of String(s ?? '').split(/;\s*/)) {
     const m = part.match(/^(.*?)\s*\[([\d.]+)%\]\s*$/);
     const company = (m ? m[1] : part).trim().replace(/^small shareholder\(s\)$/i, 'Other shareholders');
-    if (!company) continue;
-    out.push({ company, share: m ? round(Number(m[2]), 3) : null });
+    if (company) out.push({ company, share: (m && round(Number(m[2]), 3)) || null });
   }
-  // shares are sometimes all 0 – then show owners without a share rather than nothing
-  const withShare = out.filter((o) => o.share > 0);
-  return withShare.length ? withShare : out.map((o) => ({ ...o, share: out.length === 1 ? 100 : null }));
+  return out;
 }
 
-/** "Saudi Arabian Oil Co" vs "Saudi Arabian Oil" / "ADNOC Offshore" vs "Abu Dhabi National Oil Company PJSC" */
-const companyTokens = (s) =>
-  String(s ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !/^(co|ltd|plc|company|corp|corporation|sa|se|pjsc|saog|saoc|inc|llc|nv|bv|holdings?|group|limited|the)$/.test(w));
+const sumShares = (list) => list.reduce((t, o) => t + (o.share ?? 0), 0);
+
+/**
+ * The owners of a unit with their shares in percent. `parents`: GEM's "Parent" (or "Owner"); `direct`: its "Owner", the
+ * companies that hold the licence. GEM writes 0.0 % for a parent whose share it has not worked out. Where the direct
+ * owners' shares are complete and settle it, the parent gets what is its own: the part of the company that bears its
+ * name, or, when it is the only one left, what the others leave. Otherwise its share stays null: not known.
+ */
+export function parseOwners(parents, direct = null) {
+  const out = ownerList(parents);
+  if (out.length === 1) return [{ ...out[0], share: out[0].share ?? 100 }];
+  let left = ownerList(direct).filter((o) => o.share);
+  const total = sumShares(left);
+  if (total > 98 && total < 102 && out.some((o) => !o.share)) {
+    // the direct owners the parents with a share account for
+    const partly = out.filter((o) => {
+      if (!o.share) return false;
+      const i = left.findIndex((d) => Math.abs(d.share - o.share) <= 0.06);
+      if (i >= 0) left.splice(i, 1);
+      return i < 0;
+    });
+    for (const o of out.filter((x) => !x.share)) {
+      const name = companyTokens(o.company).join('');
+      const own = name ? left.filter((d) => companyTokens(d.company).join('').startsWith(name)) : [];
+      // more than all of it: others own part of that company
+      if (!own.length || sumShares(out) + sumShares(own) > total + 1) continue;
+      o.share = round(sumShares(own), 3);
+      left = left.filter((d) => !own.includes(d));
+    }
+    const open = out.filter((o) => !o.share);
+    const rest = round(sumShares(left) - sumShares(partly), 2);
+    if (open.length === 1 && rest > 0.1 && (left.length === 1 || !partly.length)) open[0].share = rest;
+  }
+  return sumShares(out) >= 99 ? out.filter((o) => o.share) : out;
+}
 
 /** Use the owner's (parent) name as operator when GEM's operator string clearly refers to the same company. */
 export function matchOperator(operator, owners) {

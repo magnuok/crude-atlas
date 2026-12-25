@@ -213,8 +213,12 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
             {d.licensees.map((l) => (
               <li key={l.company} onClick={() => onPickCompany(companySlug(l.company))}>
                 <RowButton className="rank-name"><span className="rank-text">{l.company}</span>{l.company === p.operator ? <span className="op-badge">OP</span> : null}</RowButton>
-                <span className="rank-bar"><span style={{ width: `${l.share}%`, background: 'var(--accent)' }} /></span>
-                <span className="rank-v">{fmt(l.share, 2)} %</span>
+                {l.share == null
+                  ? <span className="rank-v muted no-share">share not known</span>
+                  : <>
+                    <span className="rank-bar"><span style={{ width: `${l.share}%`, background: 'var(--accent)' }} /></span>
+                    <span className="rank-v">{fmt(l.share, 2)} %</span>
+                  </>}
               </li>
             ))}
           </ul>

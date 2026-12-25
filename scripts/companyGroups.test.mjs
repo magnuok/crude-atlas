@@ -23,6 +23,7 @@ const cases = {
   // Canada: the AER and GEM name Imperial's operating company, the owners' lists the parent
   'imperial-oil': ['Imperial Oil Ltd', 'Imperial Oil Resources', 'Imperial Oil Resources Ltd - Kearl'],
   'suncor-energy': ['Suncor Energy Inc', 'Suncor Energy'],
+  cnooc: ['CNOOC Ltd', 'China National Offshore Oil Corp'],
   cnrl: ['Canadian Natural Resources Ltd', 'Canadian Natural Resources', 'Canadian Natural Upgrading'],
 };
 

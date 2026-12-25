@@ -79,6 +79,10 @@
  },
  "distinct": [
   [
+   "au-field-kathleen-cam-mamdal-woleebee-creek",
+   "au-field-woleebee-creek-ross-kathleen-cam-mamdal"
+  ],
+  [
    "ca-field-kaybob",
    "ca-field-kaybob-south"
   ],
@@ -356,6 +360,18 @@
    "why": "Chevron's other LNG project",
    "fields": [
     "au-field-wheatstone-iago"
+   ]
+  },
+  "cis-field-shah-deniz": {
+   "why": "Azerbaijan's oil field, a contract of its own beside the Shah Deniz gas field",
+   "fields": [
+    "cis-field-azeri-chirag-gunashli"
+   ]
+  },
+  "asia-field-offshore-north-west-java-block": {
+   "why": "on land; the project is the offshore block",
+   "fields": [
+    "asia-field-subang"
    ]
   },
   "sa-field-itt-oil-block": {

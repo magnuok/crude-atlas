@@ -25,3 +25,11 @@ test('a field held by two members of a group counts once, with their shares adde
   assert.equal(companies[0].fields[0].share, 60);
   assert.equal(companies[0].operatedFields, 1);
 });
+
+test('a share that is not known stays so; one known part counts', () => {
+  const company = (name, share) => ({ name, equity12: 0, operated12: 0, remainingNet: 0, yearly: [], fields: [{ id: 'f', name: 'F', share, operator: false, oe12: 1, hc: 'OIL' }] });
+  const share = (...parts) => mergeCompanies([{ cutoff: '2025', note: '', companies: parts.map((s, i) => company(i ? 'Equinor UK Limited' : 'Equinor ASA', s)) }]).companies[0].fields[0].share;
+  assert.equal(share(null, null), null);
+  assert.equal(share(null, 30), 30);
+  assert.equal(share(20, 30), 50);
+});
