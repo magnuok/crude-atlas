@@ -46,7 +46,7 @@ test('an outline in the wrong province is replaced by a point', () => {
 test('a point that stands for many fields is said to be no position', () => {
   const middle = { type: 'Point', coordinates: [143.29988, -20.20629] };
   const crowded = crowdedPoints([...Array(12).fill(middle), { type: 'Point', coordinates: [1, 2] }, null]);
-  const { geometry, accuracy, note } = placeField('au-field-digger', middle, crowded);
+  const { geometry, accuracy, note } = placeField('au-field-alfredson', middle, crowded);
   assert.deepEqual([geometry, accuracy], [middle, 'unknown']);
   assert.match(note, /^ The position is not known: Global Energy Monitor puts 12 fields at this one point/);
   assert.equal(placeField('au-field-other', { type: 'Point', coordinates: [1, 2] }, crowded).note, '');
@@ -58,4 +58,10 @@ test('oil sands projects in the middle of Alberta stand at their plants', () => 
   const { geometry, note } = placeField('ca-field-8870eeeee-athabasca-oil-asset', middle, crowdedPoints(Array(38).fill(middle)));
   assert.deepEqual(geometry.coordinates, [-110.83, 57.186]);
   assert.match(note, /^ The marker is at the project’s plant, as reported to Petrinex; Global Energy Monitor places it \d+ km away\.$/);
+});
+
+test('Queensland’s fields stand in the middle of their wells', () => {
+  const { geometry, note } = placeField('au-field-mcnulty-qgc', { type: 'Point', coordinates: [143.29988, -20.20629] });
+  assert.deepEqual(geometry.coordinates, [150.374, -26.707]);
+  assert.match(note, /^ The marker is in the middle of the wells that carry the field’s name in Queensland’s register; Global Energy Monitor places it \d+ km away\.$/);
 });

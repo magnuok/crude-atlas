@@ -11,6 +11,8 @@ const OGIM = 'https://zenodo.org/records/24505991';
 const GEM_SAYS = 'Global Energy Monitor places it {km} km away.';
 /** Fields at a site of OGIM (flares seen by satellites, platforms, plants): { field id: [longitude, latitude] } */
 const atSites = (what, fields, from = OGIM) => Object.fromEntries(Object.entries(fields).map(([id, at]) => [id, { at, note: `The marker is at the ${what}; ${GEM_SAYS}`, from }]));
+/** Fields in the middle of their wells in Queensland's register (© State of Queensland, CC BY 4.0). */
+const atWells = (what, fields) => Object.fromEntries(Object.entries(fields).map(([id, at]) => [id, { at, note: `The marker is in the middle of the ${what} in Queensland’s register; ${GEM_SAYS}`, from: 'https://www.data.qld.gov.au/dataset/queensland-borehole-series' }]));
 
 export const PLACES = {
   // GEM has it at 43.6487, 125.5528, near Changchun and some 170 km from the field; https://en.wikipedia.org/wiki/Jilin_oil_field
@@ -67,15 +69,9 @@ export const PLACES = {
     'au-field-roma-bronco': [149.023, -26.458],
   }),
   ...atSites('gas flare of the main field of that name', {
-    'au-field-arcadia-fairview': [149.09, -25.73],
-    'au-field-jen-ruby-jo-isabella': [150.988, -27.371],
-    'au-field-kathleen-cam-mamdal-woleebee-creek': [149.69, -26.23],
     'au-field-roma-csg-bridge-creek': [149.023, -26.458],
     'au-field-roma-csg-roma-wo': [149.023, -26.458],
     'au-field-roma-north': [149.023, -26.458],
-    'au-field-spring-gully-east': [149.065, -25.945],
-    'au-field-talinga-orana': [150.35, -26.88],
-    'au-field-talinga-orana-north': [150.35, -26.88],
     'me-field-amal-steam-project': [55.681, 18.326],
     'me-field-amal-west': [55.681, 18.326],
     'me-field-mabrouk-deep': [56.363, 21.264],
@@ -112,18 +108,74 @@ export const PLACES = {
     'ca-field-11888i-athabasca-oil-asset': [-111.409, 56.437], // Hangingstone (Athabasca Oil)
     'ca-field-11715u-athabasca-oil-asset': [-112.073, 56.748], // MacKay River (PetroChina)
   }, 'https://www.petrinex.ca/public-data/'),
+  // Queensland: GEM puts 57 fields in the middle of the state, some others far off. The wells of a field lie within some
+  // 5 km; of several names, the middle of each name's wells. Looked up 2026-12-25 in the register's CSG and petroleum layers.
+  ...atWells('wells that carry the field’s name', {
+    'au-field-cameron-qgc': [149.708, -26.123],
+    'au-field-carn-brea': [151.292, -27.432],
+    'au-field-charlie-bg': [149.628, -26.038],
+    'au-field-charlie-qgc': [149.628, -26.038],
+    'au-field-charlotte-friendship-scarborough-golden-grove-bloodworth-bg': [149.621, -25.938],
+    'au-field-charlotte-friendship-scarborough-golden-grove-bloodworth-qgc': [149.621, -25.938],
+    'au-field-clunie-barney': [150.842, -27.295],
+    'au-field-coxon-creek-rsg-icb-r': [149.102, -26.358],
+    'au-field-digger': [148.919, -27.099],
+    'au-field-duarran': [148.795, -26.682],
+    'au-field-fishburne-borrowdale-golden-grove-thackery-penrhyn-qgc': [149.526, -26.003],
+    'au-field-golden-grove-bg': [149.62, -25.977],
+    'au-field-guluguba': [150.126, -26.278],
+    'au-field-halliford': [151.042, -27.419],
+    'au-field-jen-ruby-jo-isabella': [150.961, -27.243],
+    'au-field-kainama': [150.73, -27.046],
+    'au-field-kathleen-cam-mamdal-woleebee-creek': [149.71, -26.246],
+    'au-field-kedron': [150.146, -26.411],
+    'au-field-kenya-east-jammat-margaret': [150.589, -27.058],
+    'au-field-lonesome': [148.939, -25.404],
+    'au-field-matilda-john-lauren': [150.335, -26.955],
+    'au-field-mcnulty-qgc': [150.374, -26.707],
+    'au-field-owen-qgc': [150.613, -26.99],
+    'au-field-paradise-downs-carla-lawnton-alex': [149.931, -26.23],
+    'au-field-penrhyn-charlie-phillip-arthur-cameron-qgc': [149.608, -26.092],
+    'au-field-polaris-acrux-cassio-qgc': [149.784, -26.04],
+    'au-field-portsmouth-cameron-bg': [149.707, -26.081],
+    'au-field-portsmouth-cameron-qgc': [149.707, -26.081],
+    'au-field-ramyard': [149.757, -26.447],
+    'au-field-ridgewood-aberdeen-marie-rae': [150.714, -27.344],
+    'au-field-sapphire': [148.133, -21.932],
+    'au-field-scotia': [150.081, -25.946], // GEM's outline is 60 km from its 78 wells
+    'au-field-sean-david-poppy': [150.812, -27.147],
+    'au-field-springwater': [149.007, -25.727],
+    'au-field-talinga-orana': [150.459, -26.834],
+    'au-field-talinga-orana-north': [150.452, -26.806],
+    'au-field-tennaperra': [141.986, -28.011],
+    'au-field-tillamook': [141.983, -27.261],
+    'au-field-tipton-west': [151.138, -27.396],
+    'au-field-ute': [141.985, -27.244],
+    'au-field-wackett-south': [141.978, -27.526],
+    'au-field-wallis': [142.155, -27.748],
+    'au-field-wallumbilla-south': [149.2, -26.66],
+    'au-field-watkins': [142.052, -28.058],
+    'au-field-wyalla': [150.801, -26.91],
+    'au-field-yawa': [141.925, -27.377],
+    'au-field-yellowbank-australia': [148.389, -25.429],
+    'au-field-yuranigh-armour': [148.971, -27.055],
+  }),
+  ...atWells('wells of the main field of that name', {
+    'au-field-arcadia-fairview': [148.961, -25.693],
+    'au-field-glenburnie-east': [151.156, -27.721],
+    'au-field-spring-gully-east': [149.127, -25.914],
+    'au-field-west-glenburnie-pca116': [151.156, -27.721],
+  }),
+  ...atWells('wells of the Moranbah Gas Project', {
+    'au-field-mgp-gm': [148.041, -21.967],
+    'au-field-mgp-q': [148.041, -21.967],
+  }),
   // outlines that belong to a field of the same name in another province
   ...atSites('gas plant that carries the field’s name', {
     'sa-field-guanaco-neuque-n': [-69.23, -38.867],
     'sa-field-tres-picos-chubut': [-68.6, -45.88],
   }),
   'sa-field-el-condor-santa-cruz': { at: [-68.862, -52.216], note: `The marker is where the field’s oil pipeline starts; ${GEM_SAYS}`, from: 'https://www.gem.wiki/El_C%C3%B3ndor-Punta_Loyola_Oil_Pipeline' },
-  ...Object.fromEntries(Object.entries({
-    'au-field-kenya-east-jammat-margaret': ['Jammat', [150.59, -27.07]],
-    'au-field-matilda-john-lauren': ['Codie-Lauren-Kenya', [150.4, -26.83]],
-    'au-field-tipton-west': ['Tipton', [151.1, -27.45]],
-    'au-field-yellowbank-australia': ['Yellowbank (Denison)', [148.36, -25.42]],
-  }).map(([id, [name, at]]) => [id, { at, note: `The marker is at ${name}, the field next to it; ${GEM_SAYS}`, from: 'https://globalenergymonitor.org/projects/global-oil-and-gas-extraction-tracker/' }])),
 };
 
 /** Fields far from a site with their name that stay where they are, and why (looked at 2026-12-25). */
