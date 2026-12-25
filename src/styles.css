@@ -969,7 +969,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 }
 
 /* --- Explore: start page and lists ---------------------------------------------- */
-.browse-start h3, .place-summary h3 { margin: 18px 0 8px; }
+.place-summary h3 { margin: 24px 0 8px; font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: -0.01em; color: var(--text); }
 .browse-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .browse-links button, .browse-top button { display: flex; justify-content: space-between; align-items: center; width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; }
 .browse-links button:hover, .browse-top button:hover { border-color: var(--accent); }
@@ -1015,18 +1015,35 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .info-btn { background: none; border: 0; padding: 0 2px; color: var(--muted); font: inherit; cursor: pointer; }
 .info-btn:hover { color: var(--accent); }
 .place-bar .update-area { margin: 6px 0 2px; }
-.place-figures { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 2px 0 4px; }
-.place-figures div { display: flex; flex-direction: column; }
-.place-figures b { font-size: 20px; line-height: 1.15; }
-.place-figures div:first-child b { color: var(--accent); }
-.place-figures span { font-size: 12px; color: var(--muted); }
+.place-tiles { grid-template-columns: 1.2fr 1fr 1fr; margin: 4px 0 8px; }
+.place-tiles:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
+.panel-wide .place-tiles:has(> :nth-child(4)) { grid-template-columns: repeat(4, 1fr); }
+/* what the figures rest on, opened with the ⓘ of the place bar (phones) */
+.figures-note { margin: 2px 0 12px; padding-left: 10px; border-left: 2px solid var(--accent); line-height: 1.5; }
+.figures-note p { margin: 0; }
+/* a list's first rows in a card, the way to all of them beside the heading */
+.list-card { margin-top: 22px; }
+.list-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.list-card > header h3 { margin: 0; }
+.list-card .more-link { flex: none; margin: 0; padding: 0; font-size: 13px; }
+.list-means { margin: -4px 0 8px; }
+.list-card .rank { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0 4px; }
+.list-card .rank li { padding-inline: 8px; border-radius: 0; }
+.list-card .rank li + li { border-top: 1px solid var(--border); }
+.list-card .rank-v { min-width: 84px; }
 .more-link { display: block; margin: 4px 0 0 auto; }
 .official-link { display: flex; justify-content: space-between; width: 100%; margin-top: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; }
 .official-link:hover { border-color: var(--accent); }
 .official-link span { color: var(--muted); }
 .place-bar + .panel-body { padding-top: 10px; }
 @media (max-width: 800px) {
-  .place-bar { padding: 6px 14px 6px; }
+  .place-bar { padding: 10px 14px; }
+  .place-summary h3 { font-size: 16px; }
+  .place-tiles { margin-bottom: 0; }
+  .place-summary .report-link { margin-top: 12px; }
+  .list-card { margin-top: 10px; }
+  .list-card > header { margin-bottom: 0; }
+  .list-means { margin-top: -8px; }
   .place-pick { font-size: 17px; }
 }
 .companies-title { font-size: 16px; margin: 0 0 6px; }
@@ -1245,8 +1262,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .panel-full .facts > div { grid-template-columns: 200px 1fr; }
 
 /* --- Phones: every button answers to a finger, 44px high ------------------------------------------------ */
-.figures-note summary { cursor: pointer; }
-.figures-note p { margin: 0 0 10px; }
 @media (max-width: 800px) {
   .seg button, .btn, .quick-chip, .star-btn, .story-nav, .switch-row { min-height: 44px; }
   .chip-select select, .show-more, .report-tabs button { min-height: 44px; }
@@ -1254,8 +1269,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .focus-chip .star-btn, .focus-chip .share-btn { min-height: 0; }
   .map-legend-toggle, .official-link { min-height: 44px; align-items: center; }
   details summary { padding: 13px 0; }
-  .figures-note { position: relative; z-index: 1; margin: -8px 0 -14px; padding: 0; border: 0; }
-  .figures-note[open] { margin-bottom: 0; }
   .back, .link-btn.more-link, .link-btn.show-all, .link-btn.place-show { min-height: 44px; }
   .link-btn.place-show { padding: 0; margin: -7px 0; }
   .back { margin: -4px 0; }
