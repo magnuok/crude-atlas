@@ -3,6 +3,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { withoutEditorsMarks } from './gemText.mjs';
 import { fetchRetry, makeLog } from './lib.mjs';
 import { zipEntries } from './xlsx.mjs';
 
@@ -45,7 +46,7 @@ export async function download(name, url) {
 const jsonCache = new Map();
 
 export const loadJson = async (name, url) => {
-  if (!jsonCache.has(name)) jsonCache.set(name, JSON.parse(readFileSync(await download(name, url), 'utf8')));
+  if (!jsonCache.has(name)) jsonCache.set(name, JSON.parse(withoutEditorsMarks(readFileSync(await download(name, url), 'utf8'))));
   return jsonCache.get(name);
 };
 
