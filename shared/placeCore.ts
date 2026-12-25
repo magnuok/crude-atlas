@@ -233,6 +233,10 @@ export const gasText = (bcm: number): string => `${num(bcm, bcm < 10 ? 1 : 0)} b
 /** "32 Mboe/d", "4.2 Mboe/d", "745 kboe/d" */
 export const oeText = (kboed: number): string => (kboed >= 1000 ? `${num(kboed / 1000, kboed >= 10000 ? 0 : 1)} Mboe/d` : `${num(kboed, kboed < 10 ? 1 : 0)} kboe/d`);
 
+/** The values of one list, all in the same unit: "3.3 Mboe/d" above "339 kboe/d" would read as the smaller one. */
+export const oeTexts = (kboed: number[]): string[] =>
+  kboed.some((v) => v < 1000) ? kboed.map((v) => `${num(v, v < 10 ? 1 : 0)} kboe/d`) : kboed.map(oeText);
+
 /** How the fields' sum compares with the official total: " – 97 % of the official 33 Mboe/d of crude, condensate and gas" */
 export function coverageText(fieldKboed: number, stats: OfficialProduction | null): string {
   const cover = stats && fieldCoverage(fieldKboed, stats.fieldBasisKboed);

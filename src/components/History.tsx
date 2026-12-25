@@ -3,6 +3,7 @@ import Charts from './Charts';
 import { HC_COLORS } from '../config/colors';
 import { EVENT_KIND_COLORS, EVENT_KIND_LABELS, HISTORY_EVENTS } from '../config/historyEvents';
 import { FUEL_LABELS, fmtEnergy, rankProducers, twhToBcm, twhToMbd, worldValue } from '../lib/history';
+import { figuresYear } from '../lib/timelineCore.ts';
 import ByInput from './ByInput';
 import type { HistoryEvent, HistoryFile, HistoryFuel, HistoryState } from '../types';
 
@@ -23,7 +24,9 @@ const FUELS: HistoryFuel[] = ['oil', 'gas', 'total'];
 /** Sidebar panel of the History tab: story card, world totals and the largest producers of the selected year. */
 export default function History({ data, error, state, event, onChange, onPickEvent, onShowField }: Props) {
   const { year, fuel } = state;
-  const ranked = useMemo(() => (data ? rankProducers(data, fuel, year, 10) : []), [data, fuel, year]);
+  /** the year of the production figures: the timeline can run on after the last ones */
+  const figYear = figuresYear(year, data?.to ?? year);
+  const ranked = useMemo(() => (data ? rankProducers(data, fuel, figYear, 10) : []), [data, fuel, figYear]);
   const chart = useMemo(
     () =>
       data
@@ -36,9 +39,9 @@ export default function History({ data, error, state, event, onChange, onPickEve
   if (error) return <div className="panel-body">{error}</div>;
   if (!data) return <div className="panel-body muted">Loading the history of oil and gas…</div>;
 
-  const world = worldValue(data, fuel, year);
+  const world = worldValue(data, fuel, figYear);
   const producers = data.countries.filter((c) => {
-    const i = year - c.from;
+    const i = figYear - c.from;
     return i >= 0 && ((c.oil[i] ?? 0) > 0 || (c.gas[i] ?? 0) > 0);
   }).length;
   const eventIndex = event ? HISTORY_EVENTS.indexOf(event) : -1;
@@ -60,10 +63,11 @@ export default function History({ data, error, state, event, onChange, onPickEve
         ))}
       </div>
 
+      {figYear < year && <p className="small">Production: {figYear} figures, the latest available. They do not show what has changed since.</p>}
       <div className="tiles">
         <div className="tile big">
           <div className="tile-v">{world && world > 0 ? fmtEnergy(world, fuel).replace('≈ ', '') : '–'}</div>
-          <div className="tile-l">world {FUEL_LABELS[fuel].toLowerCase()} production{approx ? ' (approx.)' : ''}</div>
+          <div className="tile-l">world {FUEL_LABELS[fuel].toLowerCase()} production{approx ? ' (approx.)' : figYear < year ? ` in ${figYear}` : ''}</div>
         </div>
         <div className="tile">
           <div className="tile-v" style={{ color: fuel === 'gas' ? HC_COLORS.GAS : HC_COLORS.OIL }}>{ranked[0] ? `${Math.round(ranked[0].share * 100)} %` : '–'}</div>
@@ -117,7 +121,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
                 />
                 <Area type="monotone" dataKey="oil" name="Oil" stroke={HC_COLORS.OIL} fill={HC_COLORS.OIL} fillOpacity={0.45} strokeWidth={1.2} isAnimationActive={false} />
                 <Area type="monotone" dataKey="gas" name="Gas" stroke={HC_COLORS.GAS} fill={HC_COLORS.GAS} fillOpacity={0.35} strokeWidth={1.2} isAnimationActive={false} />
-                <ReferenceLine x={year} stroke="var(--accent)" strokeWidth={1.5} />
+                <ReferenceLine x={figYear} stroke="var(--accent)" strokeWidth={1.5} />
               </AreaChart>
             </ResponsiveContainer>
           )}
@@ -129,7 +133,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
         </div>
       </div>
 
-      <h3>Largest producers <span className="muted small">in {year}</span></h3>
+      <h3>Largest producers <span className="muted small">in {figYear}</span></h3>
       {ranked.length ? (
         <ol className="rank history-rank">
           {ranked.map((r) => (
@@ -141,7 +145,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
           ))}
         </ol>
       ) : (
-        <p className="muted small">No country production recorded for {year}.</p>
+        <p className="muted small">No country production recorded for {figYear}.</p>
       )}
       <div className="small muted right">share of world · {producers} producing countries</div>
 

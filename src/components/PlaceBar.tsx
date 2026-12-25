@@ -14,7 +14,10 @@ interface Props {
   onPlace: (where: string) => void;
   /** frame the place on the map (not for the world) */
   onShow?: () => void;
+  /** the ⓘ: about the data, or (Explore's start page on a phone) what the figures below rest on */
   onAbout: () => void;
+  /** the ⓘ opens and closes the note on the figures: whether it is open. Undefined when it opens About data. */
+  figuresOpen?: boolean;
   /** the map has moved since the map area was taken */
   moved: boolean;
   onUseArea: () => void;
@@ -24,7 +27,7 @@ interface Props {
  * The panel's place, at the top of every page that depends on it: what the numbers are about and what they
  * rest on. The name opens a native picker (whole world, the map area, countries, basins).
  */
-export default function PlaceBar({ place, label, basis, countries, basins, onPlace, onShow, onAbout, moved, onUseArea }: Props) {
+export default function PlaceBar({ place, label, basis, countries, basins, onPlace, onShow, onAbout, figuresOpen, moved, onUseArea }: Props) {
   const w = place.where;
   return (
     <div className="place-bar">
@@ -50,7 +53,7 @@ export default function PlaceBar({ place, label, basis, countries, basins, onPla
       {basis && (
         <div className="place-basis small muted">
           {basis}{' '}
-          <button className="info-btn" onClick={onAbout} aria-label="About the data" title="About the data">ⓘ</button>
+          <button className="info-btn" onClick={onAbout} aria-expanded={figuresOpen} aria-label={figuresOpen === undefined ? 'About the data' : 'About these figures'} title={figuresOpen === undefined ? 'About the data' : 'About these figures'}>ⓘ</button>
         </div>
       )}
       {moved && <button className="btn small update-area" onClick={onUseArea}>↻ Use current map area</button>}

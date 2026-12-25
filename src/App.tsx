@@ -117,6 +117,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(params.get('tab') === 'settings');
   /** "About the data" – ?tab=data, also the old link to the Data tab */
   const [aboutOpen, setAboutOpen] = useState(params.get('tab') === 'data');
+  /** phones: the place whose note on the figures is open (the ⓘ of the place bar) */
+  const [figuresFor, setFiguresFor] = useState<string | null>(null);
   const [layersOpenDesktop, setLayersOpenDesktop] = useState(false);
   useEffect(() => {
     if (!layersOpenDesktop) return;
@@ -1044,6 +1046,9 @@ export default function App() {
     enabled: mobile && sheet.snap !== 'peek' && !!(tradeUp ?? panelParent) && !overlay,
     onBack: () => { if (tradeUp) tradeUp(); else if (panelParent) goBack(panelParent); },
   });
+  /** Explore's start page on a phone: the ⓘ of the place bar opens the note on the figures there, elsewhere About data */
+  const figuresNote = mobile && tab === 'explore' && lens === 'oilgas' && !overviewRegion && !browseList;
+  const figuresOpen = figuresNote && figuresFor === place.where;
   const placeBar = (
     <PlaceBar
       place={place}
@@ -1053,7 +1058,13 @@ export default function App() {
       basins={basins}
       onPlace={setPlace}
       onShow={place.where === 'world' || place.where === 'view' ? undefined : () => { if (full) closeFull(); showPlace(place.where); }}
-      onAbout={() => setAboutOpen(true)}
+      onAbout={() => {
+        if (!figuresNote) return setAboutOpen(true);
+        setFiguresFor(figuresOpen ? null : place.where);
+        // the note is at the top, the bar follows the list down
+        if (!figuresOpen) sheet.scrollRef.current?.scrollTo({ top: 0 });
+      }}
+      figuresOpen={figuresNote ? figuresOpen : undefined}
       moved={areaMoved}
       onUseArea={() => setPlace('view')}
     />
@@ -1136,7 +1147,7 @@ export default function App() {
         onHover={setHover}
         companyShares={companyShares}
         focus={focus}
-        history={historyOn && historyData ? { data: historyData, year: hist.year, fuel: hist.fuel, eventId: activeEvent?.id ?? null } : null}
+        history={historyOn && historyData ? { data: historyData, year: hist.year, to: timelineTo, fuel: hist.fuel, eventId: activeEvent?.id ?? null } : null}
         onPickEvent={pickEvent}
         dataVersion={dataVersion}
         vessels={ais.data}
@@ -1368,6 +1379,8 @@ export default function App() {
                   place={place}
                   fields={browseFile === 'missing' ? 'missing' : placeFields}
                   worldTotal={worldTotal}
+                  note={!mobile ? 'below' : figuresOpen ? 'top' : 'closed'}
+                  onAboutData={() => setAboutOpen(true)}
                   energy={placeEnergy}
                   check={place.where.startsWith('c:') ? '' : checkOf(placeFields)}
                   official={official ? { label: official.label, onOpen: () => setOverviewRegion(official.region) } : null}

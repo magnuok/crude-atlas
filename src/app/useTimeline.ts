@@ -3,11 +3,11 @@ import { HISTORY_EVENTS, HISTORY_EVENTS_BY_ID } from '../config/historyEvents';
 import { loadHistory } from '../lib/data';
 import { FIRST_EVENT_YEAR, latestEventUpTo } from '../lib/history';
 import { keepTrying } from '../lib/loadCore.ts';
-import { OPENING_YEAR, playPatch } from '../lib/timelineCore.ts';
+import { OPENING_YEAR, nextStep, playPatch, timelineEnd } from '../lib/timelineCore.ts';
 import type { HistoryFile, HistoryState } from '../types';
 import { worldFly, type FlyTo } from './boxes';
 
-/** How long playback lingers on a year that has a storyline event (ms) */
+/** How long playback lingers on a storyline event (ms) */
 const EVENT_HOLD_MS = 2500;
 
 /**
@@ -48,10 +48,10 @@ export function useTimeline({ historyOn, wanted, startYear, setFlyTo, onPlay }: 
     });
   }, [historyOn, historyData, wanted, setFlyTo]);
   const timelineFrom = Math.min(FIRST_EVENT_YEAR, historyData?.from ?? FIRST_EVENT_YEAR);
-  const timelineTo = historyData?.to ?? new Date().getFullYear();
+  const timelineTo = timelineEnd(historyData?.to ?? new Date().getFullYear(), HISTORY_EVENTS);
   const patchHist = useCallback((patch: Partial<HistoryState>) => setHist((h) => ({ ...h, ...(patch.year != null ? { opening: false } : {}), ...patch })), []);
   const activeEvent = (hist.eventId ? HISTORY_EVENTS_BY_ID.get(hist.eventId) : undefined) ?? latestEventUpTo(hist.year);
-  // playback: one year per tick, lingering on years with a storyline event (and flying there when following)
+  // playback: one year per tick, lingering on every storyline event (and flying there when following)
   const histRef = useRef(hist);
   histRef.current = hist;
   useEffect(() => {
@@ -61,12 +61,12 @@ export function useTimeline({ historyOn, wanted, startYear, setFlyTo, onPlay }: 
     let timer = 0;
     const tick = () => {
       const h = histRef.current;
-      if (h.year >= timelineTo) {
+      const step = nextStep(h, timelineTo, HISTORY_EVENTS);
+      if (!step) {
         setHist((x) => ({ ...x, playing: false }));
         return;
       }
-      const year = h.year + 1;
-      const event = HISTORY_EVENTS.find((e) => e.year === year);
+      const { year, event } = step;
       if (event && h.follow) setFlyTo({ bbox: [event.lon, event.lat, event.lon, event.lat], key: Date.now(), zoom: event.zoom ?? 4.5 });
       setHist((x) => ({ ...x, year, eventId: event?.id ?? null }));
       timer = window.setTimeout(tick, 1000 / h.speed + (event ? EVENT_HOLD_MS : 0));

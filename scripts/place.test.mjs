@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, companyPeriod, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText } from '../shared/placeCore.ts';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, companyPeriod, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText, oeTexts } from '../shared/placeCore.ts';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };
@@ -164,4 +164,11 @@ test('coverage says when the fields add up to more than the official total', () 
   assert.equal(coverageText(5, null), '');
   assert.equal(oilText(103620.9), '103.6 Mb/d');
   assert.equal(gasText(4269.757), '4,270 bcm/yr');
+});
+
+test('a list has one unit: kboe/d for all as soon as one value is below a million', () => {
+  assert.deepEqual(oeTexts([3273.4, 339, 163.7]), ['3,273 kboe/d', '339 kboe/d', '164 kboe/d']);
+  assert.deepEqual(oeTexts([11069, 6400, 4100]), ['11 Mboe/d', '6.4 Mboe/d', '4.1 Mboe/d']);
+  assert.deepEqual(oeTexts([773, 4.26]), ['773 kboe/d', '4.3 kboe/d']);
+  assert.deepEqual(oeTexts([]), []);
 });

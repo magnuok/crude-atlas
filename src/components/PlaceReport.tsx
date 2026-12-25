@@ -5,7 +5,7 @@ import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed, pct } from '../lib/format';
 import type { BrowseRow } from '../../shared/browseCore.ts';
 import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.ts';
-import { coverageText, gasText, oeText as kboe, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
+import { coverageText, gasText, oeText as kboe, oeTexts, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
 import type { CountryEmissions, CountryEmissionsFile, HistorySeries } from '../types';
 import RowButton from './RowButton';
 
@@ -46,7 +46,6 @@ interface Props {
   star?: React.ReactNode;
 }
 
-const kboeOf = (msm3: number) => kboe(msm3ToKboed(msm3, 365));
 const twh = (v: number) => `${fmt(v, v < 10 ? 1 : 0)} TWh`;
 const colorOf = (hc: unknown) => HC_COLORS[String(hc).toUpperCase()] ?? HC_FALLBACK;
 
@@ -72,23 +71,27 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
   const kboed = msm3ToKboed(report.total, 365);
   const loading = fields === null;
 
-  const fieldList = (n: number) => (
-    <ol className="rank summary-rank report-rank">
-      {report.fields.slice(0, n).map((f) => (
-        <li key={f.id} onClick={() => onPickField(f)}>
-          <RowButton className="rank-name"><i style={{ background: colorOf(f.hc) }} />{f.name}</RowButton>
-          <span className="rank-bar"><span style={{ width: `${(f.oe12 / report.fields[0].oe12) * 100}%`, background: colorOf(f.hc) }} /></span>
-          <span className="rank-v">{kboeOf(f.oe12)} <span className="muted">· {pct(f.share)}</span></span>
-          {n > 8 && <span className="rank-sub muted small">{[basin ? countryName(f.country) : f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
-        </li>
-      ))}
-    </ol>
-  );
+  const fieldList = (n: number) => {
+    const list = report.fields.slice(0, n);
+    const texts = oeTexts(list.map((f) => msm3ToKboed(f.oe12, 365)));
+    return (
+      <ol className="rank summary-rank report-rank report-fields">
+        {list.map((f, i) => (
+          <li key={f.id} onClick={() => onPickField(f)}>
+            <RowButton className="rank-name"><i style={{ background: colorOf(f.hc) }} /><span className="rank-text">{f.name}</span></RowButton>
+            <span className="rank-bar"><span style={{ width: `${(f.oe12 / report.fields[0].oe12) * 100}%`, background: colorOf(f.hc) }} /></span>
+            <span className="rank-v">{texts[i]} <span className="muted">· {pct(f.share)}</span></span>
+            {n > 8 && <span className="rank-sub muted small">{[basin ? countryName(f.country) : f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
+          </li>
+        ))}
+      </ol>
+    );
+  };
   const shareList = (items: { key: string; label: string; v: number; share: number; fields: number }[]) => (
     <ol className="rank static summary-rank report-rank">
       {items.map((o) => (
         <li key={o.key}>
-          <span className="rank-name">{o.label}</span>
+          <span className="rank-name"><span className="rank-text">{o.label}</span></span>
           <span className="rank-bar"><span style={{ width: `${(o.v / items[0].v) * 100}%`, background: 'var(--accent)' }} /></span>
           <span className="rank-v">{pct(o.share)} <span className="muted">· {o.fields} field{o.fields === 1 ? '' : 's'}</span></span>
         </li>
