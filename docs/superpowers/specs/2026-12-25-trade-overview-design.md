@@ -54,7 +54,7 @@ depends on whom, more than for analysts looking up single figures.
 - Found while building: the source lists pipeline gas to Europe as "European Union" and "Non-EU Europe" only. Italy, France,
   Spain, Belgium, the United Kingdom and Turkey therefore show LNG alone; their pages say so.
 - MapLibre 5 can draw circles and lines that a click does not find (maplibre-gl-js #8064, fixed in 6; also in the version
-  before this change). `src/map/findable.ts` checks after each change and sets the data again. It can go with version 6.
+  before this change). Solved the same day by the upgrade to version 6; the workaround (`src/map/findable.ts`) is gone.
 - Another fuel moves the map only where it changes whose flows are drawn (Norway, gas to oil). Back leads to the place in
   the list one came from.
 

@@ -6,12 +6,12 @@ import { basinLabelOffsets, basinRadius, circleShown, fieldRadius, hubRadius, is
 import { partsForTiles } from './overlaps.mjs';
 
 const ev = (expr, props = {}, zoom = 7) => {
-  const e = createExpression(expr);
+  const e = createExpression(expr, 'test');
   assert.equal(e.result, 'success', JSON.stringify(e.value));
   return e.value.evaluateWithoutErrorHandling({ zoom }, { type: 1, properties: props });
 };
 const prop = (group, name, expr, props, zoom) => {
-  const e = createPropertyExpression(expr, spec[group][name]);
+  const e = createPropertyExpression(expr, name, spec[group][name]);
   assert.equal(e.result, 'success', JSON.stringify(e.value));
   return e.value.evaluate({ zoom }, { type: 1, properties: props });
 };

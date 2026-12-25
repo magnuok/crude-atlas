@@ -73,4 +73,4 @@ would have to be mixed in from another source), a picture to download, other goo
 - LNG is said wherever a buyer has nothing else listed (Japan, Egypt), not only for the six European countries.
 - A kept band is at 75 %, and names have a light ground of their own: on a dark band they were hard to read.
 - MapView draws at once after its layers are added again. Otherwise a tile that arrives before the next frame, with a
-  flow lit up or dimmed, fails and its lines are missing (MapLibre 5.24).
+  flow lit up or dimmed, fails and its lines are missing (MapLibre 5.24; version 6.23 has the same code).

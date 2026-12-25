@@ -2,7 +2,9 @@ import { fitPadding } from '../lib/fitCore.ts';
 import { groupOf } from '../../shared/companyGroups.ts';
 import { niceName, niceText } from '../../shared/names.ts';
 import { useEffect, useRef } from 'react';
-import maplibregl, { type FilterSpecification, type GeoJSONSource, type LayerSpecification, type Map as MLMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import type { DataDrivenPropertyValueSpecification, ExpressionSpecification, FilterSpecification, GeoJSONSource, LayerSpecification, Map as MLMap, MapGeoJSONFeature, StyleSpecification } from 'maplibre-gl';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { withFocus, type MapFocus } from './focus';
 import { CLUSTER_UNTIL, PIPE_DIM, PIPE_HIGHLIGHT_IDS, ZOOM_RUNGS, SATELLITE, SOURCES, buildLayers, clusteredView, darkMap, type SourceId } from './layers';
@@ -23,13 +25,15 @@ import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, Vi
 import { mediumLabel } from '../config/colors';
 import { REGIONS, regionById } from '../config/regions';
 import { addFacilityIcons, addStorageIcon } from './icons';
-import { setFindableData } from './findable';
 import { DASH_SEQUENCE, WORLD_INTERACTIVE, WORLD_LAYER_IDS, WORLD_ON_TOP, WORLD_SOURCES, addFlowArrowIcons, buildCountriesData, buildFlowsData, buildWorldLayers, type CountryFeatureProps, type FlowFeatureProps, type NodeFeatureProps } from './world';
 import { HISTORY_INTERACTIVE, HISTORY_LAYER_IDS, HISTORY_SOURCES, buildHistoryBubbles, buildHistoryEvents, buildHistoryLayers, type HistoryBubbleProps, type HistoryEventProps } from './history';
 import { EVENT_KIND_LABELS } from '../config/historyEvents';
 import type { LocateStatus, UserLocation } from '../lib/nearby';
 import { VESSEL_INTERACTIVE, VESSEL_LAYER_IDS, VESSEL_SOURCES, addVesselIcons, buildTrackData, buildVesselData, buildVesselLayers, type VesselFeatureProps } from './vessels';
 import { VESSEL_LABELS, estimatePosition, loadTracks, type TracksFile, type VesselsFile } from '../lib/ais';
+
+// the thread that prepares the tiles: a file of its own, whose address MapLibre cannot know after bundling
+maplibregl.setWorkerUrl(maplibreWorker);
 
 /** Timeline state mirrored to the map while the History tab is open */
 export interface MapHistory {
@@ -659,10 +663,9 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
             // it was one of "all flows", and now the main ones are shown
             const kept = flowLight.current.pinned;
             if (kept && !also && !drawn.includes(kept)) return syncWorldSources(map);
-            // (the arrows too: without the lookup table they would not step back with their lines)
-            const stop = ([['flows', data.flows], ['marks', data.marks], ['nodes', data.nodes]] as const).map(([id, d]) => setFindableData(map, WORLD_SOURCES[id], d, 'id'));
-            const stopLoading = stopFlows.current;
-            stopFlows.current = () => { stopLoading(); stop.forEach((f) => f()); };
+            flows.source.setData(data.flows);
+            marks.source.setData(data.marks);
+            nodes.source.setData(data.nodes);
           },
           failed: (error) => console.error('Unable to load trade flows', error),
         });
@@ -704,14 +707,14 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   }
 
   /** the pipelines' own opacity (with a focus: dimmed outside it), while none is selected */
-  const pipeOpacity = useRef<unknown>(null);
+  const pipeOpacity = useRef<DataDrivenPropertyValueSpecification<number> | null | undefined>(null);
   /** The selected pipeline thick and on top, the others fainter; with none selected everything as before. */
   function applyPipeline(map: MLMap) {
     const id = selIdRef.current;
     const pipe = id && id.split('-')[1] === 'pipeline' ? id : null;
     for (const layer of PIPE_HIGHLIGHT_IDS) if (map.getLayer(layer)) map.setFilter(layer, ['==', ['get', 'id'], pipe ?? '']);
     if (!map.getLayer('pipelines-line') || pipeOpacity.current == null) return;
-    map.setPaintProperty('pipelines-line', 'line-opacity', pipe ? ['*', PIPE_DIM, pipeOpacity.current] : pipeOpacity.current);
+    map.setPaintProperty('pipelines-line', 'line-opacity', pipe ? ['*', PIPE_DIM, pipeOpacity.current as ExpressionSpecification] : pipeOpacity.current);
   }
 
   /** The flow pointed at or kept stands out; while one is kept the others step back. */

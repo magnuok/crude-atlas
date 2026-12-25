@@ -26,7 +26,7 @@ export function contentSecurityPolicy({ html, dataUrl, basemapUrl }) {
     // styles set by the map and the charts while the app runs
     'style-src': ["'self'", "'unsafe-inline'"],
     'font-src': ["'self'", 'data:'],
-    // MapLibre starts its workers from a blob
+    // MapLibre's worker is a file of our own; from a blob only if it ever comes from another address
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],

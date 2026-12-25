@@ -4,6 +4,7 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { dataAdmin } from './scripts/data-admin-plugin.mjs';
+import { TARGET } from './scripts/build-target.mjs';
 import { headersFile } from './scripts/headers.mjs';
 import { DEFAULT_DATA } from './shared/previewData.mjs';
 
@@ -23,12 +24,13 @@ if (!process.env.VITE_DATA_URL && !existsSync('public/data/manifest.json')) {
 const mirror = process.env.VITE_DATA_URL && { '/mirror/data': { target: process.env.VITE_DATA_URL, changeOrigin: true, rewrite: (p: string) => p.replace('/mirror/data', '') } };
 
 /** What the app needs from the start, but changes far less often than the app: files of their own, which stay in the browser's cache */
-const VENDORS = { react: /node_modules\/(react|react-dom|scheduler)\/|commonjsHelpers/, maplibre: /node_modules\/maplibre-gl\/.*\.js$/ };
+const VENDORS = { react: /node_modules\/(react|react-dom|scheduler)\/|commonjsHelpers/, maplibre: /node_modules\/maplibre-gl\/.*\.mjs$/ };
 
 export default defineConfig({
   base,
   server: { proxy: mirror || undefined },
   build: {
+    target: TARGET,
     chunkSizeWarningLimit: 1100, // MapLibre alone is about 1 MB
     rollupOptions: { output: { manualChunks: (id) => Object.entries(VENDORS).find(([, files]) => files.test(id))?.[0] } },
   },
