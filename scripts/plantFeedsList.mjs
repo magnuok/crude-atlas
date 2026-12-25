@@ -3,12 +3,14 @@
  * per group of plants fed alike), with the page that names the fields. What a row can hold: scripts/plantFields.mjs.
  *
  * Left out: plants that take gas from a national grid or hundreds of small fields (United States, Canada, Mexico,
- * Egypt, Trinidad), plants whose fields the atlas does not have (Cameroon), and plants no page was found for (Das Island, the
- * first three plants at Bintulu).
+ * Egypt, Trinidad), and plants whose fields the atlas does not have (Cameroon).
  */
 const wikipedia = (title) => ({ label: 'Wikipedia', url: `https://en.wikipedia.org/wiki/${title}` });
 const offshoreTechnology = (page) => ({ label: 'Offshore Technology', url: `https://www.offshore-technology.com/${page}/` });
 const offshoreMagazine = (page) => ({ label: 'Offshore magazine', url: `https://www.offshore-mag.com/${page}` });
+// what the profiles of all three older plants at Bintulu name; Bakong, Gorek and Larak are the fields of block SK408
+const BINTULU = ['asia-field-b-15', 'asia-field-bakong', 'asia-field-gorek', 'asia-field-larak', 'asia-field-pegaga', 'asia-field-kebabangan'];
+const bintulu = (plant) => offshoreTechnology(`marketdata/mlng-${plant}-lng-liquefaction-terminal-malaysia`);
 
 export const PLANT_FEEDS = [
   // Norway: Snøhvit is the one field behind Melkøya
@@ -39,6 +41,10 @@ export const PLANT_FEEDS = [
   { plant: 'ogim-123461', fields: ['asia-field-champion', 'asia-field-southwest-ampa', 'asia-field-maharaja-lela-jamalulalam'], from: offshoreTechnology('marketdata/brunei-lng-liquefaction-terminal-brunei') },
   { plant: 'ogim-123489', fields: ['asia-field-kebabangan'], from: offshoreMagazine('production/article/16790426/petronas-relocates-flng-vessel-offshore-sabah') },
   { plant: 'ogim-123490', fields: ['asia-field-rotan'], from: offshoreMagazine('production/article/14200154/rotan-gas-field-flng-vessel-delivers-first-lng-cargo-offshore-sabah') },
+  // block SK8, which the third plant's profile also names, is not in the atlas
+  { plant: 'ogim-123497', fields: [...BINTULU, 'asia-field-rosmari-marjoram'], from: bintulu('satu') },
+  { plant: 'ogim-123493', fields: [...BINTULU, 'asia-field-mlng-dua'], note: 'MLNG Dua stands for the fields developed for this plant, such as M3, M4 and B11.', from: [bintulu('dua'), { label: 'Global Energy Monitor', url: 'https://www.gem.wiki/MLNG_Dua_Gas_Project_(Malaysia)' }] },
+  { plant: 'ogim-123500', fields: [...BINTULU, 'asia-field-rosmari-marjoram', 'asia-field-sk10'], from: bintulu('tiga') },
   // Bintulu's ninth train: the only one of the four that Eneos owns part of
   { plant: 'ogim-123496', fields: ['asia-field-kasawari', 'asia-field-nc3', 'asia-field-nc8'], from: offshoreTechnology('projects/kasawari-gas-development-project') },
 
@@ -51,6 +57,7 @@ export const PLANT_FEEDS = [
   { plant: 'ogim-123775', fields: ['af-field-greater-tortue-ahmeyim'], from: { label: 'Offshore Technology', url: 'https://www.offshore-technology.com/?p=158600' } },
 
   // Middle East
+  { plant: 'ogim-123759', fields: ['me-field-umm-shaif', 'me-field-lower-zakum', 'me-field-abu-al-bukhoosh'], from: offshoreTechnology('marketdata/abu-dhabi-lng-liquefaction-terminal-the-uae') },
   { plant: 'ogim-123741', fields: ['me-field-khazzan', 'me-field-saih-rawl', 'me-field-barik', 'me-field-saih-nihayda'], from: [wikipedia('Oman_LNG'), { label: 'Oman Observer', url: 'https://www.omanobserver.om/ampArticle/77639' }] },
   { plant: ['ogim-123745', 'ogim-123748', 'ogim-123752', 'ogim-123754', 'ogim-123757', 'ogim-123831', 'me-facility-qatargas-3', 'me-facility-qatargas-4'], fields: ['me-field-north-field'], from: wikipedia('QatarEnergy_LNG') },
 

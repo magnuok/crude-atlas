@@ -18,6 +18,12 @@ test('the Prelude FLNG project is at the floating plant', () => {
   assert.match(note, /floating plant/);
 });
 
+test('Abu Al Bukhoosh is at its platforms, north-east of Das Island', () => {
+  const { geometry, note } = placeField('me-field-abu-al-bukhoosh', { type: 'Point', coordinates: [53.313, 24.422] });
+  assert.deepEqual(geometry, { type: 'Point', coordinates: [53.156, 25.496] });
+  assert.match(note, /platforms/);
+});
+
 test('every other field stays where it is', () => {
   const g = { type: 'Point', coordinates: [1, 2] };
   assert.deepEqual(placeField('asia-field-daqing', g), { geometry: g, moved: false, note: '' });
