@@ -7,6 +7,7 @@ interface Props {
   onBasemap: (b: LayerState['basemap']) => void;
   onAboutData: () => void;
   onClose: () => void;
+  onGuide: () => void;
   onShortcuts?: () => void;
 }
 
@@ -14,7 +15,7 @@ interface Props {
  * The app menu (gear in the desktop rail): a small card over the map – theme, feedback, about the data, legal.
  * It leaves the side panel as it is. Phones show the same in the More tab.
  */
-export default function SettingsMenu({ basemap, onBasemap, onAboutData, onClose, onShortcuts }: Props) {
+export default function SettingsMenu({ basemap, onBasemap, onAboutData, onClose, onGuide, onShortcuts }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -24,7 +25,7 @@ export default function SettingsMenu({ basemap, onBasemap, onAboutData, onClose,
     <>
       <div className="menu-backdrop" onMouseDown={onClose} />
       <div className="app-menu" role="menu" aria-label="Settings">
-        <MoreMenu basemap={basemap} onBasemap={onBasemap} onAboutData={() => { onClose(); onAboutData(); }} onShortcuts={onShortcuts ? () => { onClose(); onShortcuts(); } : undefined} />
+        <MoreMenu basemap={basemap} onBasemap={onBasemap} onAboutData={() => { onClose(); onAboutData(); }} onGuide={() => { onClose(); onGuide(); }} onShortcuts={onShortcuts ? () => { onClose(); onShortcuts(); } : undefined} />
       </div>
     </>
   );

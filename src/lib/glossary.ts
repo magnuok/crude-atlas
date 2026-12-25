@@ -25,9 +25,9 @@ export const HINTS: Record<string, Hint> = {
   'menu-companies': { title: 'Companies', text: 'Who produces: companies ranked for the world, a country, a basin or the map area.', key: 'C' },
   'menu-mine': { title: 'Saved', text: 'Fields, companies, countries, tankers and places you have starred, and what is near you.', key: 'M' },
   'menu-nearby': { title: 'Near me', text: 'Fields and infrastructure around your current location.' },
-  'menu-more': { title: 'More', text: 'Tour, history, theme, about the data and feedback.' },
+  'menu-more': { title: 'More', text: 'Tour, history, the quick guide, theme, about the data and feedback.' },
   'menu-tour': { title: 'Tour', text: 'Flies around the world’s largest oil and gas basins, one after another.', key: 'T' },
-  'menu-settings': { title: 'Settings', text: 'Theme, keyboard shortcuts, feedback and where the data comes from.' },
+  'menu-settings': { title: 'Settings', text: 'The quick guide, theme, keyboard shortcuts, feedback and where the data comes from.' },
 
   // the measures companies are ranked by
   equity12: { title: 'Equity', text: 'The company’s own share of what each field produces.', example: 'Owns 40% of a 100 kboe/d field → 40' },

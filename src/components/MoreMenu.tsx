@@ -10,12 +10,14 @@ interface Props {
   onTour?: () => void;
   /** open History (phones: the More tab) */
   onHistory?: () => void;
+  /** the Quick guide, from its first step */
+  onGuide: () => void;
   /** the keyboard shortcuts (desktop) */
   onShortcuts?: () => void;
 }
 
 /** Theme, about the data, feedback, legal – the gear menu on desktop, the More tab on phones. */
-export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHistory, onShortcuts }: Props) {
+export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHistory, onGuide, onShortcuts }: Props) {
   const base = import.meta.env.BASE_URL;
   return (
     <>
@@ -43,6 +45,9 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHi
         <button className={basemap === 'dark' ? 'on' : ''} onClick={() => onBasemap('dark')}>Ink (dark)</button>
       </div>
       <div className="app-menu-items">
+        <button role="menuitem" onClick={onGuide}>
+          Quick guide <span aria-hidden>›</span>
+        </button>
         <button role="menuitem" onClick={onAboutData}>
           About the data <span aria-hidden>›</span>
         </button>
