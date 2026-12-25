@@ -43,6 +43,19 @@ const REGION_OF = new Map(Object.entries(MEMBERS).flatMap(([id, list]) => list.t
 /** The region of a country (ISO3) or of one of the source's own sums; null for an end nobody knows. */
 export const regionOf = (id: string): TradeRegionId | null => REGION_OF.get(id) ?? null;
 
+/** One step of the way from the world to what is open; `to`: where it leads, null for the open page itself. */
+export interface TradeCrumb { name: string; to: 'world' | 'region' | null }
+/** World › Europe › Norway; nothing when the world is open. The region: only when the country was opened from it. */
+export function tradeCrumbs(country: { name: string } | null, region: TradeRegionId | null): TradeCrumb[] {
+  if (!country && !region) return [];
+  const world: TradeCrumb = { name: 'World', to: 'world' };
+  if (!country) return [world, { name: tradeRegion(region!).name, to: null }];
+  return [world, ...(region ? [{ name: tradeRegion(region).name, to: 'region' as const }] : []), { name: country.name, to: null }];
+}
+/** What a click on the empty map or Esc lets go of: a line kept by a click, an open object, then the country or region. */
+export const letGo = (open: { flow: boolean; object: boolean; trade: boolean }): 'flow' | 'object' | 'trade' | null =>
+  open.flow ? 'flow' : open.object ? 'object' : open.trade ? 'trade' : null;
+
 /** One end of a line: a country, one of the source's sums, or a whole region ("r:me"). */
 export interface TradeEnd { id: string; name: string; lon: number; lat: number; region: TradeRegionId; /** ISO3 when it is a country */ code?: string }
 /** One line: all flows of a fuel (crude + products, pipeline + LNG) from one end to the other. */

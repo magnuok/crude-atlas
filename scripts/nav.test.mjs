@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageKey, paramsFromState, stateFromParams, shouldPush, createUrlWriter } from '../src/lib/navCore.ts';
+import { openedFrom, pageKey, paramsFromState, stateFromParams, shouldPush, createUrlWriter } from '../src/lib/navCore.ts';
 
 const base = { tab: 'explore', lens: 'oilgas', where: 'world', browse: null, id: null, company: null, about: false, focus: null, country: null, year: null };
 const list = { ...base, browse: { what: 'fields', where: 'world', sort: 'oe12' } };
@@ -182,4 +182,18 @@ test('a basin report is its own page in the URL', () => {
   assert.deepEqual(paramsFromState(s), { report: 'b:permian' });
   assert.equal(stateFromParams(new URLSearchParams('report=b:permian'), base).report, 'b:permian');
   assert.equal(stateFromParams(new URLSearchParams('report=b:Perm ian'), base).report, null);
+});
+
+test('"‹" goes back in the history only to the page it names', () => {
+  const energy = { ...base, lens: 'energy' };
+  const europe = { ...energy, trade: 'eu' };
+  const norway = { ...europe, country: 'NOR' };
+  // Europe → Norway → France: France was opened from Norway, not from Europe
+  assert.equal(openedFrom({ ca: true, depth: 2, from: pageKey(europe) }, europe), true);
+  assert.equal(openedFrom({ ca: true, depth: 3, from: pageKey(norway) }, europe), false);
+  // a sort or a place changed on that page since: still that page
+  assert.equal(openedFrom({ ca: true, depth: 2, from: pageKey(europe) }, { ...europe, where: 'c:NO' }), true);
+  // entries from before, and of others
+  assert.equal(openedFrom({ ca: true, depth: 2 }, europe), false);
+  assert.equal(openedFrom(null, europe), false);
 });

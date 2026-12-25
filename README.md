@@ -28,6 +28,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   all flows in one scale; `src/lib/tradeDiagramCore.ts`, `node --test scripts/trade-diagram.test.mjs`), and for a country the share each supplier and
   buyer has of its oil and of its gas. A flow pointed at in the diagram, the list or on the map lights up in all three; a
   click keeps it, the same click or Esc lets go.
+  With a country or region open, a label on the map (*World › Europe › Norway ✕*) leads back; so do a click on the empty
+  map, *Countries & trade* again, and Esc one step at a time.
 * **Full page and panel width** (desktop): *Full page* at the top of every panel and fact box (or `F`) opens it across
   the window – a company profile, a field, a pipeline, a list; for a country or basin it is their report. Two columns
   where there is room; *Show map*, `F` or Esc goes back. `?full=1` keeps it in the link. The panel's right edge can

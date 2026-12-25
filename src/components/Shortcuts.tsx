@@ -5,7 +5,7 @@ import { SHORTCUTS } from '../lib/shortcutsCore.ts';
 export default function Shortcuts({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ...SHORTCUTS.map((s) => [s.keys, s.label] as [string, string]),
-    ['Esc', 'Close, end the tour'],
+    ['Esc', 'Close, end the tour · Countries & trade: one step up'],
     ['← →', 'History: a year back or on (Shift: ten) · Tour: previous / next basin'],
     ['Space', 'History or Tour: play / pause'],
   ];

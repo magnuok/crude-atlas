@@ -249,6 +249,10 @@ li:has(> .row-btn:focus-visible), .row-btn.link:focus-visible { outline: 2px sol
 .detail-head { margin: -4px 0 10px; }
 .back { background: none; border: 0; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; padding: 4px 0; }
 .back:hover { color: var(--text); }
+/* Countries & trade: the way back stays in view while the page scrolls */
+.way-back { position: sticky; top: 0; z-index: 3; margin: -4px -16px 8px; padding: 2px 16px; background: var(--panel-solid); }
+.way-back .back { color: var(--accent); font-size: 13.5px; font-weight: 600; }
+.way-back .back:hover { text-decoration: underline; color: var(--accent); }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text); background: var(--hover); }
 .facts { margin: 16px 0 0; display: grid; gap: 0; }
@@ -370,6 +374,13 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .focus-chip button.chip-link { width: auto; height: auto; border-radius: 6px; background: none; padding: 2px 4px; font: inherit; color: var(--accent, #60a5fa); }
 .focus-chip button.chip-link b { color: var(--text); }
 .focus-chip button.chip-link:hover { background: var(--hover); }
+.trade-crumbs { max-width: 100%; white-space: nowrap; gap: 2px; }
+.trade-crumbs .crumb { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.trade-crumbs .crumb-world { flex: none; }
+.trade-crumbs button { flex: none; }
+.trade-crumbs .crumb-region button { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trade-crumbs .chip-name { padding: 2px 4px; }
+.trade-crumbs > button { margin-left: 2px; }
 .gallery { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 2px; scroll-snap-type: x mandatory; padding-bottom: 4px; }
 .gallery-item { flex: none; width: 168px; height: 112px; padding: 0; border: 0; border-radius: 9px; overflow: hidden; cursor: zoom-in; background: var(--card); scroll-snap-align: start; }
 .gallery-item:first-child { width: 100%; max-width: 368px; height: 190px; }

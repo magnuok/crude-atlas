@@ -38,10 +38,12 @@ interface Props {
   error: string | null;
   /** ISO3 of the country shown in detail */
   selected: string | null;
-  onSelect: (code: string | null) => void;
+  onSelect: (code: string) => void;
   /** the region open, or the one the open country was opened from */
   region: TradeRegionId | null;
-  onRegion: (id: TradeRegionId | null) => void;
+  onRegion: (id: TradeRegionId) => void;
+  /** one step up: from a country to the region it was opened from, or to the world */
+  onUp: () => void;
   world: WorldLayers;
   onWorldChange: (patch: Partial<WorldLayers>) => void;
   onShowWorld: () => void;
@@ -60,7 +62,7 @@ const FUEL_WORDS: Record<WorldFuel, string> = { oil: 'oil', gas: 'gas', total: '
 const inText = (e: { id: string; name: string }) => (/^(r:)?me$/.test(e.id) ? `the ${e.name}` : e.name);
 
 /** The page of the step that is open: a country, a region, or the world. */
-export default function Countries({ data, error, selected, onSelect, region, onRegion, world, onWorldChange, onShowWorld, dark, light, emissions, onEmissionsReport }: Props) {
+export default function Countries({ data, error, selected, onSelect, region, onRegion, onUp, world, onWorldChange, onShowWorld, dark, light, emissions, onEmissionsReport }: Props) {
   const fuel = world.fuel;
   const [trade, setTrade] = useState<TradeFile | null>(null);
   useEffect(() => keepTrying(loadTrade, { done: setTrade, failed: (e) => console.error('Unable to load trade flows', e) }), []);
@@ -85,7 +87,7 @@ export default function Countries({ data, error, selected, onSelect, region, onR
     <CountryDetail
       country={country} fuel={fuel} trade={trade} data={data} fuels={fuels} flows={flows({ kind: 'country', code: country.code })}
       emissions={emissions} onEmissionsReport={onEmissionsReport}
-      backTo={region ? tradeRegion(region).name : 'World'} onBack={() => onSelect(null)} onRegion={onRegion}
+      backTo={region ? tradeRegion(region).name : 'World'} onBack={onUp} onRegion={onRegion}
     />
   );
   if (region) {
@@ -93,7 +95,7 @@ export default function Countries({ data, error, selected, onSelect, region, onR
     const t = trade && regionTotals(trade, fuel).get(region);
     return (
       <div className="panel-body">
-        <div className="detail-head"><button className="back" onClick={() => onRegion(null)}>‹ World</button></div>
+        <div className="detail-head way-back"><button className="back" onClick={onUp}>‹ World</button></div>
         <div className="kicker">Region</div>
         <h2>{r.name}</h2>
         {fuels}
@@ -234,7 +236,7 @@ function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, dat
 
   return (
     <div className="panel-body">
-      <div className="detail-head">
+      <div className="detail-head way-back">
         <button className="back" onClick={onBack}>‹ {backTo}</button>
       </div>
       <div className="kicker">Country</div>

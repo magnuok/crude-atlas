@@ -59,6 +59,11 @@ export function shouldPush(prev: NavState, next: NavState, opts: { fromMap?: boo
   return true;
 }
 
+/** What the browser's history keeps with a page: how many pages of this visit are behind it, and which one it was opened from. */
+export interface NavEntry { ca?: boolean; depth?: number; /** pageKey */ from?: string }
+/** The page before this one in the history is `target`. */
+export const openedFrom = (entry: NavEntry | null, target: NavState): boolean => !!entry?.ca && entry.from === pageKey(target);
+
 /** The URL parameters of a state (keys with nothing to say are left out). */
 export function paramsFromState(s: NavState): Record<string, string> {
   const p: Record<string, string> = {};

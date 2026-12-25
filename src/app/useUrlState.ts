@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createUrlWriter, paramsFromState, shouldPush, stateFromParams, type NavState } from '../lib/navCore.ts';
+import { createUrlWriter, openedFrom, pageKey, paramsFromState, shouldPush, stateFromParams, type NavEntry, type NavState } from '../lib/navCore.ts';
 
 /**
  * The panel in the URL, so it can be shared (the camera is in #map=), and its pages in the browser's history:
@@ -31,12 +31,12 @@ export function useUrlState(navState: NavState, restore: (s: ReturnType<typeof s
   useEffect(() => {
     const u = new URL(location.href);
     u.search = new URLSearchParams(paramsFromState(navState)).toString();
-    const st = history.state as { ca?: boolean; depth?: number } | null;
+    const st = history.state as NavEntry | null;
     const depth = st?.ca && typeof st.depth === 'number' ? st.depth : 0;
     const prev = prevNav.current;
     if (prev && !replaceNext.current && u.search !== location.search && shouldPush(prev, navState, { fromMap: lastPickFromMap.current })) {
-      urlWriter.push({ ca: true, depth: depth + 1 }, u);
-    } else urlWriter.replace({ ca: true, depth }, u);
+      urlWriter.push({ ca: true, depth: depth + 1, from: pageKey(prev) }, u);
+    } else urlWriter.replace({ ca: true, depth, from: st?.from }, u);
     prevNav.current = navState;
     replaceNext.current = false;
     lastPickFromMap.current = false;
@@ -61,7 +61,7 @@ export function useUrlState(navState: NavState, restore: (s: ReturnType<typeof s
    * `parent` (what "←" did before), in place of the link's entry so the system's back still leaves the site.
    */
   const goBack = useCallback((parent: () => void) => {
-    const st = history.state as { ca?: boolean; depth?: number } | null;
+    const st = history.state as NavEntry | null;
     if (st?.ca && (st.depth ?? 0) > 0) {
       urlWriter.flush();
       history.back();
@@ -70,5 +70,11 @@ export function useUrlState(navState: NavState, restore: (s: ReturnType<typeof s
     replaceNext.current = true;
     parent();
   }, [urlWriter]);
-  return { goBack, replaceNext, lastPickFromMap };
+  /** A "←" that names its page: back in the history only when that page is the one before, else `open` it. */
+  const goBackTo = useCallback((target: NavState, open: () => void) => {
+    const st = history.state as NavEntry | null;
+    if ((st?.depth ?? 0) > 0 && !openedFrom(st, target)) open();
+    else goBack(open);
+  }, [goBack]);
+  return { goBack, goBackTo, replaceNext, lastPickFromMap };
 }
