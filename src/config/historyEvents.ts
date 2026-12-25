@@ -189,6 +189,12 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     url: `${W}Hassi_Messaoud_oil_field`, fieldId: 'af-field-hassi-messaoud',
   },
   {
+    id: 'methane-pioneer-1959', year: 1959, kind: 'technology', title: 'Methane Pioneer: the first LNG cargo', place: 'Canvey Island, Thames Estuary, UK',
+    lon: 0.55, lat: 51.51, zoom: 6,
+    text: 'The Methane Pioneer, a converted wartime cargo ship, leaves Louisiana in January 1959 with about 5\u00a0000\u00a0m³ of liquefied natural gas and reaches Canvey Island on 20 February – the first LNG carried across an ocean. Regular trade starts in 1964, when the Methane Princess brings Algerian gas to Britain: gas no longer needs a pipeline to reach its market.',
+    url: `${W}Methane_Pioneer`,
+  },
+  {
     id: 'groningen-1959', year: 1959, kind: 'discovery', title: 'Groningen: Europe\'s giant gas field', place: 'Slochteren, Netherlands',
     lon: 6.80, lat: 53.22, zoom: 6,
     text: 'The Slochteren-1 well finds gas on 22 July 1959; the field turns out to hold some 2 800 billion m³, among the largest in the world. It converts the Netherlands and its neighbours to gas and triggers the search for gas under the North Sea.',
@@ -235,6 +241,12 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     lon: 0.97, lat: 57.72, zoom: 6,
     text: 'BP finds Forties in October 1970 and Shell/Esso find Brent in 1971 – the two largest UK fields. First oil flows in 1975 and the UK is a net exporter by 1981; Brent crude becomes the global price benchmark.',
     url: `${W}Forties_Oil_Field`, fieldId: 'uk-field-forties',
+  },
+  {
+    id: 'north-field-1971', year: 1971, kind: 'discovery', title: 'North Field: the largest gas field in the world', place: 'Persian Gulf, off north-east Qatar',
+    lon: 52.00, lat: 26.40, zoom: 6,
+    text: 'Gas is found off Qatar in 1971, but it takes 14 years and 15 appraisal wells to show how much: with South Pars, its continuation in Iran, it is the largest gas field in the world. LNG makes it exportable. The first cargo leaves Ras Laffan for Japan at the end of 1996 and Qatar becomes one of the largest LNG exporters – every cargo through the Strait of Hormuz.',
+    url: `${W}South_Pars/North_Dome_Gas-Condensate_field`, fieldId: 'me-field-north-field',
   },
   {
     id: 'embargo-1973', year: 1973, kind: 'market', title: 'The 1973 oil embargo', place: 'Kuwait City, Kuwait',
