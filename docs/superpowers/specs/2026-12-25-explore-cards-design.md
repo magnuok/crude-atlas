@@ -13,7 +13,10 @@ Fact boxes, companies and the official statistics already had their figures in t
   operators' numbers mean is a line of its own.
 * The headings, also *Lists* and *Top lists*, are in the text colour.
 * One unit in a list: kboe/d for all as soon as one value is below 1 Mboe/d. "3.3 Mboe/d" over "339 kboe/d" read as less.
-* A name too long for its row ends in "…".
+* A name too long for its row ends in "…", on a phone after a second line.
+* The country and basin reports have the same two rules, and all bars of a list the same length to fill.
+* "Fields and platforms near you" is under the lists. Above them it pushed them out of the half-open sheet, and its blue
+  button was the strongest thing on the page.
 * Phones: "About these figures" is behind the ⓘ of the place bar. A tap shows it above the figures (and scrolls there), a
   second tap or another place closes it; *About the data ›* is in it. In lists, Companies and on a computer the ⓘ opens
   About the data as before, and on a computer the text stands under the figures.

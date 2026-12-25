@@ -29,6 +29,7 @@ interface Props {
   onAllFields: () => void;
   onAllCompanies: () => void;
   onQuery: (q: BrowseQuery) => void;
+  /** the offer to use the phone's location, under the lists */
   nearMe?: ReactNode;
   /** a note above everything (the map limited to some countries) */
   banner?: ReactNode;
@@ -120,7 +121,6 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
           <span><FullIcon /> {place.where.startsWith('b:') ? 'Full basin report: fields, companies, countries' : 'Full country report: history, fields, records'}</span> <span aria-hidden>›</span>
         </button>
       )}
-      {nearMe}
 
       {top.length > 0 && (
         <ListCard title="Largest fields" all="All fields" onAll={onAllFields}>
@@ -150,6 +150,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
         </ListCard>
       )}
 
+      {nearMe}
       {official && (
         <button className="official-link" onClick={official.onOpen}>
           {official.label} <span aria-hidden>›</span>

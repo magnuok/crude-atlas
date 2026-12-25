@@ -1044,6 +1044,8 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .list-card { margin-top: 10px; }
   .list-card > header { margin-bottom: 0; }
   .list-means { margin-top: -8px; }
+  /* "Upper Wolfcamp - Eog Resources" and "- Devon Energy" differ only at the end: a second line before the "…" */
+  .summary-rank .rank-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
   .place-pick { font-size: 17px; }
 }
 .companies-title { font-size: 16px; margin: 0 0 6px; }
@@ -1172,6 +1174,9 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .report-section h2 { font-size: 16px; margin: 0 0 8px; }
 .report-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 32px; }
 .report-rank li { row-gap: 0; }
+/* every row's bar is as long as the next one's */
+.report-rank .rank-v { min-width: 104px; }
+.report-fields .rank-v { min-width: 126px; }
 .report-rank .rank-sub { grid-column: 1 / -1; padding-left: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .report-chart { position: relative; }
 .report-legend { display: flex; gap: 14px; margin-bottom: 4px; color: var(--text); }
