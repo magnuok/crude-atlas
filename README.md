@@ -89,6 +89,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   and the data regions behind the current map view, recomputed whenever the map comes to rest.
   The whole world and countries lead with the official figures (EIA), with how much of them the fields add up to and
   which countries' field numbers are more than 20 % off; an area's figure is marked as a sum of its fields. Open a data region for its full statistics (history, reserves).
+  The figures stand in tiles and each list in a card with the way to all of it beside its heading; a list has one unit
+  (`oeTexts`). On a phone the ⓘ of the place bar opens what the figures rest on, with the way to *About the data*.
 
 ## Features
 * Vector map (MapLibre GL) in a **Paper** (default) or **Ink** theme, with toggleable layers: fields with their **production**
