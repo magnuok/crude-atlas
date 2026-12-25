@@ -146,7 +146,11 @@ export const REGIONS: Region[] = [
     licence: 'open data',
   },
   { id: 'asia', name: 'Asia', group: 'Asia-Pacific', bbox: [60, -11, 146, 54], available: true, ...GEM },
-  { id: 'au', name: 'Australia & Oceania', group: 'Asia-Pacific', bbox: [110, -48, 180, 0], available: true, ...GEM },
+  {
+    id: 'au', name: 'Australia & Oceania', group: 'Asia-Pacific', bbox: [110, -48, 180, 0], available: true, ...GEM,
+    // Queensland's fields stand at their wells (scripts/gemPlaces.mjs)
+    moreCredits: [{ name: 'Queensland borehole series (© State of Queensland)', url: 'https://www.data.qld.gov.au/dataset/queensland-borehole-series', licence: 'CC BY 4.0' }],
+  },
 ];
 
 export const regionById = (id: string) => REGIONS.find((r) => r.id === id) ?? REGIONS[0];

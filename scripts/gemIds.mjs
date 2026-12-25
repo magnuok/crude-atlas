@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Field ids of the GEM regions. An id is the unit's name (links and scripts/overlaps.mjs use it), and GEM renames
- * units now and then – a curated rule would then silently stop working. So the fields named in overlaps.mjs and
- * data-check-baseline.json are pinned to GEM's own unit id (ProjectID, which stays) in scripts/data/gem-ids.json:
+ * units now and then – a curated rule would then silently stop working. So the fields named in overlaps.mjs, gemPlaces.mjs
+ * and data-check-baseline.json are pinned to GEM's own unit id (ProjectID, which stays) in scripts/data/gem-ids.json:
  * such a unit keeps its field id whatever it is called.
  *
- * After adding fields to overlaps.mjs or the baseline: npm run data:gem-ids (needs built data and GEM's feeds in
+ * After adding fields to overlaps.mjs, gemPlaces.mjs or the baseline: npm run data:gem-ids (needs built data and GEM's feeds in
  * .cache, i.e. a data build) – or, with files from elsewhere:
  *   node scripts/gemIds.mjs --data <folder with tiles/lookup> --feeds <a.geojson>,<b.geojson>
  */
@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GEM_REGIONS } from './gem-regions.mjs';
 import { slug } from './lib.mjs';
+import { KEPT, PLACES } from './gemPlaces.mjs';
 import { OVERLAPS } from './overlaps.mjs';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'gem-ids.json');
@@ -21,11 +22,16 @@ const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'ge
 /** GEM unit id → field id without its region ("daqing"). */
 export const gemPins = () => JSON.parse(readFileSync(FILE, 'utf8'));
 
+/** "me-field-north-field-east" → "north-field-east" */
+export const withoutRegion = (id) => id.slice(id.indexOf('-field-') + 7);
+
 /** Every field id the curated rules name. */
 export const curatedIds = (baseline) => new Set([
   ...OVERLAPS.flatMap((o) => [o.part, o.of]),
   ...(baseline.distinct ?? []).flat(),
   ...Object.entries(baseline.separate ?? {}).flatMap(([id, s]) => [id, ...s.fields]),
+  ...Object.keys(PLACES),
+  ...Object.keys(KEPT),
 ]);
 
 /**
@@ -66,7 +72,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const curated = [...curatedIds(readJson(new URL('./data-check-baseline.json', import.meta.url)))].filter((id) => GEM_REGIONS[id.split('-field-')[0]]);
   const { pins, missing } = pinsFor(curated, records, feeds.flatMap((f) => readJson(f).features.map((x) => x.properties)));
   // a unit that is not in today's data keeps the pin it has
-  const wanted = new Set(missing.map((id) => id.split('-field-')[1]));
+  const wanted = new Set(missing.map(withoutRegion));
   for (const [unit, id] of Object.entries(existsSync(FILE) ? gemPins() : {})) if (wanted.has(id)) pins[unit] ??= id;
   writeFileSync(FILE, `${JSON.stringify(Object.fromEntries(Object.entries(pins).sort(([a], [b]) => (a < b ? -1 : 1))), null, 1)}\n`);
   console.log(`[gem-ids] ${Object.keys(pins).length} fields pinned${missing.length ? `; not in the data: ${missing.join(', ')}` : ''}`);

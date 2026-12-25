@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { curatedIds, gemPins, idAllocator, pinsFor } from './gemIds.mjs';
+import { curatedIds, gemPins, idAllocator, pinsFor, withoutRegion } from './gemIds.mjs';
 import { GEM_REGIONS } from './gem-regions.mjs';
 
 const unit = (ProjectID, name) => ({ ProjectID, name });
@@ -33,6 +33,6 @@ test('pinsFor finds the GEM unit of each curated field by its wiki page', () => 
 test('every curated field from GEM is pinned to its GEM unit', () => {
   const pinned = new Set(Object.values(gemPins()));
   const baseline = JSON.parse(readFileSync(new URL('./data-check-baseline.json', import.meta.url), 'utf8'));
-  const loose = [...curatedIds(baseline)].filter((id) => GEM_REGIONS[id.split('-field-')[0]] && !pinned.has(id.split('-field-')[1]));
-  assert.deepEqual(loose, [], 'run node scripts/gemIds.mjs (see the file) after changing scripts/overlaps.mjs or the baseline');
+  const loose = [...curatedIds(baseline)].filter((id) => GEM_REGIONS[id.split('-field-')[0]] && !pinned.has(withoutRegion(id)));
+  assert.deepEqual(loose, [], 'run node scripts/gemIds.mjs (see the file) after changing scripts/overlaps.mjs, scripts/gemPlaces.mjs or the baseline');
 });

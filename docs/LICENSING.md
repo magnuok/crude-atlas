@@ -10,6 +10,7 @@ allow commercial use. Status as of December 2026 – ✅ fine, ⚠️ to clarify
 | BOEM / BSEE | US Gulf | public domain | ✅ | – |
 | OGIM v3.1 (EDF) incl. VIIRS flaring | plants, terminals, flaring | CC BY 4.0 | ✅ | keep the credit |
 | Climate TRACE | emissions layer; estimates per country; crude processed per refinery | CC BY 4.0 (fields marked "license restricted" in the API – production and transport – are not used; refineries' crude runs and capacity are not marked, and refining is not among the exceptions in the terms, checked Dec 2026) | ✅ | keep the credit (shown in the fact box and map credits) |
+| Queensland borehole series (© State of Queensland) | positions of Queensland's gas fields | CC BY 4.0 | ✅ | keep the credit ("About the data") |
 | EU emissions trading register (European Commission) | CO₂ per site in Norway, Denmark and the Netherlands | CC BY 4.0 | ✅ | keep the credit (fact box and "About the data") |
 | National Atmospheric Emissions Inventory (DESNZ) | CO₂ per site in the UK | OGL v3 | ✅ | keep the credit (fact box and "About the data") |
 | Global Carbon Project (Zenodo 5569234) | country CO₂ from burning oil and gas, and flaring | CC BY 4.0 | ✅ | keep the credit (country report, "About the data") |

@@ -227,7 +227,10 @@
   "me-field-mabrouk-l100000312553": {
    "why": "other fields of the same operator, not part of the project",
    "fields": [
-    "me-field-bahja-north-and-south"
+    "me-field-bahja-north-and-south",
+    "me-field-qarn-alam",
+    "me-field-yibal",
+    "me-field-yibal-khuff"
    ]
   },
   "me-field-rabab-harweel-integrated": {

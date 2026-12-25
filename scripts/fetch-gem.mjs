@@ -65,7 +65,7 @@ import {
 } from './gemReports.mjs';
 import { addBcField, addMine, addOilSandsScheme, addStateGroup, markSubunits, rollUpParts } from './gemFields.mjs';
 import { gemPipelines, gemPlatforms, matchers, NATIONAL_SOURCE_COUNTRIES } from './gemInfrastructure.mjs';
-import { placeField } from './gemPlaces.mjs';
+import { crowdedPoints, placeField } from './gemPlaces.mjs';
 
 const THIS_YEAR = new Date().getUTCFullYear();
 const BBL_PER_SM3 = 6.2898;
@@ -132,6 +132,7 @@ async function buildRegion(regionId) {
   const fieldInfo = [];
   const prodById = new Map();
   const fieldDocs = [];
+  const crowded = crowdedPoints(units.map((f) => f.geometry));
   const reportedIds = new Set(); // fields with a regulator's production (not GEM's estimate)
   let refYears = new Set();
 
@@ -195,7 +196,7 @@ async function buildRegion(regionId) {
     const status = refYear ? 'Producing' : stopped ? stopped : /operat/i.test(p.Status) ? 'Producing' : /mothball|idle/i.test(p.Status) ? 'Production suspended' : /decommission|abandon|retired/i.test(p.Status) ? 'Shut down' : 'Unknown';
     const hc = hcOf(p.FuelType, oilY, gasY);
     const country = regionCountry(p.CountriesOrAreas);
-    const place = placeField(`${REGION.id}-field-${id}`, f.geometry);
+    const place = placeField(`${REGION.id}-field-${id}`, f.geometry, crowded);
     const props = {
       id: `${REGION.id}-field-${id}`,
       npdid: id,
@@ -214,7 +215,7 @@ async function buildRegion(regionId) {
       productionType: p.ProductionType || null,
       discoveryYear: Number(p.DiscoveryYear) || null,
       startYear: Number(p.StartYear1) || null,
-      locationAccuracy: place.moved ? 'approximate' : p.LocationAccuracy || null,
+      locationAccuracy: place.accuracy ?? (p.LocationAccuracy || null),
       oe12: round(oilY + gasY, 4),
       oil12: round(oilY, 4),
       gas12: round(gasY, 4),

@@ -22,6 +22,8 @@ import path from 'node:path';
 import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkShares, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
 import { ISO3 } from '../shared/iso3166.mjs';
 import { missingOverlaps } from './overlaps.mjs';
+import { farFromNamesakes } from './fieldPositions.mjs';
+import { KEPT } from './gemPlaces.mjs';
 import { groupOf } from '../shared/companyGroups.ts';
 import { FIELD_EXTENT, officialProduction } from '../shared/placeCore.ts';
 import { SOURCES } from './sources.mjs';
@@ -51,11 +53,14 @@ const reference = energy.countries;
 // every field id (parts of other fields too – the browse rows leave those out) and the estimates' years
 const ids = new Set();
 const countryOf = new Map(); // field id → country (parts of other fields too: companies list them)
+const positions = { fields: [], sites: [], reviewed: KEPT };
 let stale = 0, counted = 0;
 const listed = new Map(rows.map((r) => [r.id, r]));
 for (const region of index.regions) {
   const records = await readJson(path.join(DATA, 'tiles/lookup', `${region}.json`)).catch(() => []);
-  for (const { p } of records) {
+  for (const { p, b } of records) {
+    if (b && p?.kind === 'field') positions.fields.push({ id: p.id, name: p.name, country: p.country, box: b });
+    if (b && (p?.kind === 'facility' || p?.kind === 'flare')) positions.sites.push({ name: p.name, country: p.country, box: b });
     if (p?.kind !== 'field') continue;
     ids.add(p.id);
     countryOf.set(p.id, p.country);
@@ -116,6 +121,8 @@ const findings = [
   ...checkCompanyCountries([...groups.values()], officialKboed, { max: baseline.companyMax, known: new Map(Object.entries(baseline.countries).filter(([iso3]) => iso2Of.has(iso3)).map(([iso3, k]) => [iso2Of.get(iso3), k.why])) }),
   ...checkShares(companyFiles),
   ...(index.feedProblems ?? []).map((text) => ({ level: 'warning', code: 'plant-fields', text: `Fields of a plant: ${text} – review scripts/plantFeedsList.mjs` })),
+  // the USA: creeks and towns of one name in many states; the fields there are placed by the states
+  ...farFromNamesakes(positions, { skip: ['US'] }).map((f) => ({ level: 'warning', code: 'far-from-namesake', text: `${f.name} (${f.id}) lies ${f.km} km from “${f.site}” (${f.at.map((v) => v.toFixed(3)).join(', ')}) – review scripts/gemPlaces.mjs` })),
   ...missingOverlaps(ids).map((o) => ({ level: 'warning', code: 'overlap-gone', text: `Curated overlap ${o.part} → ${o.of} no longer matches the data (renamed upstream?) – review scripts/overlaps.mjs` })),
 ];
 const totals = {
