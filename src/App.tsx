@@ -25,7 +25,7 @@ import { queryFromParams, rowsOf, type BrowseQuery, type BrowseRow } from '../sh
 import { useSwipeBack } from './lib/swipeBack';
 import { paramsFromState, type NavState } from './lib/navCore.ts';
 import TradeCrumbs from './components/TradeCrumbs';
-import { areaCountries, companiesInPlace, countryRatios, dataBasis, deviatingCountries, deviationText, isWorldView, metricsFor, officialProduction, placeLabel, placeRows, viewPlace, viewTotals, type Place } from '../shared/placeCore.ts';
+import { areaCountries, companiesInPlace, countryRatios, dataBasis, deviatingCountries, deviationText, isWorldView, metricsFor, oeText, officialProduction, placeLabel, placeRows, viewPlace, viewTotals, type Place } from '../shared/placeCore.ts';
 import { PANEL_W, RAIL_W, clampPanelWidth, isWidePanel } from './lib/panelCore.ts';
 import FullButton from './components/FullButton';
 import PanelResizer from './components/PanelResizer';
@@ -63,7 +63,7 @@ import { countryName, type CountryOption } from './lib/countryNames';
 import { tilesUrl } from './lib/tiles';
 import { searchEntry, type SearchEntry } from './lib/search';
 import { groupOf } from '../shared/companyGroups.ts';
-import { fmt, msm3ToKboed } from './lib/format';
+import { msm3ToKboed } from './lib/format';
 import type { MapFocus } from './map/focus';
 import { loadCountryOutlines, loadTrade } from './lib/data';
 import { drawnScope, isTradeRegion, letGo, scopeKey, type TradeRegionId, type TradeScope } from './lib/tradeCore.ts';
@@ -1109,7 +1109,7 @@ export default function App() {
   const vesselOpen = vesselMmsi != null ? ais.data?.vessels.find((v) => v.m === vesselMmsi) : undefined;
   const lowered = !mobile || !selected ? null
     : selected.kind === 'vessel' ? { name: vesselOpen?.n ?? niceName(selected.name), sub: vesselOpen ? VESSEL_LABELS[vesselOpen.c].replace(/s$/, '') : 'Ship' }
-    : selected.kind === 'field' && Number(selected.oe12) > 0 ? { name: niceName(selected.name), sub: fmtKboed(msm3ToKboed(Number(selected.oe12), 365)) }
+    : selected.kind === 'field' && Number(selected.oe12) > 0 ? { name: niceName(selected.name), sub: oeText(msm3ToKboed(Number(selected.oe12), 365)) }
     : { ...featureText(selected), name: markedName };
   const panelTitle = selected ? null : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
 
@@ -1218,7 +1218,7 @@ export default function App() {
               <b>{company.short}</b>
             </button>
             <span className="chip-more">
-              {' '}· {company.fields.length} field{company.fields.length === 1 ? '' : 's'} · {fmtKboed(msm3ToKboed(company.equity12, 365))} equity
+              {' '}· {company.fields.length} field{company.fields.length === 1 ? '' : 's'} · {oeText(msm3ToKboed(company.equity12, 365))} equity
             </span>
             <button onClick={() => setCompanyId(null)} aria-label="Clear company focus" title="Show everything again">✕</button>
           </div>
@@ -1392,7 +1392,7 @@ export default function App() {
                   nearMe={mobile && !nearPromptDismissed && geo.status === 'off' ? (
                     <div className="near-prompt">
                       <span className="near-prompt-text">📍 Fields and platforms near you</span>
-                      <button className="btn small primary" onClick={() => { dismissNearPrompt(); onLocate(); }}>Show</button>
+                      <button className="btn primary" onClick={() => { dismissNearPrompt(); onLocate(); }}>Show</button>
                       <button className="near-prompt-x" onClick={dismissNearPrompt} aria-label="Not now" title="Not now">✕</button>
                     </div>
                   ) : null}
@@ -1550,9 +1550,4 @@ export default function App() {
       <HintLayer />
     </div>
   );
-}
-
-/** "1.4 Mboe/d" / "85 kboe/d" */
-function fmtKboed(v: number): string {
-  return v >= 1000 ? `${fmt(v / 1000, 1)} Mboe/d` : `${fmt(v, 0)} kboe/d`;
 }

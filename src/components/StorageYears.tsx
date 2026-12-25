@@ -3,6 +3,7 @@ import ChartTable from './ChartTable';
 import { ESTIMATE_OPACITY } from '../map/emissionCircle.ts';
 import { co2Rows, co2Text, co2Unit } from '../../shared/siteEmissionsCore.ts';
 import { STORAGE_COLOR, measureText, missingText, repeatedText, spreadText, yearsTitle } from '../../shared/storageCore.ts';
+import Tile from './Tile';
 
 /** A project of the London Register (scripts/storageRegister.mjs), as the fact box gets it */
 export interface StorageProject {
@@ -40,16 +41,8 @@ export default function StorageYears({ p }: { p: StorageProject }) {
   return (
     <>
       <div className="tiles">
-        <div className="tile big">
-          <div className="tile-v">{co2Text(p.latest)}</div>
-          <div className="tile-l">CO₂ {p.typical ? 'a year' : `in ${p.year}`}</div>
-        </div>
-        {p.total != null && p.since !== String(p.year) && (
-          <div className="tile">
-            <div className="tile-v">{co2Text(p.total)}</div>
-            <div className="tile-l">since {p.since}</div>
-          </div>
-        )}
+        <Tile big text={co2Text(p.latest)} label={`CO₂ ${p.typical ? 'a year' : `in ${p.year}`}`} />
+        {p.total != null && p.since !== String(p.year) && <Tile text={co2Text(p.total)} label={`since ${p.since}`} />}
       </div>
       {rows.length > 1 && (
         <>

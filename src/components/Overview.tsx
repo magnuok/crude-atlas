@@ -5,6 +5,9 @@ import type { Summary } from '../types';
 import ProductionChart from './ProductionChart';
 import ListHead from './ListHead';
 import RowButton from './RowButton';
+import BackRow from './BackRow';
+import Tile from './Tile';
+import { oeNumber, oeText } from '../../shared/placeCore.ts';
 
 /** Statistics of one data region (summary.json): production, history, largest fields. Opened from the place summary in Explore. */
 interface Props {
@@ -25,7 +28,7 @@ export default function Overview({ summary, onPick, onBack, backLabel = 'Explore
 
   return (
     <div className="panel-body">
-      {onBack && <button className="back" onClick={onBack}>← {backLabel}</button>}
+      {onBack && <BackRow label={backLabel} onBack={onBack} />}
       <div className="kicker">Official statistics</div>
       <h2>{summary.name}</h2>
       <p className="muted small">
@@ -34,18 +37,9 @@ export default function Overview({ summary, onPick, onBack, backLabel = 'Explore
       </p>
 
       <div className="tiles">
-        <div className="tile big">
-          <div className="tile-v">{fmt(kboed / 1000, 2)}</div>
-          <div className="tile-l">million boe/d</div>
-        </div>
-        <div className="tile">
-          <div className="tile-v" style={{ color: HC_COLORS.OIL }}>{fmt(liquids, 1)}</div>
-          <div className="tile-l">MSm³ liquids</div>
-        </div>
-        <div className="tile">
-          <div className="tile-v" style={{ color: HC_COLORS.GAS }}>{fmt(l.gas, 1)}</div>
-          <div className="tile-l">GSm³ gas</div>
-        </div>
+        <Tile big text={oeText(kboed)} label="oil and gas" />
+        <Tile text={`${fmt(liquids, 1)} MSm³`} label="liquids" color={HC_COLORS.OIL} />
+        <Tile text={`${fmt(l.gas, 1)} GSm³`} label="gas" color={HC_COLORS.GAS} />
       </div>
 
       <div className="split-bar" title="Share of oil-equivalent production">
@@ -75,7 +69,7 @@ export default function Overview({ summary, onPick, onBack, backLabel = 'Explore
             <span className="rank-bar">
               <span style={{ width: `${(f.oe12 / max) * 100}%`, background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
             </span>
-            <span className="rank-v">{fmt(msm3ToKboed(f.oe12, 365), 0)}</span>
+            <span className="rank-v">{oeNumber(msm3ToKboed(f.oe12, 365))}</span>
           </li>
         ))}
       </ol>

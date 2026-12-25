@@ -75,7 +75,7 @@ test('the lead names the size, the largest field and the main operator', () => {
 test('the lead groups thousands and leaves out an operator with a small share', () => {
   const fields = Array.from({ length: 1730 }, (_, i) => field(`f${i}`, i === 0 ? 100 : 1, { name: i === 0 ? 'Spraberry' : `F${i}`, op: i < 5 ? 'Small Co' : '' }));
   const r = countryReport(fields, [], { year: 2026 });
-  assert.equal(reportLead('United States', r, 33000), 'United States produces about 33 Mboe/d of oil and gas from 1,730 producing fields in the data. Spraberry is the largest.');
+  assert.equal(reportLead('United States', r, 33000), 'United States produces about 33.0 Mboe/d of oil and gas from 1,730 producing fields in the data. Spraberry is the largest.');
 });
 
 test('a report key is a country (ISO2) or a basin', () => {

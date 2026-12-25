@@ -2,6 +2,7 @@ import ListHead from './ListHead';
 import { changeSince, groupMine, type SavedItem, type SavedKind } from '../lib/mineCore.ts';
 import { ago, ladenState, underway, type Vessel } from '../lib/ais';
 import { fmt, msm3ToKboed } from '../lib/format';
+import { oeText } from '../../shared/placeCore.ts';
 import ByInput from './ByInput';
 
 const GROUP_TITLE: Record<SavedKind, string> = {
@@ -21,10 +22,7 @@ export interface MineLive {
   vessel: (mmsi: number) => Vessel | undefined | null;
 }
 
-const kboed = (msm3: number) => {
-  const v = msm3ToKboed(msm3, 365);
-  return v >= 1000 ? `${fmt(v / 1000, 1)} Mboe/d` : `${fmt(v, v < 10 ? 1 : 0)} kboe/d`;
-};
+const kboed = (msm3: number) => oeText(msm3ToKboed(msm3, 365));
 
 /** "▲ 4 % since saved" – only for a change of at least 1 %. */
 function Change({ then, now }: { then?: number; now?: number }) {

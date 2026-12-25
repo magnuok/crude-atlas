@@ -3,6 +3,7 @@ import ChartTable from './ChartTable';
 import { SERIES } from '../config/colors';
 import { ESTIMATE_OPACITY } from '../map/emissionCircle.ts';
 import { fmt } from '../lib/format';
+import Tile from './Tile';
 
 /** Climate TRACE's estimate for a refinery (scripts/refineryRuns.mjs): crude a year in thousand barrels a day, and what it emits */
 export interface Runs {
@@ -22,16 +23,8 @@ export default function RefineryRuns({ runs }: { runs: Runs }) {
     <>
       <h3>Crude oil processed <span className="muted small">(thousand barrels a day)</span></h3>
       <div className="tiles">
-        <div className="tile big">
-          <div className="tile-v">{fmt(last.v, 0)}</div>
-          <div className="tile-l">kb/d in {last.year}, estimate</div>
-        </div>
-        {runs.cap ? (
-          <div className="tile">
-            <div className="tile-v">{fmt(runs.cap, 0)}</div>
-            <div className="tile-l">kb/d capacity</div>
-          </div>
-        ) : null}
+        <Tile big text={`${fmt(last.v, 0)} kb/d`} label={`in ${last.year}, estimate`} />
+        {runs.cap ? <Tile text={`${fmt(runs.cap, 0)} kb/d`} label="capacity" /> : null}
       </div>
       <ChartTable caption="Crude oil processed a year, estimate" rows={rows.map((r) => [r.year, r.v == null ? 'no figure' : `${fmt(r.v, 0)} thousand barrels a day`])} />
       <div style={{ height: 150 }} aria-hidden="true">

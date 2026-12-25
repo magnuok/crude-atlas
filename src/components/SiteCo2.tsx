@@ -5,6 +5,7 @@ import { EMISSION_COLOR } from '../config/colors';
 import { ESTIMATE_OPACITY } from '../map/emissionCircle.ts';
 import { fmt } from '../lib/format';
 import { co2Change, co2Notes, co2Rows, co2Text, co2Unit, lastFigure, type Co2, type Co2Line, type Co2Main, type SiteEmission } from '../../shared/siteEmissionsCore.ts';
+import Tile from './Tile';
 
 /** CO₂ emitted by a field, platform or plant: in full where the figure belongs, a line with a link where it is part of another's. */
 export default function SiteCo2({ sites, isField, onPick }: { sites: Co2[] | undefined; isField: boolean; onPick: (id: string) => void }) {
@@ -50,16 +51,8 @@ export function SiteCo2Full({ site, named = false }: { site: SiteEmission; named
     <>
       <h3>CO₂ emitted{named ? ` – ${site.name}` : ''}</h3>
       <div className="tiles">
-        <div className="tile big">
-          <div className="tile-v">{co2Text(last.value)}</div>
-          <div className="tile-l">CO₂ in {last.year}{site.modelled?.includes(last.year) ? ', estimate' : ''}</div>
-        </div>
-        {change != null && (
-          <div className="tile">
-            <div className="tile-v">{change > 0 ? '+' : ''}{fmt(change, 0)} %</div>
-            <div className="tile-l">vs {last.year - 1}</div>
-          </div>
-        )}
+        <Tile big text={co2Text(last.value)} label={`CO₂ in ${last.year}${site.modelled?.includes(last.year) ? ', estimate' : ''}`} />
+        {change != null && <Tile text={`${change > 0 ? '+' : ''}${fmt(change, 0)} %`} label={`vs ${last.year - 1}`} />}
       </div>
       {rows.length > 1 && <ChartTable caption="CO₂ emitted a year" rows={rows.map((r) => [String(r.year), r.v == null ? 'no figure' : `${co2Text(unit === 'kt' ? r.v / 1000 : r.v)}${r.estimated ? ', estimate' : ''}`])} />}
       {rows.length > 1 && (

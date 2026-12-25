@@ -9,7 +9,9 @@ import ListHead from './ListHead';
 import RowButton from './RowButton';
 import { Term } from './Hint';
 import { HINTS, hint } from '../lib/glossary.ts';
-import { companyPeriod, type CompanyInPlace, type CompanyMetric } from '../../shared/placeCore.ts';
+import { companyPeriod, oeNumber, oeRow, oeText, type CompanyInPlace, type CompanyMetric } from '../../shared/placeCore.ts';
+import BackRow from './BackRow';
+import Tile from './Tile';
 
 type Metric = CompanyMetric;
 const METRICS: { id: Metric; label: string; sub?: string; unit: string; conv: (v: number) => number }[] = [
@@ -106,18 +108,9 @@ export function CompanyList({ ranked, placeName, world, basis, basisKind, metric
           {list.length > RANK_MAX && <p className="small muted">Top {RANK_MAX} of {list.length} – search for any company by name.</p>}
           <p className="muted small" title={`Latest month per source: ${cutoff}`}>{metric === 'remainingNet' ? '' : `${companyPeriod(basisKind, metric === 'equity12')} `}{basis ? `${basis}. ` : ''}{latestData(cutoff)}</p>
           <div className="tiles">
-            <div className="tile big">
-              <div className="tile-v">{fmt(top(3) * 100, 0)} %</div>
-              <div className="tile-l">held by top 3</div>
-            </div>
-            <div className="tile">
-              <div className="tile-v">{list.length}</div>
-              <div className="tile-l">companies</div>
-            </div>
-            <div className="tile">
-              <div className="tile-v">{fmt(top(10) * 100, 0)} %</div>
-              <div className="tile-l">held by top 10</div>
-            </div>
+            <Tile big text={`${fmt(top(3) * 100, 0)} %`} label="held by top 3" />
+            <Tile text={fmt(list.length, 0)} label="companies" />
+            <Tile text={`${fmt(top(10) * 100, 0)} %`} label="held by top 10" />
           </div>
 
 
@@ -198,30 +191,16 @@ export function CompanyDetail({
 
   return (
     <div className="panel-body">
-      <div className="detail-head">
-        <button className="back" onClick={onBack}>← All companies</button>
-        {star}
-      </div>
+      <BackRow label="Companies" onBack={onBack}>{star}</BackRow>
       <div className="kicker"><i className="dot" style={{ background: color }} />Company · #{rank + 1} worldwide by equity production</div>
       <h2>{c.name}</h2>
 
       <div className="cols">
       <div>
       <div className="tiles">
-        <div className="tile big">
-          <div className="tile-v">{fmt(msm3ToKboed(c.equity12, 365), 1)}</div>
-          <div className="tile-l"><Term k="kboed">kboe/d</Term> <Term k="equity12">equity</Term></div>
-        </div>
-        <div className="tile">
-          <div className="tile-v">{fmt(msm3ToKboed(c.operated12, 365), 0)}</div>
-          <div className="tile-l">kboe/d <Term k="operated12">operated</Term></div>
-        </div>
-        {c.remainingNet > 0 && (
-          <div className="tile">
-            <div className="tile-v">{fmt(c.remainingNet, 1)}</div>
-            <div className="tile-l">MSm³ o.e. net reserves (Norwegian shelf)</div>
-          </div>
-        )}
+        <Tile big text={oeText(msm3ToKboed(c.equity12, 365))} label={<Term k="equity12">equity</Term>} />
+        <Tile text={oeText(msm3ToKboed(c.operated12, 365))} label={<Term k="operated12">operated</Term>} />
+        {c.remainingNet > 0 && <Tile text={`${fmt(c.remainingNet, 1)} MSm³ o.e.`} label="net reserves (Norwegian shelf)" />}
       </div>
       <p className="small muted">
         Partner in <b>{c.fields.length}</b> fields, operator of <b>{c.operatedFields}</b>. Fields where the company holds a share are
@@ -247,7 +226,7 @@ export function CompanyDetail({
                     <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44}
                       tickFormatter={(v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)}k` : fmt(v, 0))} />
                     <Tooltip contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
-                      formatter={(v: number) => [`${fmt(v, 1)} kboe/d`, 'Equity']} />
+                      formatter={(v: number) => [oeRow(v), 'Equity']} />
                     <Area dataKey="v" stroke={color} fill={color} fillOpacity={0.4} isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -287,7 +266,7 @@ export function CompanyDetail({
               </RowButton>
               <span className="rank-v muted">{fmt(f.share, 1)} %</span>
               <span className="rank-bar"><span style={{ width: `${(net / (maxNet / 100)) * 100}%`, background: color }} /></span>
-              <span className="rank-v">{net > 0 ? fmt(msm3ToKboed(net, 365), 1) : '–'}</span>
+              <span className="rank-v">{net > 0 ? oeNumber(msm3ToKboed(net, 365)) : '–'}</span>
             </li>
           );
         })}

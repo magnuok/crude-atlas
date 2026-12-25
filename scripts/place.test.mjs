@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, companyPeriod, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText, oeTexts } from '../shared/placeCore.ts';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, companyPeriod, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText, oeText, oeRow } from '../shared/placeCore.ts';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };
@@ -166,9 +166,11 @@ test('coverage says when the fields add up to more than the official total', () 
   assert.equal(gasText(4269.757), '4,270 bcm/yr');
 });
 
-test('a list has one unit: kboe/d for all as soon as one value is below a million', () => {
-  assert.deepEqual(oeTexts([3273.4, 339, 163.7]), ['3,273 kboe/d', '339 kboe/d', '164 kboe/d']);
-  assert.deepEqual(oeTexts([11069, 6400, 4100]), ['11 Mboe/d', '6.4 Mboe/d', '4.1 Mboe/d']);
-  assert.deepEqual(oeTexts([773, 4.26]), ['773 kboe/d', '4.3 kboe/d']);
-  assert.deepEqual(oeTexts([]), []);
+test('a figure on its own: Mboe/d from a million a day, always with the same decimals', () => {
+  assert.deepEqual([167012, 99950, 99949, 11474, 4996, 1000, 999.5].map(oeText), ['167 Mboe/d', '100 Mboe/d', '99.9 Mboe/d', '11.5 Mboe/d', '5.0 Mboe/d', '1.0 Mboe/d', '1.0 Mboe/d']);
+  assert.deepEqual([999.4, 665.2, 12.3, 9.96, 4.26, 0.04, 0].map(oeText), ['999 kboe/d', '665 kboe/d', '12 kboe/d', '10 kboe/d', '4.3 kboe/d', '<0.1 kboe/d', '0 kboe/d']);
+});
+
+test('a row of a list is always in kboe/d, so that rows can be compared', () => {
+  assert.deepEqual([11069, 3273.4, 339, 4.26].map(oeRow), ['11,069 kboe/d', '3,273 kboe/d', '339 kboe/d', '4.3 kboe/d']);
 });

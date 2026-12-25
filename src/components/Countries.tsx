@@ -11,6 +11,8 @@ import { FlowSection } from './TradeFlows';
 import type { FlowLight } from './flowLight';
 import ByInput from './ByInput';
 import { EmissionsBlock } from './CountryEmissions';
+import BackRow from './BackRow';
+import Tile from './Tile';
 
 type RankBy = 'production' | 'consumption' | 'exporters' | 'importers';
 
@@ -96,15 +98,15 @@ export default function Countries({ data, error, selected, onSelect, region, onR
     const t = trade && regionTotals(trade, fuel).get(region);
     return (
       <div className="panel-body">
-        <div className="detail-head way-back"><button className="back" onClick={onUp}>‹ World</button></div>
+        <BackRow label="World" onBack={onUp} />
         <div className="kicker">Region</div>
         <h2>{r.name}</h2>
         {fuels}
         {t && (
-          <div className="tiles trade-tiles">
-            <div className="tile"><div className="tile-v">{fmt(t.out, 0)}</div><div className="tile-l">Mtoe a year sold to other regions</div></div>
-            <div className="tile"><div className="tile-v">{fmt(t.in, 0)}</div><div className="tile-l">Mtoe a year bought from them</div></div>
-            <div className="tile"><div className="tile-v">{fmt(t.inside, 0)}</div><div className="tile-l">Mtoe a year traded inside</div></div>
+          <div className="tiles">
+            <Tile big text={`${fmt(t.out, 0)} Mtoe`} label="a year sold to other regions" />
+            <Tile text={`${fmt(t.in, 0)} Mtoe`} label="a year bought from them" />
+            <Tile text={`${fmt(t.inside, 0)} Mtoe`} label="a year traded inside" />
           </div>
         )}
         {flows({ kind: 'region', id: region })}
@@ -237,9 +239,7 @@ function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, dat
 
   return (
     <div className="panel-body">
-      <div className="detail-head way-back">
-        <button className="back" onClick={onBack}>‹ {backTo}</button>
-      </div>
+      <BackRow label={backTo} onBack={onBack} />
       <div className="kicker">Country</div>
       <h2>{(trade && shareHeadline(trade, country, fuel)) ?? country.name}</h2>
       {net != null && (

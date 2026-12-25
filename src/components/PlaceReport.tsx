@@ -5,10 +5,11 @@ import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed, pct } from '../lib/format';
 import type { BrowseRow } from '../../shared/browseCore.ts';
 import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.ts';
-import { coverageText, gasText, oeText as kboe, oeTexts, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
+import { coverageText, gasText, oeRow, oeText as kboe, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
 import type { CountryEmissions, CountryEmissionsFile, HistorySeries } from '../types';
 import ListHead from './ListHead';
 import RowButton from './RowButton';
+import Tile from './Tile';
 
 export type ReportTab = 'overview' | 'fields' | 'records' | 'emissions';
 const TABS: { id: ReportTab; label: string }[] = [
@@ -74,14 +75,13 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
 
   const fieldList = (n: number) => {
     const list = report.fields.slice(0, n);
-    const texts = oeTexts(list.map((f) => msm3ToKboed(f.oe12, 365)));
     return (
       <ol className="list bars report-rank">
-        {list.map((f, i) => (
+        {list.map((f) => (
           <li key={f.id} onClick={() => onPickField(f)}>
             <RowButton className="rank-name"><i style={{ background: colorOf(f.hc) }} /><span className="rank-text">{f.name}</span></RowButton>
             <span className="rank-bar"><span style={{ width: `${(f.oe12 / report.fields[0].oe12) * 100}%`, background: colorOf(f.hc) }} /></span>
-            <span className="rank-v">{texts[i]} <span className="muted">· {pct(f.share)}</span></span>
+            <span className="rank-v">{oeRow(msm3ToKboed(f.oe12, 365))} <span className="muted">· {pct(f.share)}</span></span>
             {n > 8 && <span className="rank-sub across muted small">{[basin ? countryName(f.country) : f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
           </li>
         ))}
@@ -107,10 +107,10 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
           <div className="report-kicker">{basin ? 'Basin report' : 'Country report'}</div>
           <div className="report-title-row">
             <h1>{name}</h1>
-            {star}
             <span className="report-actions">
-              <button className="btn small" onClick={onShowOnMap}>Show on map</button>
-              <button className="report-x" onClick={onClose} aria-label="Close the report" title="Close (Esc)">✕</button>
+              {star}
+              <button className="btn" onClick={onShowOnMap}>Show on map</button>
+              <button className="panel-close report-x" onClick={onClose} aria-label="Close the report" title="Close (Esc)">✕</button>
             </span>
           </div>
           {basis && <div className="small muted">{basis}</div>}
@@ -130,20 +130,20 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
         ) : tab === 'overview' ? (
           <>
             <p className="report-lead">{reportLead(name, report, kboed, official)}</p>
-            <div className="report-tiles">
+            <div className="tiles">
               {official ? (
                 <>
-                  {official.oilKbd != null && <div><b>{oilText(official.oilKbd)}</b><span>oil and other liquids{official.oilShare != null && ` · ${pct(official.oilShare)} of the world`}</span></div>}
-                  {official.gasBcm != null && <div><b>{gasText(official.gasBcm)}</b><span>dry gas{official.gasShare != null && ` · ${pct(official.gasShare)} of the world`}</span></div>}
+                  {official.oilKbd != null && <Tile big text={oilText(official.oilKbd)} label="oil and other liquids" note={official.oilShare != null && `${pct(official.oilShare)} of world`} />}
+                  {official.gasBcm != null && <Tile text={gasText(official.gasBcm)} label="dry gas" note={official.gasShare != null && `${pct(official.gasShare)} of world`} />}
                 </>
               ) : (
-                <div><b>{report.producing ? kboe(kboed) : '–'}</b><span>oil &amp; gas from the fields, last 12 months</span></div>
+                <Tile big text={report.producing ? kboe(kboed) : '–'} label="from the fields here" note="last 12 months" />
               )}
-              <div><b>{fmt(report.producing, 0)}</b><span>producing fields</span></div>
+              <Tile text={fmt(report.producing, 0)} label="producing fields" />
               {basin ? (
-                <div><b>{fmt(report.countries.length, 0)}</b><span>{report.countries.length === 1 ? 'country' : 'countries'}{report.countries[0] ? ` · largest ${countryName(report.countries[0].code)}` : ''}</span></div>
+                <Tile text={fmt(report.countries.length, 0)} label={report.countries.length === 1 ? 'country' : 'countries'} note={report.countries[0] && `largest: ${countryName(report.countries[0].code)}`} />
               ) : (
-                <div><b>{peak ? peak.year : '–'}</b><span>{peak ? `peak year · ${twh(peak.twh)} of oil & gas` : 'peak year'}</span></div>
+                <Tile text={peak ? String(peak.year) : '–'} label="peak year" note={peak && `${twh(peak.twh)} of oil & gas`} />
               )}
             </div>
             {official && report.producing > 0 && (

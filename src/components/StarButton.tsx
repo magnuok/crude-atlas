@@ -2,7 +2,7 @@
 export default function StarButton({ saved, onToggle, what }: { saved: boolean; onToggle: () => void; what: string }) {
   return (
     <button
-      className={`star-btn${saved ? ' on' : ''}`}
+      className={`btn star-btn${saved ? ' on' : ''}`}
       onClick={onToggle}
       aria-pressed={saved}
       title={saved ? 'Remove from Saved' : 'Save'}

@@ -1,4 +1,4 @@
-import { gasText, oilText } from '../../shared/placeCore.ts';
+import { gasText, oeText as kboe, oilText } from '../../shared/placeCore.ts';
 
 /** The status line beside the legend: what is in view, and how fresh the live data is. */
 
@@ -12,8 +12,6 @@ export function ago(ms: number): string {
   const d = Math.round(ms / 86400000);
   return `${d} day${d === 1 ? '' : 's'} ago`;
 }
-
-const kboe = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} Mboe/d` : `${v < 10 ? v.toFixed(1) : Math.round(v)} kboe/d`);
 
 /**
  * `official`: the whole world is in view – its official production, as in the panel, instead of the fields' sum.

@@ -7,6 +7,7 @@ import { FUEL_LABELS, fmtEnergy, rankProducers, twhToBcm, twhToMbd, worldValue }
 import { figuresYear } from '../lib/timelineCore.ts';
 import ByInput from './ByInput';
 import type { HistoryEvent, HistoryFile, HistoryFuel, HistoryState } from '../types';
+import Tile from './Tile';
 
 interface Props {
   data: HistoryFile | null;
@@ -66,18 +67,9 @@ export default function History({ data, error, state, event, onChange, onPickEve
 
       {figYear < year && <p className="small">Production: {figYear} figures, the latest available. They do not show what has changed since.</p>}
       <div className="tiles">
-        <div className="tile big">
-          <div className="tile-v">{world && world > 0 ? fmtEnergy(world, fuel).replace('≈ ', '') : '–'}</div>
-          <div className="tile-l">world {FUEL_LABELS[fuel].toLowerCase()} production{approx ? ' (approx.)' : figYear < year ? ` in ${figYear}` : ''}</div>
-        </div>
-        <div className="tile">
-          <div className="tile-v" style={{ color: fuel === 'gas' ? HC_COLORS.GAS : HC_COLORS.OIL }}>{ranked[0] ? `${Math.round(ranked[0].share * 100)} %` : '–'}</div>
-          <div className="tile-l">{ranked[0] ? `${ranked[0].name}, largest producer` : 'no producer recorded'}</div>
-        </div>
-        <div className="tile">
-          <div className="tile-v">{producers || '–'}</div>
-          <div className="tile-l">producing countries</div>
-        </div>
+        <Tile big text={world && world > 0 ? fmtEnergy(world, fuel).replace('≈ ', '') : '–'} label={`world ${FUEL_LABELS[fuel].toLowerCase()} production${approx ? ' (approx.)' : figYear < year ? ` in ${figYear}` : ''}`} />
+        <Tile text={ranked[0] ? `${Math.round(ranked[0].share * 100)} %` : '–'} label={ranked[0] ? `${ranked[0].name}, largest producer` : 'no producer recorded'} color={fuel === 'gas' ? HC_COLORS.GAS : HC_COLORS.OIL} />
+        <Tile text={String(producers || '–')} label="producing countries" />
       </div>
 
       {event && (
@@ -95,9 +87,9 @@ export default function History({ data, error, state, event, onChange, onPickEve
             {event.url && <a className="small" href={event.url} target="_blank" rel="noreferrer">Wikipedia ↗</a>}
           </div>
           <div className="story-pager">
-            <button className="story-nav" onClick={() => prev && onPickEvent(prev.id)} disabled={!prev} title={prev ? `${prev.year} · ${prev.title}` : undefined}>‹ {prev ? prev.year : 'Previous'}</button>
+            <button className="btn story-nav" onClick={() => prev && onPickEvent(prev.id)} disabled={!prev} title={prev ? `${prev.year} · ${prev.title}` : undefined}>‹ {prev ? prev.year : 'Previous'}</button>
             <span className="small muted">{eventIndex + 1} / {HISTORY_EVENTS.length}{event.year < year ? ` · latest up to ${year}` : ''}</span>
-            <button className="story-nav" onClick={() => next && onPickEvent(next.id)} disabled={!next} title={next ? `${next.year} · ${next.title}` : undefined}>{next ? next.year : 'Next'} ›</button>
+            <button className="btn story-nav" onClick={() => next && onPickEvent(next.id)} disabled={!next} title={next ? `${next.year} · ${next.title}` : undefined}>{next ? next.year : 'Next'} ›</button>
           </div>
         </article>
       )}

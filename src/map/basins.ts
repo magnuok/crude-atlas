@@ -2,6 +2,7 @@ import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { LABEL_FONT } from './basemap';
 import { TERMINALS } from '../config/terminals';
 import { BASIN_TEXT, basinLabelOffsets, basinRadius } from '../lib/productionCore.ts';
+import { oeText } from '../../shared/placeCore.ts';
 
 /**
  * The zoomed-out overview: one labelled bubble per big producing basin ("Permian Basin · 12.2 Mboe/d"),
@@ -42,8 +43,6 @@ export interface BasinFeatureProps {
   bb: string;
 }
 
-export const fmtMboed = (kboed: number) => (kboed >= 1000 ? `${(kboed / 1000).toFixed(1)} Mboe/d` : `${Math.round(kboed)} kboe/d`);
-
 export function basinFeatures(file: BasinsFile): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
@@ -51,7 +50,7 @@ export function basinFeatures(file: BasinsFile): GeoJSON.FeatureCollection {
       type: 'Feature',
       id: i,
       geometry: { type: 'Point', coordinates: [b.lon, b.lat] },
-      properties: { id: b.id, name: b.name, kboed: b.kboed, value: fmtMboed(b.kboed), fields: b.fields, top: b.top.join(', '), bb: b.bbox.join(',') } satisfies BasinFeatureProps,
+      properties: { id: b.id, name: b.name, kboed: b.kboed, value: oeText(b.kboed), fields: b.fields, top: b.top.join(', '), bb: b.bbox.join(',') } satisfies BasinFeatureProps,
     })),
   };
 }

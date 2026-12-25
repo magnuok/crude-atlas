@@ -23,6 +23,9 @@ import { productionField } from '../../shared/facilityField.ts';
 import RefineryRuns, { type Runs } from './RefineryRuns';
 import SiteCo2, { SiteCo2Full } from './SiteCo2';
 import { SITE_SOURCE, type Co2, type SiteEmission } from '../../shared/siteEmissionsCore.ts';
+import BackRow from './BackRow';
+import Tile from './Tile';
+import { oeRow, oeText } from '../../shared/placeCore.ts';
 
 interface Props {
   /** label of the back button (the tab the detail was opened from) */
@@ -75,10 +78,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
 
   return (
     <div className="panel-body">
-      <div className="detail-head">
-        <button className="back" onClick={onClose} aria-label={`Back to ${backLabel.toLowerCase()}`}>← {backLabel}</button>
-        {star}
-      </div>
+      <BackRow label={backLabel} onBack={onClose}>{star}</BackRow>
       <div className="kicker">
         {p.kind === 'facility' ? (
           <img className="kicker-icon" src={iconDataUrl(String(p.category), Boolean(p.processing))} alt="" />
@@ -137,8 +137,8 @@ function OpenInMaps({ p, geometry }: { p: BaseProps; geometry?: GeoJSON.Geometry
   return (
     <div className="open-in">
       <span className="muted small">{directions ? 'Directions' : 'Open in'}</span>
-      <a className="btn small" href={links.google} target="_blank" rel="noreferrer">Google Maps ↗</a>
-      <a className="btn small" href={links.apple} target="_blank" rel="noreferrer">Apple Maps ↗</a>
+      <a className="btn" href={links.google} target="_blank" rel="noreferrer">Google Maps ↗</a>
+      <a className="btn" href={links.apple} target="_blank" rel="noreferrer">Apple Maps ↗</a>
     </div>
   );
 }
@@ -175,9 +175,9 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
         extraCredit={source}
       />
       <div className="tiles">
-        <Tile v={oe12 > 0 ? fmt(msm3ToKboed(oe12, 365), 1) : '–'} l="kboe/d (last 12 mo)" big />
-        <Tile v={fmt(p.remainingOe, 1)} l="MSm³ o.e. remaining" />
-        <Tile v={fmt(p.recoverableOe, 1)} l="MSm³ o.e. recoverable" />
+        <Tile big text={oe12 > 0 ? oeText(msm3ToKboed(oe12, 365)) : '–'} label={oe12 > 0 ? 'last 12 months' : 'production, last 12 months'} />
+        <Tile text={fmt(p.remainingOe, 1)} label="MSm³ o.e. remaining" />
+        <Tile text={fmt(p.recoverableOe, 1)} label="MSm³ o.e. recoverable" />
       </div>
 
       <h3>Production</h3>
@@ -396,7 +396,7 @@ function FedBy({ p, index, onPick }: { p: BaseProps; index: Props['index']; onPi
       <ul className="list wrap">
         {fields.slice(0, all ? undefined : FACILITIES_SHOWN).map((f) => (
           <li key={f.id} onClick={() => onPick(f.id)}>
-            <RowButton className="rank-name"><span className="rank-text">{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {fmt(msm3ToKboed(Number(f.oe12), 365), 1)} kboe/d{f.prodYear ? ` in ${f.prodYear}` : ''}</span> : null}</span></RowButton>
+            <RowButton className="rank-name"><span className="rank-text">{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {oeRow(msm3ToKboed(Number(f.oe12), 365))}{f.prodYear ? ` in ${f.prodYear}` : ''}</span> : null}</span></RowButton>
           </li>
         ))}
       </ul>
@@ -436,8 +436,8 @@ function DiscoveryBody({ p, region, index, onPick }: { p: BaseProps; region: str
   return (
     <>
       <div className="tiles">
-        <Tile v={fmt(p.recoverableOe, 2)} l="MSm³ o.e. recoverable (est.)" big />
-        <Tile v={p.discoveryYear ? String(p.discoveryYear) : '–'} l="Discovery year" />
+        <Tile text={fmt(p.recoverableOe, 2)} label="MSm³ o.e. recoverable (est.)" big />
+        <Tile text={p.discoveryYear ? String(p.discoveryYear) : '–'} label="Discovery year" />
       </div>
       <Facts
         rows={[
@@ -532,8 +532,8 @@ function FlareBody({ p }: { p: BaseProps }) {
   return (
     <>
       <div className="tiles">
-        <Tile v={fmt(last?.v ?? 0, 1)} l={`million m³ flared in ${last?.year ?? '–'}`} big />
-        <Tile v={fmt(peak.v, 1)} l={`peak (${peak.year})`} />
+        <Tile text={fmt(last?.v ?? 0, 1)} label={`million m³ flared in ${last?.year ?? '–'}`} big />
+        <Tile text={fmt(peak.v, 1)} label={`peak (${peak.year})`} />
       </div>
       {rows.length > 1 && (
         <div style={{ height: 150 }}>
@@ -580,9 +580,9 @@ function EmissionBody({ p, emissions }: { p: BaseProps; emissions: Props['emissi
   return (
     <>
       <div className="tiles">
-        <Tile v={fmt(last?.v ?? 0, 2)} l={`Mt CO₂e in ${last?.year ?? '–'}`} big />
-        {change != null && <Tile v={`${change > 0 ? '+' : ''}${fmt(change, 0)} %`} l={`vs ${prev.year}`} />}
-        {ch4 > 0 && <Tile v={fmt(ch4 * 1000, ch4 >= 0.1 ? 0 : 1)} l="kt methane" />}
+        <Tile text={fmt(last?.v ?? 0, 2)} label={`Mt CO₂e in ${last?.year ?? '–'}`} big />
+        {change != null && <Tile text={`${change > 0 ? '+' : ''}${fmt(change, 0)} %`} label={`vs ${prev.year}`} />}
+        {ch4 > 0 && <Tile text={fmt(ch4 * 1000, ch4 >= 0.1 ? 0 : 1)} label="kt methane" />}
       </div>
       {rows.length > 1 && (
         <div style={{ height: 150 }}>
@@ -660,7 +660,7 @@ function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
       {project && <StorageYears p={project} />}
       {stored > 0 && (
         <div className="tiles">
-          <Tile v={fmt(stored, 0)} l={`tonnes stored since ${longDate(p.since)}`} big />
+          <Tile text={fmt(stored, 0)} label={`tonnes stored since ${longDate(p.since)}`} big />
         </div>
       )}
       {rows.length > 1 && (
@@ -742,15 +742,6 @@ function Facts({ rows }: { rows: [string, unknown][] }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-function Tile({ v, l, big }: { v: string; l: string; big?: boolean }) {
-  return (
-    <div className={`tile${big ? ' big' : ''}`}>
-      <div className="tile-v">{v}</div>
-      <div className="tile-l">{l}</div>
-    </div>
   );
 }
 

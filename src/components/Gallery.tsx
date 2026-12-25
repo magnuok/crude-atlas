@@ -78,10 +78,10 @@ export default function Gallery({ names, extra = [], extraCredit }: { names: str
               </div>
             </figcaption>
             <div className="lightbox-nav">
-              <button onClick={() => setOpen((open! - 1 + items.length) % items.length)}>‹</button>
+              <button className="btn" onClick={() => setOpen((open! - 1 + items.length) % items.length)}>‹</button>
               <span className="small muted">{open! + 1} / {items.length}</span>
-              <button onClick={() => setOpen((open! + 1) % items.length)}>›</button>
-              <button onClick={() => setOpen(null)}>✕</button>
+              <button className="btn" onClick={() => setOpen((open! + 1) % items.length)}>›</button>
+              <button className="btn" onClick={() => setOpen(null)}>✕</button>
             </div>
           </figure>
         </div>

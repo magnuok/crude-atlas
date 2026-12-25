@@ -4,6 +4,7 @@
  * instead of the generic card. Without DOM or Workers APIs, so node --test can run it
  * (scripts/preview.test.mjs).
  */
+import { oeText as rate } from './placeCore.ts';
 import { co2Text } from './siteEmissionsCore.ts';
 
 /** Link-preview fetchers and search engines. Everyone else gets the page untouched, without any data lookup. */
@@ -89,8 +90,6 @@ export function findLookupRecord(text, id) {
 const SM3_TO_BBL = 6.2898;
 /** MSm³ oil equivalent a year → thousand barrels a day */
 export const kboed = (msm3) => (msm3 * 1e6 * SM3_TO_BBL) / 365 / 1000;
-const num = (v) => (v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? v.toFixed(0) : v.toFixed(1));
-const rate = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 100000 ? 0 : 1)} Mboe/d` : `${num(v)} kboe/d`);
 
 const regionNames = (() => {
   try {

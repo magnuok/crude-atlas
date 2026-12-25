@@ -230,12 +230,15 @@ const num = (v: number, digits: number) => v.toLocaleString('en', { minimumFract
 export const oilText = (kbd: number): string => (kbd >= 1000 ? `${num(kbd / 1000, 1)} Mb/d` : `${num(kbd, kbd < 10 ? 1 : 0)} kb/d`);
 /** "4,270 bcm/yr" */
 export const gasText = (bcm: number): string => `${num(bcm, bcm < 10 ? 1 : 0)} bcm/yr`;
-/** "32 Mboe/d", "4.2 Mboe/d", "745 kboe/d" */
-export const oeText = (kboed: number): string => (kboed >= 1000 ? `${num(kboed / 1000, kboed >= 10000 ? 0 : 1)} Mboe/d` : `${num(kboed, kboed < 10 ? 1 : 0)} kboe/d`);
 
-/** The values of one list, all in the same unit: "3.3 Mboe/d" above "339 kboe/d" would read as the smaller one. */
-export const oeTexts = (kboed: number[]): string[] =>
-  kboed.some((v) => v < 1000) ? kboed.map((v) => `${num(v, v < 10 ? 1 : 0)} kboe/d`) : kboed.map(oeText);
+// Oil and gas production is written in one of these three ways everywhere: app, map, link previews. (The map's own field
+// labels are a MapLibre expression: productionCore productionText.)
+/** kboe/d without the unit, where a heading gives it: "1,907", "339", "4.3" */
+export const oeNumber = (kboed: number): string => (kboed > 0 && kboed < 0.05 ? '<0.1' : num(kboed, kboed > 0 && kboed < 9.95 ? 1 : 0));
+/** A row of a list, always in kboe/d: "3.3 Mboe/d" above "339 kboe/d" would read as the smaller one. */
+export const oeRow = (kboed: number): string => `${oeNumber(kboed)} kboe/d`;
+/** A figure on its own: "167 Mboe/d", "11.5 Mboe/d", "1.0 Mboe/d", "745 kboe/d" */
+export const oeText = (kboed: number): string => (kboed >= 999.5 ? `${num(kboed / 1000, kboed >= 99950 ? 0 : 1)} Mboe/d` : oeRow(kboed));
 
 /** How the fields' sum compares with the official total: " – 97 % of the official 33 Mboe/d of crude, condensate and gas" */
 export function coverageText(fieldKboed: number, stats: OfficialProduction | null): string {

@@ -1,6 +1,7 @@
 import { TOUR_STEP_MS, type TourStop } from '../lib/tourCore.ts';
 import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
+import { oeText } from '../../shared/placeCore.ts';
 
 interface Props {
   stop: TourStop;
@@ -15,7 +16,6 @@ interface Props {
   onReport?: () => void;
 }
 
-const kboed = (v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)} Mboe/d` : `${fmt(v, 0)} kboe/d`);
 const canFullscreen = typeof document !== 'undefined' && !!document.documentElement.requestFullscreen;
 
 /** The Tour's caption and controls – everything else is hidden while the map flies from basin to basin. */
@@ -32,8 +32,8 @@ export default function Tour({ stop, index, count, playing, onPrev, onNext, onPl
         <div className="tour-title">{stop.name}</div>
         <div className="tour-sub">
           {stop.world
-            ? `${kboed(stop.kboed)} from ${fmt(stop.fields, 0)} fields in the major producing basins`
-            : [kboed(stop.kboed), `${fmt(stop.fields, 0)} field${stop.fields === 1 ? '' : 's'}`, countries].filter(Boolean).join(' · ')}
+            ? `${oeText(stop.kboed)} from ${fmt(stop.fields, 0)} fields in the major producing basins`
+            : [oeText(stop.kboed), `${fmt(stop.fields, 0)} field${stop.fields === 1 ? '' : 's'}`, countries].filter(Boolean).join(' · ')}
         </div>
         {!stop.world && stop.top.length > 0 && <div className="tour-top">Largest: {stop.top.slice(0, 3).join(', ')}</div>}
         {onReport && <button className="tour-report link-btn small" onClick={onReport}>Basin report ›</button>}

@@ -10,7 +10,7 @@ export function FullIcon({ out = false }: { out?: boolean }) {
 /** Opens what the panel shows as a full page over the map, and closes it again. */
 export default function FullButton({ full, onToggle }: { full: boolean; onToggle: () => void }) {
   return (
-    <button className={`star-btn full-btn${full ? ' on' : ''}`} onClick={onToggle} aria-pressed={full} title={full ? 'Back to the map (Esc)' : 'Open as a full page (F)'}>
+    <button className={`btn star-btn full-btn${full ? ' on' : ''}`} onClick={onToggle} aria-pressed={full} title={full ? 'Back to the map (Esc)' : 'Open as a full page (F)'}>
       <FullIcon out={full} />
       <span>{full ? 'Show map' : 'Full page'}</span>
     </button>
