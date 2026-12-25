@@ -48,6 +48,20 @@ test('parseMine is tolerant', () => {
   assert.equal(parseMine(many).length, MINE_MAX);
 });
 
+test('a saved company that is part of another one now becomes that one, once and without its old figure', () => {
+  const raw = JSON.stringify([
+    { kind: 'company', id: 'coterra-energy', name: 'Coterra Energy', added: 3, snap: 25, sub: '9 fields' },
+    { kind: 'company', id: 'devon', name: 'Devon Energy', added: 2, snap: 28 },
+    { kind: 'company', id: 'suncor', name: 'Suncor', added: 1, snap: 4 },
+    { kind: 'company', id: 'equinor', name: 'Equinor', added: 0, snap: 110 },
+  ]);
+  assert.deepEqual(parseMine(raw), [
+    { kind: 'company', id: 'devon', name: 'Devon Energy', added: 3 },
+    { kind: 'company', id: 'suncor-energy', name: 'Suncor Energy', added: 1 },
+    { kind: 'company', id: 'equinor', name: 'Equinor', added: 0, snap: 110 },
+  ]);
+});
+
 test('groupMine orders kinds and leaves out empty groups', () => {
   const list = [{ ...a, kind: 'place', added: 1 }, { ...a, added: 2 }, { ...b, added: 3 }];
   assert.deepEqual(groupMine(list).map((g) => g.kind), ['feature', 'company', 'place']);

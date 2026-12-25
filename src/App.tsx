@@ -63,7 +63,7 @@ import { featureText } from './map/featureText';
 import { countryName, type CountryOption } from './lib/countryNames';
 import { tilesUrl } from './lib/tiles';
 import { searchEntry, type SearchEntry } from './lib/search';
-import { groupOf } from '../shared/companyGroups.ts';
+import { currentCompany, groupOf } from '../shared/companyGroups.ts';
 import { msm3ToKboed } from './lib/format';
 import type { MapFocus } from './map/focus';
 import { loadCountryOutlines, loadTrade } from './lib/data';
@@ -354,14 +354,15 @@ export default function App() {
     if (s.id || s.company || s.browse || s.stats || s.tab !== 'explore') setPanelOpenDesktop(true);
   });
 
-  // links from before company groups name a legal entity (?company=equinor-energy-as): go to its group
+  // a link with a legal entity (?company=equinor-energy-as) or a company that is part of another one now: go to its group
   useEffect(() => {
     if (!companyId || !companyFiles || !allCompanies || allCompanies.companies.some((c) => c.id === companyId)) return;
     const entity = Object.values(companyFiles).flatMap((f) => f.companies).find((c) => c.id === companyId);
-    if (!entity) return;
+    const id = entity ? groupOf(entity.name).id : currentCompany(companyId).id;
+    if (!allCompanies.companies.some((c) => c.id === id)) return;
     // the same page under its group's name: in place of the history entry
     replaceNext.current = true;
-    setCompanyId(groupOf(entity.name).id);
+    setCompanyId(id);
   }, [companyId, companyFiles, allCompanies, replaceNext]);
 
   // --- Full page ----------------------------------------------------------------

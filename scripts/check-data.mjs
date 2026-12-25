@@ -19,7 +19,7 @@
  */
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkShares, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
+import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkShares, splitCompanies, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
 import { ISO3 } from '../shared/iso3166.mjs';
 import { missingOverlaps } from './overlaps.mjs';
 import { farFromNamesakes } from './fieldPositions.mjs';
@@ -120,6 +120,7 @@ const findings = [
   ...checkFacilityCaps(facilities),
   ...checkCompanyCountries([...groups.values()], officialKboed, { max: baseline.companyMax, known: new Map(Object.entries(baseline.countries).filter(([iso3]) => iso2Of.has(iso3)).map(([iso3, k]) => [iso2Of.get(iso3), k.why])) }),
   ...checkShares(companyFiles),
+  ...splitCompanies(companyFiles, new Map(rows.map((r) => [r.id, r.operator])), { apart: baseline.apart }),
   ...(index.feedProblems ?? []).map((text) => ({ level: 'warning', code: 'plant-fields', text: `Fields of a plant: ${text} – review scripts/plantFeedsList.mjs` })),
   // the USA: creeks and towns of one name in many states; the fields there are placed by the states
   ...farFromNamesakes(positions, { skip: ['US'] }).map((f) => ({ level: 'warning', code: 'far-from-namesake', text: `${f.name} (${f.id}) lies ${f.km} km from “${f.site}” (${f.at.map((v) => v.toFixed(3)).join(', ')}) – review scripts/gemPlaces.mjs` })),

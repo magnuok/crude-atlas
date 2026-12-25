@@ -20,6 +20,7 @@ import { dataErrorLink } from '../lib/feedback';
 import ListHead from './ListHead';
 import RowButton from './RowButton';
 import { productionField } from '../../shared/facilityField.ts';
+import { isOperator } from '../../shared/companyGroups.ts';
 import RefineryRuns, { type Runs } from './RefineryRuns';
 import SiteCo2, { SiteCo2Full } from './SiteCo2';
 import { SITE_SOURCE, type Co2, type SiteEmission } from '../../shared/siteEmissionsCore.ts';
@@ -212,7 +213,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
           <ul className="list bars wrap">
             {d.licensees.map((l) => (
               <li key={l.company} onClick={() => onPickCompany(companySlug(l.company))}>
-                <RowButton className="rank-name"><span className="rank-text">{l.company}</span>{l.company === p.operator ? <span className="op-badge">OP</span> : null}</RowButton>
+                <RowButton className="rank-name"><span className="rank-text">{l.company}</span>{isOperator(l.company, p.operator, d.licensees.map((x) => x.company)) ? <span className="op-badge">OP</span> : null}</RowButton>
                 {l.share == null
                   ? <span className="rank-v muted no-share">share not known</span>
                   : <>

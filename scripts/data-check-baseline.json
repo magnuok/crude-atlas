@@ -518,5 +518,37 @@
     "why": "OGIM has capacities for only some of the country’s refineries"
    }
   }
+ },
+ "aboutApart": "Companies that look like another one by name or owner and are not joined with it (splitCompanies in scripts/checkCore.mjs)",
+ "apart": {
+  "gazprom-neft": "its own listed company, 95.7 % Gazprom",
+  "crescent-petroleum": "Sharjah; Crescent Energy is in Houston",
+  "dana-petroleum": "KNOC, UK; Dana Gas is in Sharjah",
+  "spur-petroleum": "Calgary; Spur Energy Partners is in Houston",
+  "discovery-operating": "Midland, Texas; Discovery Natural Resources is in Denver",
+  "permian-deep-rock-oil": "nothing found that says they are one company",
+  "paloma-permian-assetco": "nothing found that says they are one company",
+  "phoenix-global-resources": "Argentina; Phoenix Operating is in the USA",
+  "prime-infrastructure-capital": "the Philippines; Prime Group International and Prime Natuna are Indonesian",
+  "prime-natuna": "Indonesia, of Prime Group International, which owns no part under that name",
+  "pine-wave-energy-partners": "nothing found that says they are one company",
+  "korea-national-oil": "KNOC; Korea Gas is KOGAS",
+  "neptune-operating": "USA; Neptune Energy is European",
+  "lime-petroleum": "Norway; Lime Rock Resources is American",
+  "tokyo-electric-power": "not Tokyo Gas",
+  "hainan-fushan-oilfield-exploration-and-development": "nothing found that says they are one company",
+  "texas-american-resources": "nothing found that says they are one company",
+  "southwest-royalties": "nothing found that says they are one company",
+  "sage-butte-prb-operating": "nothing found that says they are one company",
+  "canada-hibernia-holding": "the federal state’s part of Hibernia; the other is a pension fund",
+  "japan-petroleum-exploration": "JAPEX; the other is the state’s JOGMEC",
+  "shaanxi-yanchang-petroleum": "owned by three governments in Shaanxi, listed one by one",
+  "blackbeard-operating": "a company of the fund NGP, under its own name",
+  "trinity-operating": "operates for NextEra, a company of its own",
+  "sem-operating-company": "nothing found that says they are one company",
+  "norilskgazprom": "the gas company of Norilsk Nickel, under its own name",
+  "dubai-supply-authority": "both of Dubai’s government",
+  "pursuit-oil-gas-stx": "a company of the fund Pine Brook, under its own name",
+  "rosewood-resources": "the oil company of a family trust, under its own name"
  }
 }
