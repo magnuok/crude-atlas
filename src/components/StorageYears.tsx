@@ -53,8 +53,8 @@ export default function StorageYears({ p }: { p: StorageProject }) {
               {({ Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
                 <ResponsiveContainer>
                   <BarChart data={rows} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                    <XAxis dataKey="year" tick={{ fontSize: 10 }} interval="equidistantPreserveStart" minTickGap={12} />
-                    <YAxis tick={{ fontSize: 10 }} unit={` ${unit}`} width={64} />
+                    <XAxis dataKey="year" tick={{ fontSize: 11 }} interval="equidistantPreserveStart" minTickGap={12} />
+                    <YAxis tick={{ fontSize: 11 }} unit={` ${unit}`} width={64} />
                     <Tooltip formatter={(v: number, _name: unknown, item: { payload?: { faint?: string | null } }) => [co2Text(unit === 'kt' ? v / 1000 : v), item.payload?.faint ?? 'CO₂']} />
                     <Bar dataKey="v" fill={STORAGE_COLOR} radius={[3, 3, 0, 0]}>
                       {rows.map((r) => <Cell key={r.year} fillOpacity={r.faint ? ESTIMATE_OPACITY : 1} />)}

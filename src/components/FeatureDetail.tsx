@@ -545,8 +545,8 @@ function FlareBody({ p }: { p: BaseProps }) {
             {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
               <ResponsiveContainer>
                 <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-                  <XAxis dataKey="year" tick={{ fontSize: 10 }} interval={2} />
-                  <YAxis tick={{ fontSize: 10 }} />
+                  <XAxis dataKey="year" tick={{ fontSize: 11 }} interval={2} />
+                  <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(v: number) => [`${fmt(v, 1)} million m³`, 'Flared']} />
                   <Bar dataKey="v" fill={FLARE_COLOR} />
                 </BarChart>
@@ -594,8 +594,8 @@ function EmissionBody({ p, emissions }: { p: BaseProps; emissions: Props['emissi
             {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
               <ResponsiveContainer>
                 <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-                  <XAxis dataKey="year" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
+                  <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(v: number) => [`${fmt(v, 2)} Mt CO₂e`, 'Emissions']} />
                   <Bar dataKey="v" fill={EMISSION_COLOR} />
                 </BarChart>
@@ -676,8 +676,8 @@ function StorageBody({ p, onPick }: { p: BaseProps; onPick: Props['onPick'] }) {
               {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
                 <ResponsiveContainer>
                   <BarChart data={rows} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                    <XAxis dataKey="month" tick={{ fontSize: 10 }} interval="equidistantPreserveStart" minTickGap={12} />
-                    <YAxis tick={{ fontSize: 10 }} tickFormatter={(v: number) => fmt(v, 0)} />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} interval="equidistantPreserveStart" minTickGap={12} />
+                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => fmt(v, 0)} />
                     <Tooltip formatter={(v: number) => [`${fmt(v, 0)} t`, 'Stored']} />
                     <Bar dataKey="t" fill={STORAGE_COLOR} />
                   </BarChart>

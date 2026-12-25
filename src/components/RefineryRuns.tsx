@@ -32,8 +32,8 @@ export default function RefineryRuns({ runs }: { runs: Runs }) {
           {({ Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => (
             <ResponsiveContainer>
               <BarChart data={rows} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                <XAxis dataKey="year" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} width={52} />
+                <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={52} />
                 <Tooltip formatter={(v: number) => [`${fmt(v, 0)} kb/d`, 'Crude, estimate']} />
                 <Bar dataKey="v" fill={SERIES.oil} fillOpacity={ESTIMATE_OPACITY} radius={[3, 3, 0, 0]} />
               </BarChart>
