@@ -25,6 +25,7 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Production | FactPages CSV `field_production_monthly` (oil, gas, NGL, condensate, o.e., produced water – **monthly per field**, from 1971) |
 | Other | Reserves (7113), licensees (7108), operators (7110), field descriptions (7102), images (7106), expected investments (7107) |
 | Licence | Norwegian Licence for Open Government Data (NLOD 2.0) – attribution "Sodir" |
+| Plants on land | Kårstø, Kollsnes and Nyhamna list the producing fields that send them oil or gas, read from the *Transport* text of each field (`scripts/plantFeeds.mjs`). No source found for how much each plant takes in per field. Melkøya shows Snøhvit's production (`shared/facilityField.ts`) |
 | Script | `scripts/fetch-sodir.mjs` → `public/data/no/` |
 | Update | Production monthly (~2-month lag). Re-run `npm run fetch:no` |
 

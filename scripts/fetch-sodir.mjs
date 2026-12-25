@@ -11,6 +11,7 @@
  * Usage: npm run fetch:no
  */
 import { mkdir, rm } from 'node:fs/promises';
+import { plantFeeds } from './plantFeeds.mjs';
 import {
   arcgisQuery, areaKm2, buildCompanies, compactProduction, dataDir, facilityCategory, fc, feature, fetchRetry, fieldPoints, group, iso, last12Of,
   makeLog, monthIndex, num, parseCsv, round, runIfMain, titleCase, writer, yearlyTotals,
@@ -187,6 +188,8 @@ export async function build() {
   // ---- Facilities ----------------------------------------------------------
   const [fclRaw, fclFunctions] = await Promise.all([query(6000), query(6001, { geometry: false })]);
   const fnBy = group(fclFunctions, 'fclNpdidFacility');
+  const feeds = plantFeeds(fieldFeatures.map(({ properties: p }) => ({ ...p, transport: descBy.get(String(p.npdid))?.find((d) => d.fldDescriptionHeading === 'Transport')?.fldDescriptionText })));
+  log(`fields per gas plant on land: ${[...feeds].map(([id, ids]) => `${id} ${ids.length}`).join(', ') || 'none – has the wording of the field descriptions changed?'}`);
   // Moveable units (drilling rigs, supply/dive vessels) have no meaningful fixed position → skip
   const fclFeatures = fclRaw
     .filter((f) => f.geometry && f.properties.fclFixedOrMoveable !== 'MOVEABLE')
@@ -209,6 +212,7 @@ export async function build() {
         belongsTo: p.fclBelongsToName,
         belongsToKind: p.fclBelongsToKind,
         belongsToNpdid: p.fclNpdidBelongsTo,
+        fedBy: feeds.get(`no-facility-${p.fclNpdidFacility}`),
         operator: p.fclCurrentOperatorName,
         waterDepth: p.fclWaterDepth,
         startup: iso(p.fclStartupDate),
