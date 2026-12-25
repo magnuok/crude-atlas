@@ -144,7 +144,7 @@ export function companyCountries(company: Company, countryOf: Map<string, string
   let total = 0;
   for (const f of company.fields) {
     const code = countryOf.get(f.id);
-    const v = (f.oe12 * f.share) / 100;
+    const v = (f.oe12 * (f.share ?? 0)) / 100;
     if (!code || !(v > 0)) continue;
     const e = m.get(code) ?? { code, v: 0, fields: 0 };
     e.v += v;

@@ -261,6 +261,8 @@ li:has(> .row-btn:focus-visible), .row-btn.link:focus-visible { outline: 2px sol
 .facts dd { margin: 0; font-size: 13px; }
 .shares { list-style: none; margin: 0; padding: 0; }
 .shares li { display: grid; grid-template-columns: 1fr 70px 56px; gap: 8px; align-items: center; padding: 4px 0; font-size: 12.5px; }
+.shares .no-share { grid-column: 2 / -1; text-align: right; }
+.portfolio .no-share { grid-column: 2 / 4; }
 .share-bar { height: 6px; background: var(--hover); border-radius: 3px; overflow: hidden; }
 .share-bar span { display: block; height: 100%; background: var(--accent); }
 .table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }

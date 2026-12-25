@@ -141,6 +141,16 @@ test('checkCompanyCountries: a company with more in a country than the country p
   assert.equal(out[0].level, 'warning');
 });
 
+test('checkShares: shares given as 0–1 instead of percent', () => {
+  const field = (id, share) => ({ id, name: id, share });
+  const wrong = Array.from({ length: 24 }, (_, i) => field(`f${i}`, 0.94));
+  const out = checkShares([{ name: 'A', fields: wrong }, { name: 'B', fields: wrong.map((f) => ({ ...f, share: 0.06 })) }]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].level, 'error');
+  assert.match(out[0].text, /24 fields/);
+  assert.deepEqual(checkShares([{ name: 'A', fields: [field('f1', 0.9), field('f2', null)] }]), [], 'a small owner alone, and one whose share is not known');
+});
+
 test('checkShares: owners of a field above 100 %', () => {
   const out = checkShares([{ name: 'A', fields: [{ id: 'f1', name: 'F1', share: 60 }] }, { name: 'B', fields: [{ id: 'f1', name: 'F1', share: 60 }, { id: 'f2', name: 'F2', share: 100 }] }]);
   assert.equal(out.length, 1);

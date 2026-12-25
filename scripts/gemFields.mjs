@@ -9,10 +9,23 @@ import { log } from './gemFeeds.mjs';
 import { hcOf } from './gemText.mjs';
 import { STATES, stoppedStatus } from './gemReports.mjs';
 
+/** The operators' parts of a field's production (0–1) as owners with shares in percent: none of these sources has the equity. */
+export const percentOwners = (operators, name) => operators.map((o) => ({ company: name(o.company), share: round(o.share * 100, 2) })).filter((o) => o.share > 0);
+
+/** `id`, or where a field has it already `id-suffix`, `id-suffix-2`, … */
+export function freeId(id, suffix, fields) {
+  const taken = new Set(fields.map((f) => f.npdid));
+  if (!taken.has(id)) return id;
+  const base = `${id}-${suffix}`;
+  let free = base;
+  for (let n = 2; taken.has(free); n++) free = `${base}-${n}`;
+  return free;
+}
+
 /** An oil sands scheme GEM has no unit for (petrinexFields' schemes) as a field at its batteries. */
 export function addOilSandsScheme(REGION, sc, { fieldFeatures, fieldInfo, fieldDocs, refYears }) {
   let id = slug(sc.name);
-  if (fieldInfo.some((f) => f.npdid === id)) id += `-${slug(sc.approvals[0] ?? 'scheme')}`;
+  id = freeId(id, slug(sc.approvals[0] ?? 'scheme'), fieldInfo);
   const refYear = sc.last12 > 0 ? Number(sc.to.slice(0, 4)) : null;
   if (refYear) refYears.add(refYear);
   const opName = (o) => (sc.source === 'aer' ? operatorName(o) : titleCase(operatorName(o)));
@@ -45,7 +58,7 @@ export function addOilSandsScheme(REGION, sc, { fieldFeatures, fieldInfo, fieldD
     recoverableOe: null,
     url: null,
   };
-  const licensees = sc.operators.map((o) => ({ company: opName(o.company), share: o.share }));
+  const licensees = percentOwners(sc.operators, opName);
   fieldFeatures.push(feature({ type: 'Point', coordinates: sc.point }, props));
   fieldInfo.push({ ...props, licensees, monthly: sc.monthly });
   const note = sc.source === 'aer'
@@ -76,7 +89,7 @@ export function addStateGroup(REGION, g, { fieldFeatures, fieldInfo, fieldDocs, 
   const place = titleCase(g.group.replace(/\s*;\s*/, '; ').replace(/\s+/g, ' ').trim());
   const name = g.hasUnits ? `${place} (other operators)` : place;
   let id = slug(`${S.abbr} ${name}`);
-  if (fieldInfo.some((f) => f.npdid === id)) id += '-2';
+  id = freeId(id, '2', fieldInfo);
   const refYear = g.last12 > 0 ? Number(g.to.slice(0, 4)) : null;
   if (refYear) refYears.add(refYear);
   const operator = g.operator ? rrcOperatorName(g.operator) : null;
@@ -107,7 +120,7 @@ export function addStateGroup(REGION, g, { fieldFeatures, fieldInfo, fieldDocs, 
     recoverableOe: null,
     url: null,
   };
-  const licensees = g.operators.map((o) => ({ company: rrcOperatorName(o.company), share: o.share }));
+  const licensees = percentOwners(g.operators, rrcOperatorName);
   fieldFeatures.push(feature({ type: 'Point', coordinates: g.point }, props));
   fieldInfo.push({ ...props, licensees, monthly: g.monthly });
   const ops = g.operators.slice(0, 4).map((o) => `${rrcOperatorName(o.company)} ${Math.round(o.share * 100)} %`).join(', ');
@@ -174,7 +187,7 @@ export function rollUpParts(fieldFeatures, fieldInfo, fieldDocs, reportedIds) {
 export function addBcField(REGION, f, fieldGeometry, { fieldFeatures, fieldInfo, fieldDocs, refYears }) {
   if (!f.geometry) return;
   let id = slug(f.name);
-  if (fieldInfo.some((x) => x.npdid === id)) id += '-bc';
+  id = freeId(id, 'bc', fieldInfo);
   const refYear = f.oe12 > 0 ? Number(f.to.slice(0, 4)) : null;
   if (refYear) refYears.add(refYear);
   const liquids = f.oil12 + f.cond12, total = liquids + f.gas12;
@@ -209,7 +222,7 @@ export function addBcField(REGION, f, fieldGeometry, { fieldFeatures, fieldInfo,
     url: null,
   };
   // the BCER publishes operators, not equity: each operator's share of the area's production stands in for ownership
-  const licensees = f.operators.map((o) => ({ company: o.company, share: o.share }));
+  const licensees = f.operators.map((o) => ({ company: o.company, share: o.share })).filter((o) => o.share > 0);
   fieldFeatures.push(feature(f.outline ? fieldGeometry(f.geometry) : f.geometry, props));
   fieldInfo.push({ ...props, licensees, monthly: f.monthly });
   const first = f.monthly.find((x) => x.oe > 0);
@@ -231,7 +244,7 @@ export function addBcField(REGION, f, fieldGeometry, { fieldFeatures, fieldInfo,
 /** An oil sands mine from the AER (aerFields) as a field: reported monthly bitumen, owners from MINES. */
 export function addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYears }) {
   let id = slug(m.name);
-  if (fieldInfo.some((f) => f.npdid === id)) id += '-mine';
+  id = freeId(id, 'mine', fieldInfo);
   const refYear = m.last12 > 0 ? Number(m.to.slice(0, 4)) : null;
   if (refYear) refYears.add(refYear);
   const operator = m.owners[0][0];
