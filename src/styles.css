@@ -453,15 +453,29 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
     transition: height 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
     will-change: height;
   }
-  .sheet-dragging .sidebar, .sheet-dragging .timeline, .sheet-dragging .maplibregl-ctrl-bottom-right { transition: none !important; }
+  .sheet-dragging .sidebar, .sheet-dragging .sheet-grip, .sheet-dragging .timeline, .sheet-dragging .maplibregl-ctrl-bottom-right { transition: none !important; }
+  /* the whole head drags the sheet, and so does a strip of the map above it; sideways the tabs may scroll */
+  .sheet-head { position: relative; flex: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .sheet-head .tabs { touch-action: pan-x; }
+  .sheet-grip { position: absolute; z-index: 1; left: 0; right: 0; bottom: var(--sheet-h, 0px); height: 12px; touch-action: none; transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
   .sheet-handle {
-    display: flex; justify-content: center; align-items: center; flex: none;
-    height: 22px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+    display: flex; justify-content: center; align-items: center; width: 100%; padding: 0; background: none; border: 0;
+    height: 22px; cursor: grab; touch-action: none;
   }
   .sheet-handle span { width: 38px; height: 5px; border-radius: 3px; background: var(--muted); opacity: 0.55; }
+  /* full screen: room for a button that closes it */
+  .sheet-full .sheet-handle { height: 40px; }
+  .sheet-head .sheet-close { position: absolute; top: 5px; right: 10px; }
+  .peek-line {
+    position: absolute; top: 22px; left: 0; right: 0; height: 48px; display: flex; align-items: baseline; gap: 10px; padding: 6px 16px;
+    background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; white-space: nowrap;
+  }
+  .peek-line b { font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .peek-line span { flex: 0 1 auto; min-width: 30%; margin-left: auto; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+  .sheet-dragging .peek-line { visibility: hidden; }
   .toolbar { padding: 0 14px 0; gap: 10px; border-bottom: 1px solid var(--border); }
   .sheet-peek .toolbar { border-bottom-color: transparent; }
-  .sheet-peek .panel-scroll { visibility: hidden; }
+  .sheet-peek:not(.sheet-dragging) .panel-scroll { visibility: hidden; }
   .panel-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: env(safe-area-inset-bottom); }
   .panel-body { padding: 14px 14px 24px; }
   .search-results { max-height: 50vh; max-height: 50dvh; }
@@ -544,6 +558,9 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .sheet-full .layers:not(.open) { display: none; }
   /* a selected feature gets the whole sheet; "← back" returns to the tabs */
   .sidebar.has-detail .toolbar { display: none; }
+  /* "← back", Save and Share stay in view, and drag the sheet however far down the text is */
+  .detail-head { position: sticky; top: 0; z-index: 3; margin: -14px -14px 6px; padding: 2px 14px; background: var(--panel-solid); }
+  .detail-head, .place-bar { touch-action: none; }
 
   /* --- photo lightbox fills the screen --- */
   .lightbox { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -1055,7 +1072,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 /* --- Tour: only the map, a caption and a few controls --------------------------------------------- */
 .rail-sep { display: block; height: 1px; margin: 6px 14px; background: var(--border); }
 .rail-btn:disabled { opacity: .4; cursor: default; }
-.app.touring .rail, .app.touring .topbar, .app.touring .sidebar, .app.touring .layers, .app.touring .map-legend,
+.app.touring .rail, .app.touring .topbar, .app.touring .sidebar, .app.touring .sheet-grip, .app.touring .layers, .app.touring .map-legend,
 .app.touring .timeline, .app.touring .proximity-toast, .app.touring .maplibregl-ctrl-top-right,
 .app.touring .maplibregl-ctrl-bottom-right, .app.touring .maplibregl-ctrl-top-left { display: none !important; }
 .tour-catcher { position: fixed; inset: 0; z-index: 40; cursor: pointer; }

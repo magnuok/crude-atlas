@@ -55,6 +55,8 @@ import { regionById } from './config/regions';
 import { HISTORY_EVENTS_BY_ID } from './config/historyEvents';
 import { useIsMobile } from './lib/useMobile';
 import { useSheet } from './lib/sheet';
+import SheetHead from './components/SheetHead';
+import { featureText } from './map/featureText';
 import { countryName, type CountryOption } from './lib/countryNames';
 import { tilesUrl } from './lib/tiles';
 import { searchEntry, type SearchEntry } from './lib/search';
@@ -191,12 +193,25 @@ export default function App() {
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
   const sheet = useSheet(mobile, deepLink && !(historyOn && !params.get('id')) ? 'half' : 'peek');
-  const { ensure: ensureSheet, limit: limitSheet } = sheet;
+  const sheetSnap = useRef(sheet.snap);
+  sheetSnap.current = sheet.snap;
+  const { ensure: ensureSheet, limit: limitSheet, show: showSheet, restore: restoreSheet, setSnap: setSheet } = sheet;
   /** Desktop: open the side panel. Phone: make sure at least half of the bottom sheet is showing. */
   const setPanelOpen = useCallback((open: boolean) => {
     setPanelOpenDesktop(open);
     if (open) ensureSheet('half');
   }, [ensureSheet]);
+  /** the object, country or region that is open, for the sheet (set further down, where all it needs is) */
+  const openThing = useRef<string | null>(null);
+  /**
+   * The panel for something opened – on phones the sheet goes back to the height before once it is closed. Tapped on the
+   * map while the sheet is down over something else that is open, it stays down: that is how the user wants to look around.
+   */
+  const showPanelFor = useCallback((thing: string, fromMap = false) => {
+    setPanelOpenDesktop(true);
+    if (fromMap && sheetSnap.current === 'peek' && openThing.current && openThing.current !== thing) return;
+    showSheet(!openThing.current);
+  }, [showSheet]);
   const panelOpen = mobile || panelOpenDesktop;
   /** the panel's width on desktop, dragged by its edge (PanelResizer) */
   const [panelWanted, setPanelWanted] = useState(() => {
@@ -382,6 +397,11 @@ export default function App() {
     setSelectedId(null);
     setPanelOpen(true);
   };
+  /** Phones, a tab: opens it, or closes the panel when it already shows it – like the rail on a computer. */
+  const tapTab = (next: Tab) => {
+    if (sheet.snap !== 'peek' && !historyShown && !selectedId && tabShown(next)) setSheet('peek');
+    else openTab(next);
+  };
   /** back to the world in Countries & trade (set further down, where all it needs is) */
   const letTradeGo = useRef<() => void>(() => undefined);
   /**
@@ -438,8 +458,8 @@ export default function App() {
     clicked.current = p;
     lastPickFromMap.current = true;
     setSelectedId(p?.id ?? null);
-    if (p) setPanelOpen(true);
-  }, [setPanelOpen, clicked, lastPickFromMap]);
+    if (p) showPanelFor(p.id, true);
+  }, [showPanelFor, clicked, lastPickFromMap]);
 
   /** Infrastructure opened while its switch is off: to the lens it belongs to, rather than one more change on top of a lens about something else. */
   const showLayerOf = useCallback((kind: string, well = false) => {
@@ -452,14 +472,13 @@ export default function App() {
     const f = index.current.get(id);
     if (!f && entry) clicked.current = { id, name: entry.name, kind: entry.kind as BaseProps['kind'], region: entry.region, country: entry.country };
     setSelectedId(id);
-    setPanelOpen(true);
-    limitSheet('half');
+    showPanelFor(id);
     // a list knows only a pipeline's midpoint: wait for its lookup, and show the whole of it
     const box = f ? bbox(f.geometry) : entry?.kind === 'pipeline' && entry.bbox && entry.bbox[0] === entry.bbox[2] ? undefined : entry?.bbox;
     // a point (a field's bubble, a platform): close enough to see it among its neighbours
     if (box) setFlyTo({ bbox: box, key: Date.now(), zoom: box[0] === box[2] && box[1] === box[3] ? (f ? 11 : 8) : undefined });
     else pendingFly.current = id;
-  }, [setPanelOpen, limitSheet, clicked, index, pendingFly]);
+  }, [showPanelFor, clicked, index, pendingFly]);
 
   const rankById = new Map((allCompanies?.companies ?? []).map((c, i) => [c.id, i] as const));
   const company = companyId ? allCompanies?.companies.find((c) => c.id === companyId) ?? null : null;
@@ -588,8 +607,7 @@ export default function App() {
       setLayerOn('ships', true);
       clicked.current = null;
       setSelectedId(`ais-${item.id}`);
-      setPanelOpen(true);
-      limitSheet('half');
+      showPanelFor(`ais-${item.id}`);
       const v = ais.data?.vessels.find((x) => x.m === Number(item.id));
       if (v) {
         const [lon, lat] = estimatePosition(v, Date.now() / 1000);
@@ -632,29 +650,31 @@ export default function App() {
    * map and the list the choropleth is switched on; from search the map stays as it is.
    */
   const pickCountry = useCallback(
-    (code: string | null, fly = false, showChoropleth = true) => {
+    (code: string | null, fly = false, showChoropleth = true, fromMap = false) => {
       setTab('explore');
       setLayers((l) => (l.lens === 'energy' ? l : { ...l, lens: 'energy' }));
       setCountryCode(code);
       setSelectedId(null);
       setCompanyId(null);
       setOverlay(null);
-      setPanelOpen(true);
+      setPanelOpenDesktop(true);
+      // back to the world: the sheet to where it was
       if (!code) return;
+      showPanelFor(code, fromMap);
       if (showChoropleth) setLayerOn('countries', true);
       if (!fly) return;
-      limitSheet('half');
       // with trade flows on, the map frames them instead (below)
       if (!isOn('energy', layers.extra, 'flows')) flyToCountry(code);
     },
-    [setPanelOpen, limitSheet, flyToCountry, setLayerOn, layers.extra],
+    [showPanelFor, flyToCountry, setLayerOn, layers.extra],
   );
   /** A region of the trade view, from its circle on the map or the list; null: the world. */
   const pickTradeRegion = useCallback((id: TradeRegionId | null) => {
     pickCountry(null);
     setTradeRegionId(id);
-    if (id) limitSheet('half');
-  }, [pickCountry, limitSheet]);
+    // from its circle on the map or the list in the panel: down, the sheet can only have been tapped past
+    if (id) showPanelFor(id, true);
+  }, [pickCountry, showPanelFor]);
   /** Whose trade flows are drawn: the page of Energy & trade that is open. */
   const tradeScope = useMemo<TradeScope>(
     () => (lens !== 'energy' ? { kind: 'world' } : countryCode ? { kind: 'country', code: countryCode } : tradeRegionId ? { kind: 'region', id: tradeRegionId } : { kind: 'world' }),
@@ -716,6 +736,10 @@ export default function App() {
   }, []);
   // --- The way back to the world (docs/superpowers/specs/2026-12-25-trade-way-back-design.md) ---
   const tradeOpen = lens === 'energy' && !!(countryCode || tradeRegionId);
+  const thing = selectedId ?? (tradeOpen ? countryCode ?? tradeRegionId : null);
+  openThing.current = thing;
+  // phones: the last thing open is closed – by a tap on the empty map, "←" or the browser's back
+  useEffect(() => { if (!thing) restoreSheet(); }, [thing, restoreSheet]);
   /** the label on the map: once the country's name is known */
   const tradeCountryName = countryCode ? countryData?.countries.find((c) => c.code === countryCode)?.name : undefined;
   const tradeShown = tradeOpen && !company && (!countryCode || !!countryData || !!countryDataError);
@@ -758,7 +782,9 @@ export default function App() {
     const what = letGo({ flow: !!flowPinned, object: !!selectedId, trade: tradeOpen });
     if (what === 'flow') { setFlowPinned(null); return; }
     select(null);
-    if (what === 'trade' && !pressTaken.current) lettingGo.current = window.setTimeout(() => { lettingGo.current = 0; letTradeGo.current(); }, 300);
+    if (what === 'object' || pressTaken.current) return;
+    // nothing open: phones close the panel
+    if (what === 'trade' || mobile) lettingGo.current = window.setTimeout(() => { lettingGo.current = 0; if (what === 'trade') letTradeGo.current(); else limitSheet('peek'); }, 300);
   };
   /**
    * Country picked in search: its infrastructure in focus on the map, Explore with its numbers. Search names
@@ -1051,6 +1077,12 @@ export default function App() {
     if (allFieldRows) return viewTotals(allFieldRows, view.bounds, { countries: layers.countries, country: company ? null : focusCountry, shares: companyShares });
     return browseFile === 'missing' ? view : null;
   }, [view, allFieldRows, browseFile, layers.countries, company, focusCountry, companyShares]);
+  /** phones: what the lowered sheet says about the open object */
+  const vesselOpen = vesselMmsi != null ? ais.data?.vessels.find((v) => v.m === vesselMmsi) : undefined;
+  const lowered = !mobile || !selected ? null
+    : selected.kind === 'vessel' ? { name: vesselOpen?.n ?? niceName(selected.name), sub: vesselOpen ? VESSEL_LABELS[vesselOpen.c].replace(/s$/, '') : 'Ship' }
+    : selected.kind === 'field' && Number(selected.oe12) > 0 ? { name: niceName(selected.name), sub: fmtKboed(msm3ToKboed(Number(selected.oe12), 365)) }
+    : { ...featureText(selected), name: markedName };
   const panelTitle = selected ? null : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
 
   return (
@@ -1073,7 +1105,7 @@ export default function App() {
         marked={marked}
         onShowMarked={showSelected}
         onSelect={select}
-        onPickCountry={(code) => pickCountry(code)}
+        onPickCountry={(code) => pickCountry(code, false, true, true)}
         onPickTradeRegion={pickTradeRegion}
         tradeScope={tradeScope}
         flowHover={flowHover}
@@ -1145,6 +1177,8 @@ export default function App() {
           onJump={(j) => { setBrowse(null); setPlace(`b:${j.id}`); }}
           onFocus={() => {
             wantSearch();
+            // phones: room for the results and the keyboard
+            if (mobile) limitSheet('peek');
             if (mapLayers.visible.wellbores) ensureLookups(ALL_REGION_IDS.filter((r) => tileIndex && `${r}.wells` in tileIndex.lookupBytes), true).catch(() => undefined);
           }}
         />
@@ -1182,14 +1216,13 @@ export default function App() {
         )}
       </div>
 
+      {/* phones: a finger lands just above the sheet as often as on its edge */}
+      {mobile && <div className="sheet-grip" data-sheet-toggle {...sheet.headProps} aria-hidden />}
       <aside className={`sidebar ${panelOpen ? 'open' : 'closed'}${selected ? ' has-detail' : ''}`} aria-hidden={!panelOpen}>
         {mobile ? (
-          <>
-            <div className="sheet-handle" {...sheet.handleProps} role="button" aria-label="Resize panel" title="Drag or tap to resize">
-              <span />
-            </div>
-            <TabBar tabShown={tabShown} onTab={openTab} />
-          </>
+          <SheetHead snap={sheet.snap} headProps={sheet.headProps} onToggle={sheet.toggle} onClose={() => setSheet('peek')} open={lowered}>
+            <TabBar tabShown={tabShown} onTab={tapTab} />
+          </SheetHead>
         ) : (
           panelTitle && (
             <div className="panel-head">
