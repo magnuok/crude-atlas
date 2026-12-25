@@ -148,6 +148,61 @@ export function topPair(arcs: TradeArc[]): { from: TradeEnd; to: TradeEnd; share
   return top ? { from: top.from, to: top.to, share: top.mtoe / total } : null;
 }
 
+// --- shares of a country's trade --------------------------------------------------------------------------------------
+
+export interface Share { arc: TradeArc; share: number; /** the partner is one of the source's sums, not one country */ sum: boolean }
+export interface Shares {
+  /** what it is the shares of: "LNG" where the source lists nothing else for a buyer – its pipeline gas may be in a sum */
+  what: 'oil' | 'gas' | 'LNG';
+  total: number;
+  unit: string;
+  mtoe: number;
+  rows: Share[];
+}
+/** How what a country buys (or sells) of a fuel is divided between its partners, largest first; null when none is listed. */
+export function shares(trade: TradeFile, code: string, group: TradeGroup, side: 'buys' | 'sells'): Shares | null {
+  const [own, partner] = side === 'buys' ? (['to', 'from'] as const) : (['from', 'to'] as const);
+  const arcs = tradeArcs(trade, group, { kind: 'country', code }).filter((a) => a[own].id === code);
+  const total = arcs.reduce((s, a) => s + a.value, 0);
+  if (!(total > 0)) return null;
+  const lng = side === 'buys' && arcs.every((a) => a.parts.every((f) => f.fuel === 'lng'));
+  return { what: lng ? 'LNG' : group, total, unit: arcs[0].unit, mtoe: arcs.reduce((s, a) => s + a.mtoe, 0), rows: arcs.map((arc) => ({ arc, share: arc.value / total, sum: !arc[partner].code })) };
+}
+
+const WITH_THE = /^(United (States|Kingdom|Arab Emirates)|Netherlands|Philippines|Middle East)$/;
+const named = (name: string) => (WITH_THE.test(name) ? `the ${name}` : name);
+const partOf = (share: number) => (share > 0.9999 ? 'all' : share >= 0.995 ? 'nearly all' : `${Math.round(share * 100)} %`);
+/** A partner smaller than this makes no headline. */
+const HEADLINE_SHARE = 0.1;
+
+/**
+ * "China gets 17 % of its oil imports and 28 % of its gas imports from Russia": per fuel the largest partner that is a
+ * country, in the direction the country mostly trades. Said of imports and exports, not of all it uses: it may
+ * have production of its own. null when nothing can be said (partners are sums, or it is not listed).
+ */
+export function shareHeadline(trade: TradeFile, country: { code: string; name: string }, fuel: WorldFuel): string | null {
+  const parts = (['oil', 'gas'] as const).filter((g) => fuel === 'total' || fuel === g).flatMap((g) => {
+    const buys = shares(trade, country.code, g, 'buys'), sells = shares(trade, country.code, g, 'sells');
+    const buyer = (buys?.mtoe ?? 0) >= (sells?.mtoe ?? 0);
+    const list = buyer ? buys : sells;
+    const top = list?.rows.find((r) => !r.sum);
+    if (!list || !top || top.share < HEADLINE_SHARE) return [];
+    return [{
+      verb: buyer ? 'gets' : 'sends',
+      what: `${partOf(top.share)} of its ${list.what} ${buyer ? 'imports' : 'exports'}`,
+      partner: `${buyer ? 'from' : 'to'} ${named((buyer ? top.arc.from : top.arc.to).name)}`,
+    }];
+  });
+  if (!parts.length) return null;
+  const [a, b] = parts;
+  const text = !b ? `${a.verb} ${a.what} ${a.partner}`
+    : a.verb !== b.verb ? `${a.verb} ${a.what} ${a.partner} and ${b.verb} ${b.what} ${b.partner}`
+    : a.partner === b.partner ? `${a.verb} ${a.what} and ${b.what} ${a.partner}`
+    : `${a.verb} ${a.what} ${a.partner} and ${b.what} ${b.partner}`;
+  const subject = named(country.name);
+  return `${subject[0].toUpperCase()}${subject.slice(1)} ${text}`;
+}
+
 export const scopeKey = (s: TradeScope): string => (s.kind === 'world' ? 'world' : s.kind === 'region' ? `r:${s.id}` : s.code);
 
 // --- figures ---------------------------------------------------------------------------------------------------------
