@@ -3,7 +3,7 @@
  * per group of plants fed alike), with the page that names the fields. What a row can hold: scripts/plantFields.mjs.
  *
  * Left out: plants that take gas from a national grid or hundreds of small fields (United States, Canada, Mexico,
- * Egypt), plants whose fields the atlas does not have (Cameroon), and plants no page was found for (Das Island, the
+ * Egypt, Trinidad), plants whose fields the atlas does not have (Cameroon), and plants no page was found for (Das Island, the
  * first three plants at Bintulu).
  */
 const wikipedia = (title) => ({ label: 'Wikipedia', url: `https://en.wikipedia.org/wiki/${title}` });
@@ -20,6 +20,7 @@ export const PLANT_FEEDS = [
   { plant: 'ogim-123542', fields: ['au-field-pluto-lng', 'au-field-xena', 'au-field-pyxis'], from: [offshoreTechnology('projects/pluto'), offshoreMagazine('regional-reports/australia-new-zealand/article/14270311/karratha-complex-receiving-pluto-fields-gas')] },
   { plant: 'ogim-123537', fields: ['au-field-perseus', 'au-field-goodwyn', 'au-field-north-rankin', 'au-field-goodwyn-gh'], from: wikipedia('North_West_Shelf_Project') },
   { plant: 'ogim-123535', fields: ['au-field-ichthys'], whole: true, from: wikipedia('Ichthys_gas_field') },
+  { plant: 'ogim-123529', fields: ['au-field-barossa'], whole: true, from: offshoreTechnology('newsletters/santos-dispatches-inaugural-barossa-lng-cargo-to-japan-from-darwin') },
   { plant: 'ogim-123544', fields: ['au-field-prelude'], whole: true, from: wikipedia('Prelude_FLNG') },
   { plant: 'ogim-123530', fields: ['au-field-fairview', 'au-field-roma-santos', 'au-field-arcadia', 'au-field-scotia'], from: offshoreTechnology('marketdata/gladstone-lng-liquefaction-terminal-australia') },
   { plant: 'ogim-123545', fields: [{ operator: /^QGC\b/, region: 'au' }], note: 'QGC, which runs the plant, supplies it from its coal seam gas fields.', from: offshoreTechnology('projects/queenslandcurtislng') },

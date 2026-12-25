@@ -7,6 +7,8 @@
  *   scale      the capacity is in the wrong unit: multiplied by `factor`
  *   duplicate  the same plant listed again under another name (the one kept is `of`): left out
  *   closed     no longer runs: inactive, phase "CLOSED <year>"
+ *   open       runs, though OGIM says it does not
+ *   move       is at `at` [longitude, latitude], and is called `name`
  *   country    the plant is in `country`
  *   remove     not what the category says (e.g. a petrochemical plant listed as a refinery): left out
  *
@@ -63,6 +65,11 @@ export const FACILITY_FIXES = [
   { ids: ['ogim-625'], fix: 'closed', year: 2024, why: 'Phillips 66’s Rodeo refinery stopped refining crude in 2024 (renewable fuels)' },
   { ids: ['ogim-643'], fix: 'closed', year: 2025, why: 'LyondellBasell’s Houston refinery closed in 2025' },
   { ids: ['ogim-626'], fix: 'closed', year: 2025, why: 'Phillips 66’s Los Angeles refinery (Wilmington) closed in 2025' },
+  // LNG plants: in use, or elsewhere
+  { ids: ['ogim-123529'], fix: 'open', why: 'Darwin LNG stood still after Bayu-Undan ran out, and has shipped LNG from the Barossa field since January 2026; OGIM lists it as inactive' },
+  { ids: ['ogim-123729'], fix: 'open', why: 'Three of Atlantic LNG’s four trains run; only Train 1 has stood still, since the end of 2020. OGIM lists the plant as inactive' },
+  // the position is Wikidata's (Q30972428); the satellite's flares at the plant lie within a kilometre
+  { ids: ['ogim-123535'], fix: 'move', at: [130.9225, -12.5215], name: 'Ichthys LNG Terminal', why: 'The plant is on land at Bladin Point near Darwin; OGIM places it at Broome and calls it a floating plant' },
   // wrong country, wrong kind
   { ids: ['ogim-188'], fix: 'country', country: 'IE', why: 'Whitegate refinery is in Ireland (Cork harbour), not the United Kingdom' },
   { ids: ['ogim-200'], fix: 'remove', why: 'Tiszaújváros is MOL’s petrochemical plant, not a refinery (Hungary’s refinery is Százhalombatta)' },
@@ -90,6 +97,10 @@ export function fixFacility(p) {
       return null;
     case 'closed':
       return { ...p, active: false, phase: `CLOSED ${f.year}`, fixNote: `${f.why}.` };
+    case 'open':
+      return { ...p, active: true, phase: 'OPERATIONAL', fixNote: `${f.why}.` };
+    case 'move':
+      return { ...p, name: f.name ?? p.name, fixNote: `${f.why}.` };
     case 'country':
       return { ...p, country: f.country, fixNote: `${f.why}.` };
     case 'scale': {
@@ -100,4 +111,12 @@ export function fixFacility(p) {
     default:
       return p;
   }
+}
+
+/** The same for a GeoJSON feature: also puts a plant where it is. */
+export function fixFeature(f) {
+  const properties = fixFacility(f.properties);
+  if (!properties) return null;
+  const at = BY_ID.get(f.properties.id)?.at;
+  return { ...f, properties, geometry: at ? { type: 'Point', coordinates: at } : f.geometry };
 }
