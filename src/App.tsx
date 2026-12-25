@@ -40,6 +40,8 @@ import { useMine } from './lib/mine';
 import type { SavedItem } from './lib/mineCore.ts';
 import { niceName } from '../shared/names.ts';
 import Tour from './components/Tour';
+import Guide from './components/Guide';
+import { GUIDE_STEPS } from './lib/guideCore.ts';
 import Shortcuts from './components/Shortcuts';
 import PlaceReport, { type ReportTab } from './components/PlaceReport';
 import { companyCountries, iso2Of, iso3Of, parseReportKey } from './lib/reportCore.ts';
@@ -75,6 +77,7 @@ import { LENS_TITLES, TAB_LABELS, type Tab } from './app/tabs';
 import { useLookups } from './app/useLookups';
 import { useBrowseFile, useCompanyFiles, useMapData } from './app/useMapData';
 import { useNearMe } from './app/useNearMe';
+import { useGuide } from './app/useGuide';
 import { useCountryEmissions } from './app/useCountryEmissions';
 import { usePlaceReport } from './app/usePlaceReport';
 import { SITE_SOURCE } from '../shared/siteEmissionsCore.ts';
@@ -192,6 +195,8 @@ export default function App() {
   const [mapMenu, setMapMenu] = useState<MenuPoint | null>(null);
   const closeMapMenu = useCallback(() => setMapMenu(null), []);
   const [helpOpen, setHelpOpen] = useState(false);
+  /** the Quick guide: by itself on a first visit, later from the menu */
+  const { guide, openGuide, closeGuide, nextStep } = useGuide();
   // the map comes first: the panel opens when there is something to show (a link, a click, a tab)
   const [panelOpenDesktop, setPanelOpenDesktop] = useState(deepLink);
   const sheet = useSheet(mobile, deepLink && !(historyOn && !params.get('id')) ? 'half' : 'peek');
@@ -1019,6 +1024,16 @@ export default function App() {
   }, [mobile, menuOpen]);
   const overview = !!basins?.basins.length && !historyOn && mapLayers.mode !== 'world' && mapLayers.visible.bubbles && clusteredView(mapLayers, !!focus);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  /** the guide waits while something covers the map */
+  const guideShown = !!guide && !tileProblem && !touring && !historyOn && !report && !full && !(mobile && (sheet.snap !== 'peek' || overlay));
+  /** From the menu: the map it is about, with nothing over it. */
+  const startGuide = () => {
+    if (report) setReport(null);
+    if (full) closeFull();
+    if (lens !== 'oilgas') setLens('oilgas');
+    if (mobile) setSheet('peek');
+    openGuide();
+  };
   const closeAbout = useCallback(() => goBack(() => setAboutOpen(false)), [goBack]);
   /** What the panel's "←" goes back to (what a right swipe does on the phone); null on a page without one. */
   const panelParent: (() => void) | null = selected ? () => setSelectedId(null)
@@ -1071,7 +1086,9 @@ export default function App() {
     if (report || aboutOpen || helpOpen || menuOpen || document.querySelector('.lightbox')) return;
     if (full) { toggleFull(); return; }
     // it closes these, or belongs to the field typed in
-    if (lens !== 'energy' || touring || mapMenu || layersOpenDesktop || (e.target as HTMLElement | null)?.closest?.('input, select, textarea')) return;
+    if (touring || mapMenu || layersOpenDesktop || (e.target as HTMLElement | null)?.closest?.('input, select, textarea')) return;
+    if (guideShown) { closeGuide(); return; }
+    if (lens !== 'energy') return;
     const what = letGo({ flow: false, object: !!selected, trade: tradeOpen });
     if (what === 'object') setSelectedId(null);
     else if (what === 'trade') (countryCode && tradeRegionId ? toTradeRegion() : letTradeGo.current());
@@ -1099,6 +1116,7 @@ export default function App() {
   return (
     <div
       ref={sheet.rootRef}
+      data-guide={guideShown ? GUIDE_STEPS[guide.step].id : undefined}
       className={`app theme-${layers.basemap}${touring ? ' touring' : ''}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${full ? ' panel-full' : ''}${wide ? ' panel-wide' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
       style={(mobile ? { '--sheet-h': `${sheet.height}px` } : { '--map-left': `${leftInset}px`, '--panel-w': `${panelW}px` }) as unknown as React.CSSProperties}
     >
@@ -1260,7 +1278,7 @@ export default function App() {
             <FeatureDetail wide={wide} onShow={hasPosition(marked?.box) ? showSelected : undefined} emissions={emissions} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
-              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} />
+              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} onGuide={startGuide} />
             </div>
           ) : tab === 'explore' && lens === 'history' ? (
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
@@ -1458,6 +1476,21 @@ export default function App() {
 
       {proximity.alert && <ProximityToast alert={proximity.alert} alertKm={alertKm} onShow={(item) => { pickNearby(item); proximity.dismiss(); }} onDismiss={proximity.dismiss} />}
 
+      {guideShown && (
+        <Guide
+          step={guide.step}
+          touch={mobile || window.matchMedia('(pointer: coarse)').matches}
+          focus={guide.asked}
+          onNext={() => {
+            // phones: an open object's name stands where the tabs are, which the last step is about
+            if (mobile && GUIDE_STEPS[guide.step + 1]?.id === 'panels') setSelectedId(null);
+            nextStep();
+          }}
+          onClose={closeGuide}
+          onTour={stops.length >= 2 ? () => { closeGuide(); startTour(); } : undefined}
+        />
+      )}
+
       {/* over the map while touring: a click or tap anywhere ends the tour, and the map can't be dragged off course */}
       {tour && <div className="tour-catcher" onClick={endTour} aria-hidden />}
       {tour && stops[tour.i] && (
@@ -1497,6 +1530,7 @@ export default function App() {
       {helpOpen && <Shortcuts onClose={() => setHelpOpen(false)} />}
       {menuOpen && (
         <SettingsMenu
+          onGuide={startGuide}
           onShortcuts={() => setHelpOpen(true)}
           basemap={layers.basemap}
           onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))}

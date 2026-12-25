@@ -52,6 +52,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   (*Johan Sverdrup – oil field, Norway · 665 kboe/d …*) and a map picture of it: Cloudflare Pages Functions
   (`functions/index.js` and `functions/share-image.js`, words in `shared/previewCore.mjs`, the picture in
   `shared/ogCore.mjs`, `node --test scripts/preview.test.mjs scripts/og.test.mjs`) – docs/DEPLOY.md step 6e.
+* **Quick guide**: four short steps for first-time visitors – the map, search, the map buttons, the figures – on a small
+  card, with what each step is about outlined. It opens by itself once, on the plain front page only (never on a shared link),
+  and from *Settings → Quick guide* (phones: *More*). `src/lib/guideCore.ts`, `node --test scripts/guide.test.mjs`.
 * **Tour**: everything but the map is hidden and it flies from the whole world through the 12 largest producing
   basins, west to east, 9 s each, with a caption (production, fields, countries, largest fields). ‹ ❚❚ ›, full screen,
   Esc or a click ends it. It switches to Fields & infrastructure (with the fields on) and drops a company or country in focus. `?tour` starts it – for a screen on a wall.
@@ -352,7 +355,7 @@ scripts/fetch-gem.mjs     Global Energy Monitor + OOGPs → one snapshot per GEM
 scripts/gem*.mjs          its parts: gemFeeds (downloads), gemText (names, owners, shapes), gemReports (regulators' production
                           in place of GEM's estimates), gemFields (added fields, sub-units), gemInfrastructure (pipelines, platforms)
 scripts/gem-regions.mjs   country lists of the GEM regions (ids match src/config/regions.ts)
-scripts/gemPlaces.mjs     hand-kept: fields GEM puts in the wrong place (Jilin, Prelude FLNG), with where they are instead
+scripts/gemPlaces.mjs     hand-kept: fields GEM puts in the wrong place (Jilin, Prelude FLNG, Abu Al Bukhoosh), with where they are instead
 scripts/plantFeeds.mjs    which fields send oil or gas to Kårstø, Kollsnes, Nyhamna, Sture and Mongstad, from Sodir's field descriptions
 scripts/plantFields.mjs   puts together every source of which fields feed a plant; a new source is one entry there
 scripts/plantFeedsList.mjs the fields that feed LNG plants, kept by hand with a page for each

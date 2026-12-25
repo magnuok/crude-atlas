@@ -72,3 +72,15 @@ test('the list by hand: every row says who says so', () => {
   const plants = PLANT_FEEDS.flatMap((r) => r.plant);
   assert.equal(new Set(plants).size, plants.length, 'one row per plant');
 });
+
+test('Das Island and the first three plants at Bintulu have their fields', () => {
+  const fieldsOf = (id) => PLANT_FEEDS.filter((r) => [r.plant].flat().includes(id)).flatMap((r) => r.fields);
+  assert.deepEqual(fieldsOf('ogim-123759'), ['me-field-umm-shaif', 'me-field-lower-zakum', 'me-field-abu-al-bukhoosh']);
+  const shared = ['asia-field-b-15', 'asia-field-bakong', 'asia-field-gorek', 'asia-field-larak', 'asia-field-pegaga', 'asia-field-kebabangan'];
+  for (const id of ['ogim-123497', 'ogim-123493', 'ogim-123500']) for (const f of shared) assert.ok(fieldsOf(id).includes(f), `${id} ${f}`);
+  // as the source has it: Marjoram and Rosmari not for Dua, block SK10 for Tiga alone
+  const only = (f) => ['ogim-123497', 'ogim-123493', 'ogim-123500'].filter((id) => fieldsOf(id).includes(f));
+  assert.deepEqual(only('asia-field-rosmari-marjoram'), ['ogim-123497', 'ogim-123500']);
+  assert.deepEqual(only('asia-field-sk10'), ['ogim-123500']);
+  assert.deepEqual(only('asia-field-mlng-dua'), ['ogim-123493']);
+});
