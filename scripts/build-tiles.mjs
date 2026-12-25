@@ -240,7 +240,7 @@ async function writeBasins(stage, points, subunitCount) {
   for (const pt of points) {
     const kboed = msm3ToKboed(pt.oe12);
     total += kboed;
-    const b = basinOf(pt.region, pt.lon, pt.lat);
+    const b = basinOf(pt.region, pt.lon, pt.lat, pt.country);
     if (!b) continue;
     assigned += kboed;
     if (!by.has(b.id)) by.set(b.id, { b, members: [] });
