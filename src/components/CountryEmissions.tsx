@@ -86,8 +86,8 @@ function ReportedBars({ title, rows, unit }: { title: string; rows: { year: numb
           <ResponsiveContainer width="100%" height={140}>
             <BarChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap={3}>
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="year" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={12} />
-              <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={32} />
+              <XAxis dataKey="year" tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={12} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={32} />
               <Tooltip
                 cursor={{ fill: 'var(--hover)' }}
                 contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}

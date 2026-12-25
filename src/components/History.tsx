@@ -105,8 +105,8 @@ export default function History({ data, error, state, event, onChange, onPickEve
                 onClick={(e) => { const y = Number((e as { activeLabel?: string | number } | null)?.activeLabel); if (Number.isFinite(y) && y > 0) onChange({ year: y, eventId: null, playing: false }); }}
               >
                 <CartesianGrid stroke="var(--grid)" vertical={false} />
-                <XAxis dataKey="y" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={28} />
-                <YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={40} />
+                <XAxis dataKey="y" tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} minTickGap={28} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={40} />
                 <Tooltip
                   contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
                   labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
