@@ -186,7 +186,7 @@ async function buildRegion(regionId) {
     }
     prodById.set(id, monthly);
 
-    const owners = parseOwners(p.Parent || p.Owner, p.Owner);
+    const owners = parseOwners(p.Parent || p.Owner, p.Owner).sort((a, b) => (b.share ?? 0) - (a.share ?? 0));
     // the AER names the scheme's operator today; GEM's can be years old
     const operator = (reported && operatorName(reported.scheme.operator))
       || matchOperator((anhRep?.operator ? anhOperatorName(anhRep.operator) : rrcRep?.mode === 'unit' && rrcRep.operator ? rrcOperatorName(rrcRep.operator) : stRep?.operator ? rrcOperatorName(stRep.operator) : senerRep?.operator || p.Operator || '').trim(), owners);

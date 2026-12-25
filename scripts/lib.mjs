@@ -2,7 +2,8 @@
  * Shared helpers for the per-region fetch scripts (scripts/fetch-*.mjs).
  * Every region writes the same normalised files to public/data/<region>/ – see src/types.ts.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { existsSync, statSync } from 'node:fs';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,43 @@ export async function fetchRetry(url, options, tries = 3) {
     }
     await new Promise((res) => setTimeout(res, 2000 * i));
   }
+}
+
+const ageDays = (file) => (Date.now() - statSync(file).mtimeMs) / 864e5;
+
+/**
+ * May a download saved in .cache be used again? Yes when it is at most `days` old – but the data refresh
+ * (DATA_FRESH=1 in data-refresh.yml) gets everything again: there only a copy of the last hour counts, from a source
+ * built earlier in the same run. `Infinity`: an edition that never changes.
+ */
+export const reusable = (file, days) => existsSync(file) && (days === Infinity || ageDays(file) < (process.env.DATA_FRESH === '1' ? Math.min(days, 1 / 24) : days));
+
+/**
+ * A download kept in .cache: the saved copy while it is reusable(), else what `load` gets (a Buffer), saved for the
+ * next time. When `load` fails, a copy of at most `fallback` days is used, with a warning.
+ */
+export async function savedCopy(file, days, load, log = null, { fallback = days } = {}) {
+  if (reusable(file, days)) return readFile(file);
+  try {
+    const data = await load();
+    await mkdir(path.dirname(file), { recursive: true });
+    // other builds may be reading the old copy
+    const part = `${file}.${process.pid}.part`;
+    await writeFile(part, data);
+    await rename(part, file);
+    return data;
+  } catch (e) {
+    if (!existsSync(file) || ageDays(file) > fallback) throw e;
+    log?.(`WARNING ${path.basename(file)} not downloaded (${e.message}) – using the saved copy, ${Math.round(ageDays(file))} days old`);
+    return readFile(file);
+  }
+}
+
+/** The body of a download as a Buffer; anything but a 2xx answer is an error. */
+export async function getBuffer(url, headers) {
+  const r = await fetchRetry(url, { headers });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
 }
 
 export async function getJson(url, tries = 4) {

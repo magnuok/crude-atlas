@@ -14,10 +14,10 @@
  * consent (docs/LICENSING.md).
  */
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { zipEntries } from './xlsx.mjs';
-import { areaKm2, distKm, pointInGeometry, fetchRetry } from './lib.mjs';
+import { areaKm2, distKm, pointInGeometry, fetchRetry, reusable } from './lib.mjs';
 
 export const API = 'https://www.petrinex.gov.ab.ca/publicdata/API/Files';
 export const TERMS_URL = 'https://www.petrinex.ca/terms';
@@ -126,7 +126,7 @@ export async function petrinexProduction({ log = null, provinces = ['AB', 'SK'],
     for (let k = 0; k < months; k++) {
       const mo = back(end, k);
       const file = path.join(CACHE, `${prov}-${ym(mo)}.json`);
-      const fresh = existsSync(file) && (k >= 3 || Date.now() - (await stat(file)).mtimeMs < 7 * 864e5);
+      const fresh = reusable(file, k >= 3 ? Infinity : 7);
       let batteries;
       if (fresh) batteries = JSON.parse(await readFile(file, 'utf8'));
       else {

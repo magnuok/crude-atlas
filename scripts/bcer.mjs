@@ -19,10 +19,8 @@
  * free use, also commercial, with the attribution "Contains information licensed under the BC Energy Regulator
  * Open Data Licence" (docs/LICENSING.md). The outlines on DataBC are under the Open Government Licence – BC.
  */
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { arcgisQuery, round, fetchRetry } from './lib.mjs';
+import { arcgisQuery, getBuffer, round, savedCopy } from './lib.mjs';
 import { zipEntries } from './xlsx.mjs';
 
 export const URLS = {
@@ -205,27 +203,20 @@ export function bcFields(areas, { names, operators, outlines, wellsAt, to = last
 /** A download, cached for a week. */
 async function cached(url, log) {
   const file = path.join(CACHE, path.basename(new URL(url).pathname));
-  if (!existsSync(file) || Date.now() - (await stat(file)).mtimeMs > 7 * 86400e3) {
+  return savedCopy(file, 7, () => {
     log?.(`downloading ${url}`);
-    const r = await fetchRetry(url, { headers: UA });
-    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-    await mkdir(CACHE, { recursive: true });
-    await writeFile(file, Buffer.from(await r.arrayBuffer()));
-  }
-  return readFile(file);
+    return getBuffer(url, UA);
+  }, log);
 }
 
 /** Field outlines by area code (the regional fields' and the fields' polygons of one code merged). */
 async function outlines(log) {
   const file = path.join(CACHE, 'outlines.json');
-  let feats;
-  if (existsSync(file) && Date.now() - (await stat(file)).mtimeMs < 30 * 86400e3) feats = JSON.parse(await readFile(file, 'utf8'));
-  else {
-    feats = [];
+  const feats = JSON.parse(String(await savedCopy(file, 30, async () => {
+    const feats = [];
     for (const url of [URLS.fields, URLS.regional]) feats.push(...(await arcgisQuery(url, { outFields: 'FIELD_AREA_CODE,FIELD_AREA_NAME', page: 1000, extra: { outSR: '4326', geometryPrecision: '5' }, log })));
-    await mkdir(CACHE, { recursive: true });
-    await writeFile(file, JSON.stringify(feats));
-  }
+    return JSON.stringify(feats);
+  }, log)));
   const by = new Map();
   for (const f of feats) {
     const code = text(f.properties?.FIELD_AREA_CODE);

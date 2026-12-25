@@ -16,11 +16,10 @@
  *
  * Usage: node scripts/fetch-cnloer.mjs   (normally via scripts/build.mjs nfl)
  */
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fieldPoints, labelPoint, last12Of, makeLog, monthIndex, pointInGeometry, round, runIfMain, slug,
+  areaKm2, buildCompanies, compactProduction, dataDir, fc, feature, fieldPoints, labelPoint, last12Of, makeLog, monthIndex, pointInGeometry, reusable, round, runIfMain, slug,
   writer, yearlyTotals,
 } from './lib.mjs';
 import { zipEntries } from './xlsx.mjs';
@@ -55,7 +54,7 @@ const THIS_YEAR = new Date().getUTCFullYear();
 async function download(url, name, { maxAgeDays = 0 } = {}) {
   await mkdir(CACHE, { recursive: true });
   const p = path.join(CACHE, name);
-  if (existsSync(p) && (maxAgeDays === Infinity || Date.now() - (await stat(p)).mtimeMs < maxAgeDays * 86400e3)) return p;
+  if (reusable(p, maxAgeDays)) return p;
   for (let i = 1; ; i++) {
     try {
       const r = await fetch(url, { headers: UA });

@@ -44,7 +44,8 @@ jobs:
       # pdftotext reads the Newfoundland offshore production tables (scripts/cnloer-pdf.mjs)
       - name: PDF tools
         run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
-      # raw downloads (GEM feeds, OGIM tables, ANP CSVs …) – saves time when runs are close together
+      # raw downloads (GEM feeds, OGIM tables, ANP CSVs …) – what never changes is not downloaded again,
+      # and the rest is there if a download fails
       # (restore and save apart: a run that ends red because a source failed keeps its downloads too)
       - uses: actions/cache/restore@v4
         with:
@@ -55,6 +56,8 @@ jobs:
       - run: node scripts/r2.mjs pull
       - name: Build sources
         id: sources
+        env:
+          DATA_FRESH: '1' # the sources' newest files, not the saved ones (reusable() in scripts/lib.mjs)
         run: |
           node scripts/build.mjs ${{ inputs.sources || 'scheduled' }} --no-tiles ${{ inputs.force && '--force' || '' }} \
             || { echo "failed=true" >> "$GITHUB_OUTPUT"; echo "::warning::Some sources failed or were rejected – they keep their previous snapshot (see the last step)"; }

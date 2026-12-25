@@ -93,7 +93,7 @@ export async function gemPipelines(REGION, { exclude = NATIONAL_SOURCE_COUNTRIES
 /** OOGPs satellite-detected offshore platforms in a region, linked to the nearest field. */
 export async function gemPlatforms(REGION, fieldFeatures) {
   const countryNames = Object.keys(REGION.countries);
-  const zip = readFileSync(await download('OOGPs_v1.0.0.zip', URLS.oogps));
+  const zip = readFileSync(await download('OOGPs_v1.0.0.zip', URLS.oogps, Infinity));
   const gpkgPath = path.join(CACHE, 'OOGPs_2023.gpkg');
   if (!existsSync(gpkgPath)) writeFileSync(gpkgPath, unzip(zip, /2023.*\.gpkg$/));
   const { DatabaseSync } = await import('node:sqlite');
