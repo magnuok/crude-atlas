@@ -1,6 +1,6 @@
 # Countries & trade: flow diagram and supplier shares (step 2)
 
-Status: design, not built. Follows `2026-12-25-trade-overview-design.md` (step 1: world, region, country).
+Status: built 2026-12-25; what differs from the design is at the end. Follows `2026-12-25-trade-overview-design.md` (step 1: world, region, country).
 
 ## Intent
 The map answers *where*; it is poor at *how much* and *how dependent*. Step 2 adds the two pictures that answer those: a
@@ -64,3 +64,13 @@ A library (d3-sankey) is not needed: with two columns the layout is stacking. Wr
 ## Not included
 Changes over the years (one year in the file), shares of *consumption* (production at home, stock changes and re-export
 would have to be mixed in from another source), a picture to download, other goods than oil and gas.
+
+## Built differently
+- Headline: "China gets 17 % of its oil *imports* and 28 % of its gas *imports* from Russia", not "of its oil": China also
+  produces oil and gas, and the shares are of what it imports. This is the wording the user approved first.
+- Headline of a net seller: where its exports go ("Saudi Arabia sends 22 % of its oil exports to China"), per fuel by the
+  larger direction. The largest supplier of the little it buys would mislead.
+- LNG is said wherever a buyer has nothing else listed (Japan, Egypt), not only for the six European countries.
+- A kept band is at 75 %, and names have a light ground of their own: on a dark band they were hard to read.
+- MapView draws at once after its layers are added again. Otherwise a tile that arrives before the next frame, with a
+  flow lit up or dimmed, fails and its lines are missing (MapLibre 5.24).

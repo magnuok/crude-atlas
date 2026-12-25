@@ -1,6 +1,6 @@
 # Countries & trade: flow diagram and supplier shares (step 2) – plan
 
-Spec: `docs/superpowers/specs/2026-12-25-trade-flow-diagram-design.md`. **Not started: waits for the user's go-ahead.**
+Spec: `docs/superpowers/specs/2026-12-25-trade-flow-diagram-design.md`. **Built 2026-12-25** (what differs: end of the spec).
 Task by task in one session; each task ends with a commit. Checks after every task: `npm test`, `npm run typecheck`,
 `npm run lint`; at the end `npx vite build` and the browser.
 

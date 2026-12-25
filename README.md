@@ -24,6 +24,10 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   desktop, *Tour*, *History* and *Settings* (phones: under *More*). The map buttons (*Fields & infrastructure*, *Countries & trade*, *Emissions*; "lenses" in the code)
   are under the search box; one of them, *Explore* or ✕ leads back from History to today. The panel opens only when there is something to show – a tab, a click on the map, a search
   result – and closes with ✕ or by pressing the same rail button again; the map comes first.
+* **Who sells to whom** (*Countries & trade*): a flow diagram for the world and for a region (sellers left, buyers right,
+  all flows in one scale; `src/lib/tradeDiagramCore.ts`, `node --test scripts/trade-diagram.test.mjs`), and for a country the share each supplier and
+  buyer has of its oil and of its gas. A flow pointed at in the diagram, the list or on the map lights up in all three; a
+  click keeps it, the same click or Esc lets go.
 * **Full page and panel width** (desktop): *Full page* at the top of every panel and fact box (or `F`) opens it across
   the window – a company profile, a field, a pipeline, a list; for a country or basin it is their report. Two columns
   where there is room; *Show map*, `F` or Esc goes back. `?full=1` keeps it in the link. The panel's right edge can
