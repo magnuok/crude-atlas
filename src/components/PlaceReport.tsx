@@ -7,6 +7,7 @@ import type { BrowseRow } from '../../shared/browseCore.ts';
 import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.ts';
 import { coverageText, gasText, oeText as kboe, oeTexts, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
 import type { CountryEmissions, CountryEmissionsFile, HistorySeries } from '../types';
+import ListHead from './ListHead';
 import RowButton from './RowButton';
 
 export type ReportTab = 'overview' | 'fields' | 'records' | 'emissions';
@@ -75,20 +76,20 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
     const list = report.fields.slice(0, n);
     const texts = oeTexts(list.map((f) => msm3ToKboed(f.oe12, 365)));
     return (
-      <ol className="rank summary-rank report-rank report-fields">
+      <ol className="list bars report-rank">
         {list.map((f, i) => (
           <li key={f.id} onClick={() => onPickField(f)}>
             <RowButton className="rank-name"><i style={{ background: colorOf(f.hc) }} /><span className="rank-text">{f.name}</span></RowButton>
             <span className="rank-bar"><span style={{ width: `${(f.oe12 / report.fields[0].oe12) * 100}%`, background: colorOf(f.hc) }} /></span>
             <span className="rank-v">{texts[i]} <span className="muted">· {pct(f.share)}</span></span>
-            {n > 8 && <span className="rank-sub muted small">{[basin ? countryName(f.country) : f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
+            {n > 8 && <span className="rank-sub across muted small">{[basin ? countryName(f.country) : f.basin ? basinName(f.basin) : '', f.op].filter(Boolean).join(' · ')}</span>}
           </li>
         ))}
       </ol>
     );
   };
   const shareList = (items: { key: string; label: string; v: number; share: number; fields: number }[]) => (
-    <ol className="rank static summary-rank report-rank">
+    <ol className="list bars static report-rank">
       {items.map((o) => (
         <li key={o.key}>
           <span className="rank-name"><span className="rank-text">{o.label}</span></span>
@@ -167,33 +168,32 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
             )}
             {report.fields.length > 0 && (
               <section className="report-section">
-                <h2>Largest fields <span className="muted small">(share of the {kind}'s production in the data)</span></h2>
+                <ListHead as="h2" title="Largest fields" note="share of production in the data" action={report.fields.length > 8 ? 'More fields ›' : undefined} onAction={() => setTab('fields')} />
                 {fieldList(8)}
-                {report.fields.length > 8 && <button className="link-btn small more-link" onClick={() => setTab('fields')}>More fields and operators ›</button>}
               </section>
             )}
           </>
         ) : tab === 'fields' ? (
           <div className="report-columns">
             <section className="report-section">
-              <h2>Largest fields</h2>
+              <ListHead as="h2" title="Largest fields" />
               {report.fields.length ? fieldList(15) : <p className="muted small">No producing fields in the data.</p>}
             </section>
             <div>
               {report.operators.length > 0 && (
                 <section className="report-section">
-                  <h2>Operators <span className="muted small">(share of production of the fields they operate)</span></h2>
+                  <ListHead as="h2" title="Operators" note="share of production of the fields they operate" />
                   {shareList(report.operators.slice(0, 10).map((o) => ({ key: o.name, label: o.name, ...o })))}
                 </section>
               )}
               {basin ? report.countries.length > 0 && (
                 <section className="report-section">
-                  <h2>Countries</h2>
+                  <ListHead as="h2" title="Countries" />
                   {shareList(report.countries.slice(0, 10).map((c) => ({ key: c.code, label: countryName(c.code), ...c })))}
                 </section>
               ) : report.basins.length > 0 && (
                 <section className="report-section">
-                  <h2>Basins</h2>
+                  <ListHead as="h2" title="Basins" />
                   {shareList(report.basins.slice(0, 10).map((b) => ({ key: b.id, label: basinName(b.id), ...b })))}
                 </section>
               )}

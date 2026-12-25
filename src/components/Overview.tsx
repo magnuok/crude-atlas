@@ -3,6 +3,7 @@ import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { Summary } from '../types';
 import ProductionChart from './ProductionChart';
+import ListHead from './ListHead';
 import RowButton from './RowButton';
 
 /** Statistics of one data region (summary.json): production, history, largest fields. Opened from the place summary in Explore. */
@@ -63,13 +64,13 @@ export default function Overview({ summary, onPick, onBack, backLabel = 'Explore
         </>
       ) : null}
 
-      <h3>Largest producers <span className="muted small">(last 12 months)</span></h3>
-      <ol className="rank">
+      <ListHead title="Largest producers" note="last 12 months, kboe/d" />
+      <ol className="list bars">
         {summary.topFields.map((f) => (
           <li key={f.id} onClick={() => onPick(f.id)}>
             <RowButton className="rank-name">
               <i style={{ background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
-              {niceName(f.name)}
+              <span className="rank-text">{niceName(f.name)}</span>
             </RowButton>
             <span className="rank-bar">
               <span style={{ width: `${(f.oe12 / max) * 100}%`, background: HC_COLORS[f.hc] ?? HC_FALLBACK }} />
@@ -78,7 +79,6 @@ export default function Overview({ summary, onPick, onBack, backLabel = 'Explore
           </li>
         ))}
       </ol>
-      <div className="small muted right">kboe/d</div>
 
       <div className="stats small">
         <div><b>{summary.counts.producingFields}</b> producing fields of {summary.counts.fields}</div>

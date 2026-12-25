@@ -7,6 +7,7 @@ import type { BasinsFile } from '../map/basins';
 import { loadCountryOutlines } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { placeName } from '../lib/place';
+import ListHead from './ListHead';
 import RowButton from './RowButton';
 
 const RADII = [10, 25, 50, 100, 250];
@@ -186,14 +187,14 @@ export default function Nearby({ basins = null, status, location, error, onStart
 
           {inside.length > 0 && (
             <>
-              <h3>You are above</h3>
-              <ul className="nearby-list">{inside.map((i) => <Row key={i.id} item={i} heading={cmp.heading} onPick={onPick} />)}</ul>
+              <ListHead title="You are above" />
+              <ul className="list nearby-list">{inside.map((i) => <Row key={i.id} item={i} heading={cmp.heading} onPick={onPick} />)}</ul>
             </>
           )}
           {around.length > 0 && (
             <>
-              <h3>Within {radius} km{loading ? ' · updating…' : ''}</h3>
-              <ul className="nearby-list">{around.map((i) => <Row key={i.id} item={i} heading={cmp.heading} onPick={onPick} />)}</ul>
+              <ListHead title={`Within ${radius} km`} note={loading ? 'updating…' : undefined} />
+              <ul className="list nearby-list">{around.map((i) => <Row key={i.id} item={i} heading={cmp.heading} onPick={onPick} />)}</ul>
             </>
           )}
           {result && result.regions.length > 0 && (
@@ -212,11 +213,11 @@ function Row({ item, heading, onPick }: { item: NearbyItem; heading: number | nu
   return (
     <li onClick={() => onPick(item)}>
       <span className={`nearby-icon kind-${item.kind}`} aria-hidden>{KIND_ICON[item.kind] ?? '•'}</span>
-      <RowButton className="nearby-name">
-        <b>{item.name}</b>
-        <span className="muted small">{item.detail}{item.operator ? ` · ${item.operator}` : ''}</span>
+      <RowButton className="rank-two">
+        <span className="rank-text">{item.name}</span>
+        <span className="rank-sub muted small">{item.detail}{item.operator ? ` · ${item.operator}` : ''}</span>
       </RowButton>
-      <span className="nearby-dist">
+      <span className="rank-v">
         {item.inside ? 'here' : formatKm(item.km)}
         {item.bearing != null && <span className="muted small"> {compass(item.bearing)}</span>}
         {item.bearing != null && heading != null && (

@@ -35,7 +35,7 @@ export default function TradeShares({ trade, code, fuel, flows, all, colors, lig
           {named.map((r) => <i key={r.arc.id} {...flowProps(light, r.arc.id)} className={`${r.sum ? 'sum' : ''}${flowClass(light, r.arc.id)}`} style={{ flexGrow: r.share, background: colors[group] }} />)}
           {rest.length > 0 && <i className={`sum${light.pinned ? ' dim' : ''}`} style={{ flexGrow: restShare, background: colors[group] }} />}
         </div>
-        <ol className="country-rank">
+        <ol className="list shares">
           {named.map((r) => (
             <li key={r.arc.id} {...flowProps(light, r.arc.id)} className={`share-row${flowClass(light, r.arc.id)}`}>
               <span>{name(side === 'buys' ? r.arc.from : r.arc.to)}{r.sum && <span className="muted share-sum"> several countries</span>}</span>
@@ -58,7 +58,7 @@ export default function TradeShares({ trade, code, fuel, flows, all, colors, lig
     <div className="trade-shares">
       {(['buys', 'sells'] as const).map((side) => {
         const blocks = groups.map((g) => block(side, g)).filter(Boolean);
-        return blocks.length > 0 && <div key={side}><div className="kicker">{side === 'buys' ? 'Buys from' : 'Sells to'}</div>{blocks}</div>;
+        return blocks.length > 0 && <div key={side}><h3>{side === 'buys' ? 'Buys from' : 'Sells to'}</h3>{blocks}</div>;
       })}
     </div>
   );

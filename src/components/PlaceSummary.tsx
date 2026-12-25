@@ -6,6 +6,7 @@ import { coverageText, gasText, oeText as kboe, oeTexts, officialProduction, oil
 import type { CountryEnergy } from '../types';
 import { BrowseShortcuts } from './Browse';
 import { FullIcon } from './FullButton';
+import ListHead from './ListHead';
 import RowButton from './RowButton';
 
 interface Props {
@@ -52,8 +53,8 @@ function Tile({ text, what, note, big }: { text: string; what: string; note?: st
 /** A heading with the way to the whole list beside it, and the first rows in a card. */
 function ListCard({ title, means, all, onAll, children }: { title: string; means?: string; all: string; onAll: () => void; children: ReactNode }) {
   return (
-    <section className="list-card">
-      <header><h3>{title}</h3><button className="link-btn more-link" onClick={onAll}>{all} ›</button></header>
+    <section>
+      <ListHead title={title} action={`${all} ›`} onAction={onAll} />
       {means && <p className="list-means small muted">{means}</p>}
       {children}
     </section>
@@ -124,7 +125,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
 
       {top.length > 0 && (
         <ListCard title="Largest fields" all="All fields" onAll={onAllFields}>
-          <ol className="rank summary-rank">
+          <ol className="list bars">
             {top.map((f, i) => (
               <li key={f.id} onClick={() => onPickField(f)}>
                 <RowButton className="rank-name"><i style={{ background: HC_COLORS[String(f.hc).toUpperCase()] ?? HC_FALLBACK }} /><span className="rank-text">{f.name}</span></RowButton>
@@ -138,7 +139,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
 
       {topOps.length > 1 && (
         <ListCard title="Largest operators" means="Gross production of the fields they operate" all="All companies" onAll={onAllCompanies}>
-          <ol className="rank static summary-rank">
+          <ol className="list bars static">
             {topOps.map(([name, v], i) => (
               <li key={name}>
                 <span className="rank-name"><span className="rank-text">{name}</span></span>

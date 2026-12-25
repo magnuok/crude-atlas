@@ -1,3 +1,4 @@
+import ListHead from './ListHead';
 import { changeSince, groupMine, type SavedItem, type SavedKind } from '../lib/mineCore.ts';
 import { ago, ladenState, underway, type Vessel } from '../lib/ais';
 import { fmt, msm3ToKboed } from '../lib/format';
@@ -79,14 +80,14 @@ export default function Mine({ items, live, onOpen, onRemove }: { items: SavedIt
     <div className="panel-body mine">
       {groupMine(items).map((g) => (
         <section key={g.kind}>
-          <h3>{GROUP_TITLE[g.kind]} <span className="muted small">{g.items.length}</span></h3>
-          <ul className="mine-list">
+          <ListHead title={GROUP_TITLE[g.kind]} note={g.items.length} />
+          <ul className="list whole mine-list">
             {g.items.map((item) => (
               <li key={`${item.kind}:${item.id}`}>
                 <button className="mine-open" onClick={() => onOpen(item)}>
-                  <span className="mine-name">
-                    <b>{item.name}</b>
-                    {item.sub && <span className="muted small">{item.sub}</span>}
+                  <span className="rank-two">
+                    <span className="rank-text">{item.name}</span>
+                    {item.sub && <span className="rank-sub muted small">{item.sub}</span>}
                   </span>
                   <Figure item={item} live={live} />
                 </button>
