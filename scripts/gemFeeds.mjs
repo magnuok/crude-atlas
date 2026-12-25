@@ -1,10 +1,10 @@
 /**
  * The Global Energy Monitor and OOGPs files: downloaded once into .cache/gem and read from there.
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { withoutEditorsMarks } from './gemText.mjs';
-import { fetchRetry, makeLog } from './lib.mjs';
+import { getBuffer, makeLog, savedCopy } from './lib.mjs';
 import { zipEntries } from './xlsx.mjs';
 
 export const URLS = {
@@ -18,28 +18,15 @@ export const URLS = {
 export const CACHE = path.resolve('.cache/gem');
 export const log = makeLog('gem');
 
-/** Feeds in .cache/gem older than this are downloaded again: GEM rebuilds them daily and renames and splits units,
- * which the national sources' matching follows (the data refresh restores .cache from earlier runs). */
-const MAX_AGE_DAYS = 7;
-
-/** Download into .cache/gem (the GEM feeds are 25–70 MB each), again when older than MAX_AGE_DAYS – if that fails the
- * old copy is used. */
-export async function download(name, url) {
-  mkdirSync(CACHE, { recursive: true });
+/** Download into .cache/gem (the GEM feeds are 4–70 MB each): GEM rebuilds them daily and renames and splits units,
+ * which the national sources' matching follows. If the download fails the old copy is used, whatever its age. */
+export async function download(name, url, days = 7) {
   const p = path.join(CACHE, name);
-  const ageDays = existsSync(p) ? (Date.now() - statSync(p).mtimeMs) / 864e5 : Infinity;
-  if (ageDays > MAX_AGE_DAYS) {
-    log('downloading', name, Number.isFinite(ageDays) ? `(cached copy ${Math.round(ageDays)} days old)` : '');
-    try {
-      // Zenodo rejects Node's default user agent; a curl-like UA is accepted
-      const r = await fetchRetry(url, { headers: { 'User-Agent': 'curl/8.4.0' } });
-      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-      writeFileSync(p, Buffer.from(await r.arrayBuffer()));
-    } catch (e) {
-      if (!Number.isFinite(ageDays)) throw e;
-      log(`WARNING ${name} not downloaded (${why(e)}) – using the cached copy, ${Math.round(ageDays)} days old`);
-    }
-  }
+  await savedCopy(p, days, () => {
+    log('downloading', name);
+    // Zenodo rejects Node's default user agent; a curl-like UA is accepted
+    return getBuffer(url, { 'User-Agent': 'curl/8.4.0' });
+  }, log, { fallback: Infinity });
   return p;
 }
 

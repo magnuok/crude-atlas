@@ -9,8 +9,8 @@
  *     (labelled as such in the app).
  *   - "Shape files": field delineations (ED50 / UTM 31N), offshore installations (name, type, operator,
  *     start year, status, water depth), licences (operator).
- *   - Ownership: the DEA publishes operators only – licensee shares are taken from Global Energy Monitor
- *     where GEM has the field, otherwise the operator is shown with 100 %.
+ *   - "Danish Licences and Licensees": operator and companies' shares per licence (ensLicences.mjs). A field has those
+ *     of the licence it lies in; without one, the owners Global Energy Monitor lists.
  *   - Pipelines: Global Energy Monitor (gemInfrastructure.mjs).
  *
  * Usage: node scripts/fetch-ens.mjs   (normally via scripts/build.mjs dk)
@@ -28,6 +28,7 @@ import { gemUnits } from './gemFeeds.mjs';
 import { gemPipelines } from './gemInfrastructure.mjs';
 import { fieldName as gemFieldName, parseOwners, splitCountries } from './gemText.mjs';
 import { nationalCountryNames } from './sources.mjs';
+import { LICENCES_PAGE, licenceOf, parseLicences } from './ensLicences.mjs';
 
 const log = makeLog('ens');
 const BASE = 'https://ens.dk';
@@ -96,7 +97,7 @@ const ALIASES = { 'SYD ARNE': 'SOUTH ARNE', 'TYRA SE': 'TYRA SOUTHEAST' };
 const baseName = (s) => String(s ?? '').replace(/\s*-\s*.*part$/i, '').replace(/\s*\(.*area\)$/i, '').trim();
 const key = (s) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 /** @type {[RegExp, string][]} */
-const COMPANY_ALIASES = [[/TOTAL/i, 'TotalEnergies'], [/^BP\b/i, 'BP'], [/NOVA ?SEA|ORLEN/i, 'Orlen'], [/PERSEUS/i, 'Persefone'], [/NORECO/i, 'BlueNord'], [/INEOS/i, 'INEOS'], [/NORDS(Ø|O|OE)FONDEN/i, 'Nordsøfonden'], [/BLUENORD|NOREco/i, 'BlueNord'], [/WINTERSHALL|HARBOUR/i, 'Harbour Energy'], [/CROWN/i, 'Crown Energy']];
+const COMPANY_ALIASES = [[/TOTAL/i, 'TotalEnergies'], [/^BP\b/i, 'BP'], [/NOVA ?SEA|ORLEN/i, 'Orlen'], [/PERSEUS/i, 'Persefone'], [/NORECO/i, 'BlueNord'], [/INEOS/i, 'INEOS'], [/NORDS(Ø|O|OE)FONDEN/i, 'Nordsøfonden'], [/BLUENORD|NOREco/i, 'BlueNord'], [/WINTERSHALL|HARBOUR/i, 'Harbour Energy'], [/CROWN/i, 'Crown Energy'], [/DANOIL/i, 'Danoil'], [/PETROGAS/i, 'Petrogas E&P']];
 const company = (s) => {
   const t = String(s ?? '').trim();
   for (const [re, n] of COMPANY_ALIASES) if (re.test(t)) return n;
@@ -161,14 +162,15 @@ export async function build() {
   const wellShapes = readShapefile(await shapefile(shapeLinks, /exploration.*wells/i, 'wells'), { project: (p) => toWgs84(p, 'ED50') });
   log(`shapes: ${fieldShapes.length} fields, ${installations.length} installations, ${licenceShapes.length} licences`);
 
-  // ownership from Global Energy Monitor (the DEA publishes operators only)
+  // ownership: the agency's list of licences, else Global Energy Monitor
+  const licences = parseLicences(await fetchText(LICENCES_PAGE), company, log);
   const gemOwners = new Map();
   for (const u of await gemUnits()) {
     if (!splitCountries(u.properties.CountriesOrAreas).includes('Denmark')) continue;
-    const owners = parseOwners(u.properties.Parent || u.properties.Owner, u.properties.Owner).filter((o) => o.share > 0).map((o) => ({ ...o, company: company(o.company) }));
+    const owners = parseOwners(u.properties.Parent || u.properties.Owner, u.properties.Owner).map((o) => ({ ...o, company: company(o.company) })).sort((a, b) => (b.share ?? 0) - (a.share ?? 0));
     if (owners.length) gemOwners.set(key(gemFieldName(u.properties.PipelineName)), owners);
   }
-  const licenceOperator = new Map(licenceShapes.map((l) => [key(l.properties.POLYGON_NA), company(l.properties.Operator_1 || l.properties.OPERATOR)]));
+  const shapeOperator = (l) => licences.get(l.properties.LICENCE)?.operator ?? company(l.properties.Operator_1 || l.properties.OPERATOR);
 
   // ---- fields -------------------------------------------------------------------------------------
   const cutIdx = monthIndex(lastYear, 12);
@@ -198,8 +200,10 @@ export async function build() {
     const cum = monthly.reduce((t, p) => ({ oil: t.oil + p.oil, gas: t.gas + p.gas }), { oil: 0, gas: 0 });
     const [o, g] = l12.oe > 0 ? [l12.oil, l12.gas] : [cum.oil, cum.gas];
     const hc = o + g === 0 ? null : g / (o + g) > 0.8 ? 'GAS' : o / (o + g) > 0.85 ? 'OIL' : 'OIL/GAS';
-    const owners = gemOwners.get(k) ?? null;
-    const operator = licenceOperator.get(k) ?? (owners ? owners[0].company : null);
+    const licence = licences.get(licenceOf(name, f.geometry, licenceShapes)) ?? null;
+    const owners = licence?.owners ?? gemOwners.get(k) ?? [];
+    const operator = licence?.operator ?? owners[0]?.company ?? null;
+    if (!licence) log(`${name}: no licence of the agency's list – ${owners.length ? 'owners from Global Energy Monitor' : 'no owners'}`);
     const first = monthly.find((p) => p.oe > 0);
     const id = slug(name.normalize('NFKD').replace(/[̀-ͯ]/g, ''));
     const props = {
@@ -223,12 +227,12 @@ export async function build() {
     };
     fieldFeatures.push(feature(f.geometry, props));
     prodById.set(id, monthly);
-    const licensees = owners ? owners.map((x) => ({ company: x.company, share: x.share })) : operator ? [{ company: operator, share: 100 }] : [];
+    const licensees = owners.map((x) => ({ company: x.company, share: x.share }));
     fieldInfo.push({ ...props, licensees, monthly });
     await write(`fields/${id}.json`, {
       npdid: id,
       name: props.name,
-      note: `Annual production per field from the Danish Energy Agency (${book.text}), shown as an even monthly profile – the DEA publishes monthly figures only as PDF reports.${owners ? ' Ownership shares from Global Energy Monitor.' : ''}`,
+      note: `Annual production per field from the Danish Energy Agency (${book.text}), shown as an even monthly profile – the DEA publishes monthly figures only as PDF reports.${licence ? ` Owners: those of the licence "${licence.name}", from the agency's list.` : owners.length ? ' Ownership shares from Global Energy Monitor.' : ''}`,
       description: [],
       images: [],
       reserves: null,
@@ -287,7 +291,7 @@ export async function build() {
     country: 'DK',
     name: `${l.properties.LICENCE} – ${titleCase(String(l.properties.POLYGON_NA ?? '').toLowerCase())}`,
     licenceType: l.properties.SIG ?? null,
-    operator: company(l.properties.Operator_1 || l.properties.OPERATOR),
+    operator: shapeOperator(l),
     granted: l.properties.URL ? String(l.properties.URL).slice(0, 4) : null,
   }))));
   const pplFeatures = await gemPipelines(REGION, { exclude: new Set(nationalCountryNames('dk')) });
@@ -327,7 +331,7 @@ export async function build() {
   const cutoff = String(lastYear);
   await write('companies.json', buildCompanies(fieldInfo, {
     cutoff,
-    note: 'Equity production = annual field production (Danish Energy Agency) × ownership share from Global Energy Monitor; fields GEM does not cover are shown with their operator at 100 %.',
+    note: 'Equity production = annual field production (Danish Energy Agency) × the companies\' shares of the licence today (Danish Energy Agency).',
   }));
   const t = { oil: 0, gas: 0, ngl: 0, cond: 0, oe: 0 };
   for (const p of fieldFeatures.map((f) => f.properties)) { t.oil += p.oil12; t.gas += p.gas12; t.oe += p.oe12; }
@@ -335,11 +339,11 @@ export async function build() {
   await write('summary.json', {
     country: 'DK',
     name: 'Denmark',
-    source: 'Danish Energy Agency (Energistyrelsen) – production, field delineations, installations, licences · GEM ownership & pipelines',
+    source: 'Danish Energy Agency (Energistyrelsen) – production, field delineations, installations, licences and their owners · GEM pipelines',
     licence: 'Open data (Danish Energy Agency) · CC BY 4.0 (GEM)',
     fetchedAt: new Date().toISOString(),
     productionCutoff: cutoff,
-    note: `Annual production per field (${book.text}), shown as an even monthly profile – the Danish Energy Agency publishes monthly figures only as PDF reports. Ownership shares from Global Energy Monitor where available.`,
+    note: `Annual production per field (${book.text}), shown as an even monthly profile – the Danish Energy Agency publishes monthly figures only as PDF reports. The owners are those of the licence a field lies in, from the agency's list.`,
     counts: {
       fields: fieldFeatures.length,
       producingFields: fieldFeatures.filter((f) => f.properties.status === 'Producing').length,

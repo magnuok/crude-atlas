@@ -12,6 +12,10 @@ aggregation, companies, and approximate field-polygon area in km²) live in `scr
 follow Sodir: liquids in million Sm³, gas in billion Sm³, 1 000 Sm³ gas = 1 Sm³ o.e. Empty files are
 fine for layers a source does not have.
 
+Downloads are kept in `.cache/` and used again for a week when building on a computer (`savedCopy` and `reusable` in
+`scripts/lib.mjs`; a test keeps every source on them). The data refresh downloads everything again (`DATA_FRESH=1`), except
+editions that never change; a saved copy is used only when a download fails.
+
 Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet evaluated
 
 ---
@@ -58,7 +62,7 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Reinjected gas | `scripts/alaskaGas.mjs`. GEM's gas for Alaska's North Slope is gross: Prudhoe Bay 82 bcm a year, all of the slope ~95 bcm. There is no gas pipeline to the market, and nearly all of it is pumped back (EIA, 2025: 3,171 of 3,546 Bcf). The slope's gas is scaled down (~×0.09) so that Alaska's fields add up to the state's [marketed production](https://www.eia.gov/dnav/ng/ng_prod_sum_dc_sak_mmcf_a.htm) (369 Bcf = 10.5 bcm in 2025; 355–373 Bcf since 2021), which cuts Prudhoe Bay from ~1.6 to ~0.3 Mboe/d. Cook Inlet's gas is sold and kept. The EIA figure is a constant in the script – update it now and then |
 | Licence | GEM: CC BY 4.0 ("Global Oil and Gas Extraction Tracker, Global Energy Monitor, <release>"). OOGPs: CC BY 4.0. The GitHub feeds are GEM's interim map data, not a formal API – downloads are cached in `.cache/gem/` |
 | Script | `scripts/fetch-gem.mjs <region>|all` → `public/data/<region>/`; `npm run fetch:gem` rebuilds all regions |
-| Update | GOGET feed rebuilt daily from GEM's database; GEM publishes releases ~2×/year. Re-run `npm run fetch:gem`; feeds in `.cache/gem` older than a week are downloaded again (the national sources match GEM's current unit names, and the data refresh restores `.cache` from earlier runs), delete `.cache/gem` to force it. Reserves: on a new GOGET release download the workbook, run `node scripts/gogetReserves.mjs <file>` and commit `scripts/data/goget-reserves.json` |
+| Update | GOGET feed rebuilt daily from GEM's database; GEM publishes releases ~2×/year. Re-run `npm run fetch:gem`; feeds in `.cache/gem` older than a week are downloaded again, and all of them in every data refresh (the national sources match GEM's current unit names, and the data refresh restores `.cache` from earlier runs), delete `.cache/gem` to force it. Reserves: on a new GOGET release download the workbook, run `node scripts/gogetReserves.mjs <file>` and commit `scripts/data/goget-reserves.json` |
 
 ### ✅ Country production and consumption – U.S. EIA International Energy Statistics
 | | |
@@ -118,7 +122,7 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Production | "Monthly and yearly production" page: workbook `1972-<last year>.xlsx` with **annual** oil (thousand m³), gas (million Nm³) and water per field. Monthly figures exist only as PDF reports (SI and OFU units), so the app shows the annual totals as an even monthly profile (labelled) and the cut-off is the last full year |
 | Fields | Shapefile "field delineations" (ED50 / UTM 31N → WGS84 in `scripts/shapefile.mjs`); fields delineated in parts ("South Arne – western part", "Halfdan (Igor area)") are merged. Workbook names that differ: Syd Arne = South Arne, Tyra SE = Tyra Southeast; Ravn has no outline |
 | Facilities | Shapefile "offshore installations" (66): name, category, function, operator, start year, status, water depth |
-| Licences / ownership | Shapefile "licences" (operator only) – shares from Global Energy Monitor where GEM has the field |
+| Licences / ownership | Shapefile "licences" (outlines); operator and companies' shares from the page [Danish Licences and Licensees](https://ens.dk/en/energy-sources/danish-licences-and-licensees), read by `scripts/ensLicences.mjs`. A field has the owners of the licence of its name, else of the one it lies in. Global Energy Monitor's owners only where there is no such licence (it had Solsort's owners for Skjold, December 2026) |
 | Pipelines | Global Energy Monitor |
 | Wells | Shapefile "exploration and appraisal wells" (371, 1935–2019, ED50 lon/lat): name, well number, licence, operator, rig, spud/completion, onshore/offshore. The agency has not updated the file since Aug 2019 and has no development wells |
 | Script | `scripts/fetch-ens.mjs` → `public/data/dk/`; Denmark leaves the GEM "Rest of Europe" region while enabled |

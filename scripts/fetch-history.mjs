@@ -23,7 +23,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { dataDir, fetchRetry, makeLog, parseCsv, round, runIfMain } from './lib.mjs';
+import { dataDir, getBuffer, makeLog, parseCsv, round, runIfMain, savedCopy } from './lib.mjs';
 import { bulkFile } from './fetch-countries.mjs';
 import { energyProduction } from './eiaCore.mjs';
 import { joinAtEia } from './historyCore.mjs';
@@ -72,17 +72,10 @@ const RUSSIA_PRE_1900_MT = [[1863, 0.005], [1870, 0.03], [1875, 0.08], [1880, 0.
 const TWH_PER_MTOE = 11.63;
 const START_YEAR = 1859;
 
-async function cached(name, url, headers = {}) {
-  mkdirSync(CACHE, { recursive: true });
-  const p = path.join(CACHE, name);
-  if (existsSync(p)) return readFileSync(p, 'utf8');
+const cached = async (name, url, headers = {}) => String(await savedCopy(path.join(CACHE, name), 7, () => {
   log('downloading', name);
-  const r = await fetchRetry(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas fetch-history)', ...headers } });
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-  const text = await r.text();
-  writeFileSync(p, text);
-  return text;
-}
+  return getBuffer(url, { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas fetch-history)', ...headers });
+}, log, { fallback: Infinity }));
 
 /** entity name → { code, byYear: Map<year, TWh> } */
 async function fetchOwid(fuel) {
