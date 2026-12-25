@@ -55,6 +55,32 @@ facility palette in `src/config/colors.ts`. The brand amber was chosen so it nev
 
 Numbers use tabular figures (`font-variant-numeric: tabular-nums`).
 
+### Text sizes and corners
+
+The app has seven text sizes and one for the few very large headlines, and four corners. They are named at the top of
+`src/styles.css`; `scripts/styles.test.mjs` fails on any other value.
+
+| Text | px | For |
+| --- | --- | --- |
+| `--fs-tiny` | 11 | labels in capitals, charts, tabs |
+| `--fs-small` | 12 | notes and details |
+| `--fs-body` | 13 | text and numbers |
+| `--fs-name` | 14 | names in lists; text and buttons on phones |
+| `--fs-head` | 16 | headings, input fields on phones |
+| `--fs-title` | 18 | titles of lists and windows, numbers in tiles |
+| `--fs-big` | 24 | the name of a page, its main number |
+| `--fs-huge` | 32 | full pages, the year in History |
+
+| Corner | px | For |
+| --- | --- | --- |
+| `--r-mark` | 2 | colour marks, small badges |
+| `--r-control` | 8 | input fields, menu rows |
+| `--r-card` | 12 | cards, lists, charts |
+| `--r-panel` | 16 | windows, the sheet on phones |
+
+Buttons, chips and bars have round ends (`--r-pill`); dots and icon buttons are circles. The Tour's title grows with the
+screen, and the names on the map have sizes of their own.
+
 ## Voice
 
 Short, factual, neutral. Units are explicit (kboe/d, MSm³, GSm³, TWh). The product explains
