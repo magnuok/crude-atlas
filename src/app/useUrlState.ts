@@ -41,7 +41,7 @@ export function useUrlState(navState: NavState, restore: (s: ReturnType<typeof s
     replaceNext.current = false;
     lastPickFromMap.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navState.id, navState.company, navState.where, navState.country, navState.tab, navState.lens, navState.year, navState.about, navState.browse, navState.stats, navState.report, navState.full]);
+  }, [navState.id, navState.company, navState.where, navState.country, navState.trade, navState.tab, navState.lens, navState.year, navState.about, navState.browse, navState.stats, navState.report, navState.full]);
   // the browser's back and forward: the page the URL names (the map stays where it is)
   useEffect(() => {
     const onPop = () => {

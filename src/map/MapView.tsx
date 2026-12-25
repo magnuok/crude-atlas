@@ -18,11 +18,13 @@ import { registerPmtiles } from '../lib/tiles';
 import { loadCountries, loadCountryOutlines, loadTrade } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { countryMetric } from '../lib/energy';
+import { scopeKey, toMtoe, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
 import type { BaseProps, HistoryFile, HistoryFuel, LayerState, CountriesFile, ViewSource, ViewStats } from '../types';
 import { mediumLabel } from '../config/colors';
 import { REGIONS, regionById } from '../config/regions';
 import { addFacilityIcons, addStorageIcon } from './icons';
-import { DASH_SEQUENCE, WORLD_INTERACTIVE, WORLD_LAYER_IDS, WORLD_SOURCES, addFlowArrowIcons, buildCountriesData, buildFlowsData, buildWorldLayers, type CountryFeatureProps, type FlowFeatureProps } from './world';
+import { setFindableData } from './findable';
+import { DASH_SEQUENCE, WORLD_INTERACTIVE, WORLD_LAYER_IDS, WORLD_ON_TOP, WORLD_SOURCES, addFlowArrowIcons, buildCountriesData, buildFlowsData, buildWorldLayers, type CountryFeatureProps, type FlowFeatureProps, type NodeFeatureProps } from './world';
 import { HISTORY_INTERACTIVE, HISTORY_LAYER_IDS, HISTORY_SOURCES, buildHistoryBubbles, buildHistoryEvents, buildHistoryLayers, type HistoryBubbleProps, type HistoryEventProps } from './history';
 import { EVENT_KIND_LABELS } from '../config/historyEvents';
 import type { LocateStatus, UserLocation } from '../lib/nearby';
@@ -63,6 +65,16 @@ interface Props {
   onSelect: (p: BaseProps | null) => void;
   /** a country was clicked on the world choropleth (ISO3) */
   onPickCountry: (code: string) => void;
+  /** a region's circle in the trade view was clicked */
+  onPickTradeRegion: (id: TradeRegionId) => void;
+  /** whose trade flows are drawn */
+  tradeScope: TradeScope;
+  /** the trade flow pointed at in the panel or on the map, and the one kept by a click (ids of tradeArcs) */
+  flowHover: string | null;
+  flowPinned: string | null;
+  onFlowHover: (id: string | null) => void;
+  /** a flow was clicked; null: the empty map */
+  onFlowPin: (id: string | null) => void;
   /** ISO3 of the country highlighted on the choropleth */
   selectedCountry: string | null;
   flyTo: { bbox: [number, number, number, number]; key: number; zoom?: number; instant?: boolean } | null;
@@ -132,7 +144,7 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, marked = null, onShowMarked, onSelect, onPickCountry, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, onContextMenu, onUserMove, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
+export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, marked = null, onShowMarked, onSelect, onPickCountry, onPickTradeRegion, tradeScope, flowHover, flowPinned, onFlowHover, onFlowPin, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, onContextMenu, onUserMove, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
@@ -168,6 +180,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   selIdRef.current = selectedId;
   const selCountryRef = useRef(selectedCountry);
   selCountryRef.current = selectedCountry;
+  const tradeScopeRef = useRef(tradeScope);
+  tradeScopeRef.current = tradeScope;
   const appliedCountry = useRef<string | null>(null);
   const sharesRef = useRef(companyShares);
   sharesRef.current = companyShares;
@@ -178,8 +192,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   const markedRef = useRef(marked);
   markedRef.current = marked;
   const selMarker = useRef<SelectionMarker | null>(null);
-  const cb = useRef({ onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked });
-  cb.current = { onSelect, onHover, onPickCountry, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked };
+  const cb = useRef({ onFlowHover, onFlowPin, onSelect, onHover, onPickCountry, onPickTradeRegion, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked });
+  cb.current = { onFlowHover, onFlowPin, onSelect, onHover, onPickCountry, onPickTradeRegion, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked };
   const imageryBtn = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef(heading);
   headingRef.current = heading;
@@ -193,7 +207,12 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   locateStatusRef.current = locateStatus;
   // world layer data (independent of the region, so it survives map re-creation)
   const worldCountries = useRef<{ polygons: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection; energy: CountriesFile } | null>(null);
-  const worldFlowsFuel = useRef<string | null>(null);
+  /** the flows on the map: fuel, step, main or all */
+  const worldFlowsKey = useRef<string | null>(null);
+  const flowLight = useRef({ hover: flowHover, pinned: flowPinned });
+  flowLight.current = { hover: flowHover, pinned: flowPinned };
+  /** the flows drawn, and those of them drawn without one being kept */
+  const flowIds = useRef<{ drawn: string[]; own: Set<string> }>({ drawn: [], own: new Set() });
   /** stop the downloads of the world layers still being tried */
   const stopCountries = useRef(() => {});
   const stopFlows = useRef(() => {});
@@ -273,6 +292,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     let hovered: MapGeoJSONFeature | null = null;
     const clearHover = () => {
       if (hovered?.id != null) map.setFeatureState({ source: hovered.source, sourceLayer: hovered.sourceLayer, id: hovered.id }, { hover: false });
+      if (hovered?.source === WORLD_SOURCES.flows) cb.current.onFlowHover(null);
       hovered = null;
     };
     /** the pointer rests where a label is open */
@@ -292,6 +312,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
         if (f && f.id != null) {
           map.setFeatureState({ source: f.source, sourceLayer: f.sourceLayer, id: f.id }, { hover: true });
           hovered = f;
+          // (a finger does not hover: the flow would stay lit)
+          if (f.source === WORLD_SOURCES.flows && matchMedia('(hover: hover)').matches) cb.current.onFlowHover(String(f.id));
         }
       }
       map.getCanvas().style.cursor = f ? 'pointer' : '';
@@ -326,9 +348,15 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
 
     map.on('mouseout', closeTip);
     map.on('click', (e) => {
-      // flows and history bubbles are hover-only: a click goes to what is underneath
-      const f = pick(map, e.point, (layerId) => layerId !== 'world-flows-hit' && layerId !== 'history-bubbles-circle');
-      if (f?.source === WORLD_SOURCES.countries) cb.current.onPickCountry((f.properties as CountryFeatureProps).code);
+      // history bubbles are hover-only: a click goes to what is underneath
+      const f = pick(map, e.point, (layerId) => layerId !== 'history-bubbles-circle');
+      if (!f) cb.current.onFlowPin(null);
+      if (f?.source === WORLD_SOURCES.nodes) {
+        const p = f.properties as NodeFeatureProps;
+        if (p.code) cb.current.onPickCountry(p.code);
+        else cb.current.onPickTradeRegion(p.region);
+      } else if (f?.source === WORLD_SOURCES.flows) cb.current.onFlowPin(String(f.id));
+      else if (f?.source === WORLD_SOURCES.countries) cb.current.onPickCountry((f.properties as CountryFeatureProps).code);
       else if (f?.source === HISTORY_SOURCES.events) cb.current.onPickEvent((f.properties as HistoryEventProps).id);
       else if (f?.source === BASIN_SOURCE) {
         // a basin: fly in until its hubs and fields show
@@ -455,8 +483,10 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
       if (!map.getSource((layer as { source: string }).source)) continue;
       // place our layers below the basemap's place labels when possible
       const before = map.getStyle().layers?.find((l) => l.type === 'symbol' && /place|label/i.test(l.id) && !allSpecs.some((s) => s.layer.id === l.id))?.id;
-      // (the markers of CO₂ storage go above the platform icons: Sleipner's sits on its platform)
-      map.addLayer(layer, layer.type === 'symbol' || layer.id === 'storage-marker' ? undefined : before);
+      // (the markers of CO₂ storage go above the platform icons: Sleipner's sits on its platform; the trade flows and their
+      // ends above the borders, which a basemap can draw after its first labels)
+      const onTop = layer.type === 'symbol' || layer.id === 'storage-marker' || WORLD_ON_TOP.includes(layer.id);
+      map.addLayer(layer, onTop ? undefined : before);
       ownLayers.current.push(layer.id);
     }
     pipeOpacity.current = map.getLayer('pipelines-line') ? map.getPaintProperty('pipelines-line', 'line-opacity') : null;
@@ -466,6 +496,9 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     applySelected(map);
     applyShares(map);
     syncVessels(map);
+    // Draw now: a layer has its paint only from the next frame, and a tile that arrives before it with a feature
+    // lit up, dimmed or selected fails for good ("expression.evaluate is not a function")
+    if (showWorld) map.redraw();
   }
 
   // --- live tankers ------------------------------------------------------------
@@ -487,8 +520,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     for (const id of Object.values(VESSEL_SOURCES)) {
       if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: id === VESSEL_SOURCES.vessels ? 'id' : undefined });
     }
-    // in the overview the tankers wait for the basins to hand over, like the platform icons
-    const minzoom = overviewOn() ? BASIN_UNTIL : 0;
+    // in the overview the tankers wait for the basins to hand over, like the platform icons; so they do under the trade flows
+    const minzoom = overviewOn() || layersRef.current.world.flows ? BASIN_UNTIL : 0;
     for (const layer of buildVesselLayers(darkMap(layersRef.current))) map.addLayer(minzoom ? { ...layer, minzoom: Math.max(minzoom, layer.minzoom ?? 0) } : layer);
     const t = layersRef.current.tankers;
     if (t.tracks || selectedMmsi() != null) {
@@ -606,23 +639,36 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     }
     if (world.flows) {
       const flows = ensure(WORLD_SOURCES.flows, 'id');
+      const marks = ensure(WORLD_SOURCES.marks, 'id');
       const nodes = ensure(WORLD_SOURCES.nodes, 'id');
-      const key = world.fuel;
-      if (worldFlowsFuel.current !== key || flows.created || nodes.created) {
-        worldFlowsFuel.current = key;
+      const scope = tradeScopeRef.current;
+      // a kept flow that is not one of those drawn is drawn as well
+      const { pinned } = flowLight.current;
+      const also = pinned && !flowIds.current.own.has(pinned) ? pinned : null;
+      const key = `${world.fuel}|${scopeKey(scope)}|${world.allFlows}|${also}`;
+      if (worldFlowsKey.current !== key || flows.created || marks.created || nodes.created) {
+        worldFlowsKey.current = key;
         stopFlows.current();
         stopFlows.current = keepTrying(loadTrade, {
           done: (trade) => {
-            if (mapRef.current !== map || worldFlowsFuel.current !== key || !map.getSource(WORLD_SOURCES.flows)) return;
-            const data = buildFlowsData(trade, world.fuel);
-            flows.source.setData(data.flows);
-            nodes.source.setData(data.nodes);
+            if (mapRef.current !== map || worldFlowsKey.current !== key || !map.getSource(WORLD_SOURCES.flows)) return;
+            const data = buildFlowsData(trade, world.fuel, scope, world.allFlows, also);
+            const drawn = data.flows.features.map((f) => String(f.properties!.id));
+            flowIds.current = { drawn, own: new Set(drawn.filter((id) => id !== also)) };
+            applyFlowLight(map);
+            // it was one of "all flows", and now the main ones are shown
+            const kept = flowLight.current.pinned;
+            if (kept && !also && !drawn.includes(kept)) return syncWorldSources(map);
+            // (the arrows too: without the lookup table they would not step back with their lines)
+            const stop = ([['flows', data.flows], ['marks', data.marks], ['nodes', data.nodes]] as const).map(([id, d]) => setFindableData(map, WORLD_SOURCES[id], d, 'id'));
+            const stopLoading = stopFlows.current;
+            stopFlows.current = () => { stopLoading(); stop.forEach((f) => f()); };
           },
           failed: (error) => console.error('Unable to load trade flows', error),
         });
       }
     } else {
-      worldFlowsFuel.current = null;
+      worldFlowsKey.current = null;
       stopFlows.current();
     }
   }
@@ -666,6 +712,15 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     for (const layer of PIPE_HIGHLIGHT_IDS) if (map.getLayer(layer)) map.setFilter(layer, ['==', ['get', 'id'], pipe ?? '']);
     if (!map.getLayer('pipelines-line') || pipeOpacity.current == null) return;
     map.setPaintProperty('pipelines-line', 'line-opacity', pipe ? ['*', PIPE_DIM, pipeOpacity.current] : pipeOpacity.current);
+  }
+
+  /** The flow pointed at or kept stands out; while one is kept the others step back. */
+  function applyFlowLight(map: MLMap) {
+    const { hover, pinned } = flowLight.current;
+    for (const source of [WORLD_SOURCES.flows, WORLD_SOURCES.marks]) {
+      if (!map.getSource(source)) continue;
+      for (const id of flowIds.current.drawn) map.setFeatureState({ source, id }, { lit: id === hover || id === pinned, dim: pinned != null && id !== hover && id !== pinned });
+    }
   }
 
   function applySelected(map: MLMap) {
@@ -733,6 +788,18 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, selectedCountry]);
 
+  // another step of the trade view: other flows in the same layers
+  const tradeKey = scopeKey(tradeScope);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && styleReady.current && layersRef.current.mode !== 'regions' && !historyRef.current) syncWorldSources(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tradeKey, flowPinned]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && styleReady.current) applyFlowLight(map);
+  }, [flowHover, flowPinned]);
+
   // new AIS file, or a ship (de)selected: redraw ships and tracks
   useEffect(() => {
     const map = mapRef.current;
@@ -741,7 +808,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   }, [vessels, selectedId?.startsWith('ais-') ? selectedId : null]);
 
   // a layer source was switched on/off: new filters and credits (the features are already in the tiles)
-  const scopeKey = `${extrasKey}|${disabledSources.join(',')}`;
+  const sourcesKey = `${extrasKey}|${disabledSources.join(',')}`;
   const firstScope = useRef(true);
   useEffect(() => {
     const map = mapRef.current;
@@ -750,13 +817,13 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     setAttribution(map);
     if (styleReady.current) syncLayers(map);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeKey]);
+  }, [sourcesKey]);
 
   // new tiles (first load or a rebuilt snapshot): swap the vector source; world/trade layers reload lazily
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (dataVersion) { worldCountries.current = null; worldFlowsFuel.current = null; }
+    if (dataVersion) { worldCountries.current = null; worldFlowsKey.current = null; }
     if (!styleReady.current) return;
     for (const src of [ATLAS, ATLAS_WELLS]) {
       if (!map.getSource(src)) continue;
@@ -1018,7 +1085,7 @@ function sourcesInView(map: MLMap, sourceLayer: 'flares' | 'emissions', s: numbe
   return out.sort((a, b) => b.value - a.value);
 }
 
-const twh = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString('en')} TWh`);
+const mtoe = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(toMtoe(v)).toLocaleString('en')} Mtoe`);
 
 function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub: string } {
   if (f.source === VESSEL_SOURCES.vessels) {
@@ -1039,6 +1106,10 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
     const p = f.properties as FlowFeatureProps;
     return { name: p.name, sub: p.sub };
   }
+  if (f.source === WORLD_SOURCES.nodes) {
+    const p = f.properties as NodeFeatureProps;
+    return { name: p.name, sub: p.sub };
+  }
   if (f.source === WORLD_SOURCES.countries) {
     const p = f.properties as CountryFeatureProps;
     const { fuel } = state.world;
@@ -1047,7 +1118,7 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
     const fuelLabel = fuel === 'total' ? 'oil + gas' : fuel;
     return {
       name: p.name,
-      sub: `${fuelLabel} · produces ${twh(countryMetric(c, fuel, 'production'))} · consumes ${twh(countryMetric(c, fuel, 'consumption'))}${net == null ? '' : ` · net ${net >= 0 ? 'exporter' : 'importer'} ${twh(Math.abs(net))}`}`,
+      sub: `${fuelLabel} · produces ${mtoe(countryMetric(c, fuel, 'production'))} · consumes ${mtoe(countryMetric(c, fuel, 'consumption'))}${net == null ? '' : ` · net ${net >= 0 ? 'exporter' : 'importer'} ${mtoe(Math.abs(net))}`}`,
     };
   }
   if (f.source === BASIN_SOURCE) {

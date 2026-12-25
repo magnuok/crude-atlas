@@ -24,6 +24,10 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   desktop, *Tour*, *History* and *Settings* (phones: under *More*). The map buttons (*Fields & infrastructure*, *Countries & trade*, *Emissions*; "lenses" in the code)
   are under the search box; one of them, *Explore* or ✕ leads back from History to today. The panel opens only when there is something to show – a tab, a click on the map, a search
   result – and closes with ✕ or by pressing the same rail button again; the map comes first.
+* **Who sells to whom** (*Countries & trade*): a flow diagram for the world and for a region (sellers left, buyers right,
+  all flows in one scale; `src/lib/tradeDiagramCore.ts`, `node --test scripts/trade-diagram.test.mjs`), and for a country the share each supplier and
+  buyer has of its oil and of its gas. A flow pointed at in the diagram, the list or on the map lights up in all three; a
+  click keeps it, the same click or Esc lets go.
 * **Full page and panel width** (desktop): *Full page* at the top of every panel and fact box (or `F`) opens it across
   the window – a company profile, a field, a pipeline, a list; for a country or basin it is their report. Two columns
   where there is room; *Show map*, `F` or Esc goes back. `?full=1` keeps it in the link. The panel's right edge can
@@ -107,10 +111,10 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   the map and bubbles shrink to its net share.
 * **World energy** tab – a mode of its own, like History: opening it puts a country choropleth coloured by net balance
   (production − consumption), production or consumption for oil, gas or both, and **animated trade
-  flows** (crude, oil products, pipeline gas, LNG) drawn as arcs from exporter to importer with
-  width ∝ volume on the map, and leaving it brings back the infrastructure map (*Keep fields & platforms on the
-  map too* shows both). Click a country for its production/consumption and trading
-  partners; rank the largest producers, consumers, net exporters and net importers.
+  flows** from exporter to importer with width ∝ volume on the map, and leaving it brings back the infrastructure map.
+  The flows open in three steps: between the seven regions of the world, one region split by country (click its circle),
+  one country (click it). Each step shows its 12 largest flows, or all. Rank the largest producers, consumers, net
+  exporters and net importers. A link keeps the step (`?lens=energy&trade=eu`, `?country=CHN`).
 * **Near me**: the ⦿ map button (or the *Near me* tab) uses the device's location (browser Geolocation API:
   GPS, Wi-Fi or cell) to show a live blue dot and list the fields, platforms, pipelines and discoveries within
   10–250 km, nearest first, with distance and compass direction ("You are above" for fields you are inside).
@@ -132,7 +136,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   (aisstream.io worldwide and/or BarentsWatch for Norwegian waters), run every 30 minutes by `.github/workflows/ais.yml`, started by a Cloudflare Worker (`workers/ais-cron`) because GitHub starts only a fraction of the scheduled runs asked for.
 * **Satellite view**: the globe button on the map (or *Background* in the Layers panel) swaps the map for
   satellite imagery (Esri World Imagery) with place names on top – Google Earth style.
-* Map filters for minimum field production, minimum field-polygon area and minimum trade flow,
+* Map filters for minimum field production and minimum field-polygon area,
   useful when viewing several regions or the whole world.
 * **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. It opens in 1973, a
   year with figures for every large producer; drag the year slider, or press play for the story from the start; country bubbles grow and shrink with annual oil/gas production, a curated storyline of

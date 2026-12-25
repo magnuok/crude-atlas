@@ -1,28 +1,22 @@
 import { hint } from '../lib/glossary.ts';
-import type { WorldFuel, WorldLayers, WorldMetric } from '../types';
-import { BALANCE_RAMP, FLOW_COLORS, VOLUME_RAMP } from '../map/world';
+import type { WorldLayers, WorldMetric } from '../types';
+import { BALANCE_RAMP, VOLUME_RAMP, flowColors } from '../map/world';
 
 const METRICS: { id: WorldMetric; label: string }[] = [
   { id: 'balance', label: 'Net balance' },
   { id: 'production', label: 'Production' },
   { id: 'consumption', label: 'Consumption' },
 ];
-const FUELS: { id: WorldFuel; label: string }[] = [
-  { id: 'total', label: 'Oil + gas' },
-  { id: 'oil', label: 'Oil' },
-  { id: 'gas', label: 'Gas' },
-];
-
 interface Props {
   world: WorldLayers;
   onChange: (patch: Partial<WorldLayers>) => void;
   onShowWorld?: () => void;
-  /** hide the fuel row (the Countries tab has its own) */
-  compact?: boolean;
+  /** the map is dark: its flow colours */
+  dark: boolean;
 }
 
 /** Toggles + legend for the global country choropleth and the animated trade flows. */
-export default function WorldControls({ world, onChange, onShowWorld, compact }: Props) {
+export default function WorldControls({ world, onChange, onShowWorld, dark }: Props) {
   return (
     <div className="world-controls">
       <label className="switch-row" {...hint('layer-countries')}>
@@ -44,13 +38,6 @@ export default function WorldControls({ world, onChange, onShowWorld, compact }:
           ))}
         </div>
       )}
-      {!compact && (world.countries || world.flows) && (
-        <div className="seg full" role="group" aria-label="Energy type">
-          {FUELS.map((f) => (
-            <button key={f.id} className={world.fuel === f.id ? 'on' : ''} onClick={() => onChange({ fuel: f.id })}>{f.label}</button>
-          ))}
-        </div>
-      )}
       {world.countries && (
         <div className="legend">
           <div className="ramp-wrap">
@@ -59,25 +46,19 @@ export default function WorldControls({ world, onChange, onShowWorld, compact }:
               {world.metric === 'balance' ? (
                 <><span>net importer</span><span>0</span><span>net exporter</span></>
               ) : (
-                <><span>0</span><span>1 000</span><span>20 000</span></>
+                <><span>0</span><span>1,700</span></>
               )}
             </div>
-            <div className="small muted">{world.metric === 'balance' ? 'Production − consumption, ±4 000 TWh/yr' : `${world.metric === 'production' ? 'Production' : 'Consumption'}, TWh/yr`}</div>
+            <div className="small muted">{world.metric === 'balance' ? 'Production − consumption, ±340 Mtoe a year' : `${world.metric === 'production' ? 'Production' : 'Consumption'}, Mtoe a year`}</div>
           </div>
         </div>
       )}
       {world.flows && (
-        <>
-          <label className="filter-control">
-            <span>Minimum flow <b>{world.minFlowMtoe ? `${world.minFlowMtoe} Mtoe/yr` : 'Any'}</b></span>
-            <input type="range" min="0" max="50" step="1" value={world.minFlowMtoe} onChange={(e) => onChange({ minFlowMtoe: Number(e.target.value) })} />
-          </label>
           <div className="legend">
-            <span><i className="line" style={{ background: FLOW_COLORS.oil }} />Oil (crude + products)</span>
-            <span><i className="line" style={{ background: FLOW_COLORS.gas }} />Gas (pipeline + LNG)</span>
-            <span className="muted">Wider line = more volume · dashes move from exporter to importer</span>
+            <span><i className="line" style={{ background: flowColors(dark).oil }} />Oil (crude + products)</span>
+            <span><i className="line" style={{ background: flowColors(dark).gas }} />Gas (pipeline + LNG)</span>
+            <span className="muted">Width = volume · from exporter to importer · trade inside a region is the figure at its circle</span>
           </div>
-        </>
       )}
       {onShowWorld && (world.countries || world.flows) && (
         <button className="link-btn small show-all" onClick={onShowWorld}>Zoom to world</button>

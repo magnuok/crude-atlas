@@ -8,7 +8,7 @@ const base = {
   mode: 'regions',
   visible: {},
   fieldColor: 'hc',
-  world: { countries: false, flows: false, metric: 'balance', fuel: 'total', minFlowMtoe: 5 },
+  world: { countries: false, flows: false, metric: 'balance', fuel: 'total', allFlows: false },
   tankers: { on: false, cats: {}, tracks: false },
 };
 

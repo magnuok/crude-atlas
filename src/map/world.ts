@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification, Map as MLMap } from 'maplibre-gl';
-import type { CountriesFile, CountryOutlineProps, TradeFile, TradeFlow, WorldFuel, WorldLayers, WorldMetric } from '../types';
-import { FLOW_GROUP, flowsForFuel, formatFlow } from '../lib/energy';
+import type { CountriesFile, CountryOutlineProps, TradeFile, WorldFuel, WorldLayers, WorldMetric } from '../types';
+import { TRADE_REGIONS, arcLine, arcMark, drawnScope, flowParts, regionTotals, shownArcs, toMtoe, tradeArcs, volumeText, type TradeEnd, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
 import { LABEL_FONT } from './basemap';
 
 /**
@@ -12,16 +12,24 @@ export const WORLD_SOURCES = {
   countries: 'world-countries',
   labels: 'world-country-labels',
   flows: 'world-flows',
+  /** one arrowhead with a figure per flow */
+  marks: 'world-flow-marks',
+  /** the ends of the flows: regions, countries, the source's own sums */
   nodes: 'world-nodes',
 } as const;
-export const WORLD_INTERACTIVE = ['world-flows-hit', 'world-countries-fill'];
+export const WORLD_INTERACTIVE = ['world-nodes-circle', 'world-flows-hit', 'world-countries-fill'];
 /** Every layer id buildWorldLayers can emit – removed before re-adding so toggled-off layers disappear. */
 export const WORLD_LAYER_IDS = [
   'world-countries-fill', 'world-countries-line', 'world-countries-label',
-  'world-flows-base', 'world-flows-dash', 'world-flows-hit', 'world-flows-arrow', 'world-nodes-circle', 'world-nodes-label',
+  'world-flows-base', 'world-flows-dash', 'world-flows-hit', 'world-flows-mark', 'world-nodes-circle', 'world-nodes-label',
 ];
 
-export const FLOW_COLORS = { oil: '#4ade80', gas: '#f87171' } as const;
+/** drawn above the basemap's borders and names */
+export const WORLD_ON_TOP = ['world-flows-base', 'world-flows-dash', 'world-flows-hit', 'world-nodes-circle'];
+
+/** Oil green, gas red, per theme: far enough apart in lightness to be told apart without the hue (colour-blind check: ΔE > 8). */
+export const FLOW_COLORS = { light: { oil: '#166534', gas: '#f0524a' }, dark: { oil: '#2fb866', gas: '#dc3f3f' } } as const;
+export const flowColors = (dark: boolean) => FLOW_COLORS[dark ? 'dark' : 'light'];
 /** Diverging ramp for production − consumption (TWh/year): orange = net importer, blue = net exporter */
 export const BALANCE_RAMP: [number, string][] = [
   [-4000, '#c2410c'],
@@ -79,71 +87,76 @@ export function buildCountriesData(
 
 export interface FlowFeatureProps {
   id: string;
-  from: string;
-  to: string;
   name: string;
-  /** hover text: "26.7 bcm pipeline gas · 8.4 bcm LNG (2024)" */
+  /** hover text: "966 Mt oil (2024) · 880 Mt crude oil · 86 Mt oil products" */
   sub: string;
   group: 'oil' | 'gas';
-  mtoe: number;
+  /** the volume relative to the largest flow drawn (0–1): the width */
+  w: number;
+  /** the figure beside the arrowhead */
+  label: string;
+}
+export interface NodeFeatureProps {
+  id: string;
+  name: string;
+  label: string;
+  sub: string;
+  /** ISO3 when the end is a country; '' otherwise */
+  code: string;
+  region: TradeRegionId;
+  kind: 'region' | 'country';
 }
 
-/** Quadratic arc bowed to the right of the travel direction so A→B and B→A do not overlap. */
-function arc(a: [number, number], b: [number, number], steps = 32): [number, number][] {
-  const by = b[1];
-  let bx = b[0];
-  const [ax, ay] = a;
-  if (bx - ax > 180) bx -= 360;
-  if (bx - ax < -180) bx += 360;
-  const dx = bx - ax, dy = by - ay;
-  const len = Math.hypot(dx, dy) || 1;
-  const bow = Math.min(0.22 * len, 18);
-  const cx = (ax + bx) / 2 + (dy / len) * bow;
-  const cy = (ay + by) / 2 - (dx / len) * bow;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps, u = 1 - t;
-    pts.push([u * u * ax + 2 * u * t * cx + t * t * bx, u * u * ay + 2 * u * t * cy + t * t * by]);
-  }
-  return pts;
-}
+const mtoeText = (v: number) => `${Math.round(v).toLocaleString('en')} Mtoe`;
+const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
 
-/** One arc per (exporter, importer, oil|gas); flows of the same pair are merged and listed in `sub`. */
-export function buildFlowsData(trade: TradeFile, fuel: WorldFuel): { flows: GeoJSON.FeatureCollection; nodes: GeoJSON.FeatureCollection } {
-  const nodes = new Map(trade.nodes.map((n) => [n.id, n]));
-  const merged = new Map<string, { parts: TradeFlow[]; mtoe: number }>();
-  for (const f of flowsForFuel(trade, fuel)) {
-    const key = `${f.from}|${f.to}|${FLOW_GROUP[f.fuel]}`;
-    const m = merged.get(key) ?? { parts: [], mtoe: 0 };
-    m.parts.push(f);
-    m.mtoe += f.mtoe;
-    merged.set(key, m);
-  }
-  const flows: GeoJSON.Feature[] = [];
-  const nodeMax = new Map<string, number>();
-  for (const [key, m] of merged) {
-    const [from, to, group] = key.split('|') as [string, string, 'oil' | 'gas'];
-    const a = nodes.get(from), b = nodes.get(to);
-    if (!a || !b) continue;
-    nodeMax.set(from, Math.max(nodeMax.get(from) ?? 0, m.mtoe));
-    nodeMax.set(to, Math.max(nodeMax.get(to) ?? 0, m.mtoe));
-    const props: FlowFeatureProps = {
-      id: key,
-      from,
-      to,
-      name: `${a.name} → ${b.name}`,
-      sub: `${m.parts.map(formatFlow).join(' · ')} (${m.parts[0].year})`,
-      group,
-      mtoe: Math.round(m.mtoe * 10) / 10,
+/** The flows of a step of the trade view – `also`: one more, by its id – with an arrowhead and a figure each, and the places they run between. */
+export function buildFlowsData(trade: TradeFile, fuel: WorldFuel, wanted: TradeScope, all: boolean, also?: string | null): { flows: GeoJSON.FeatureCollection; marks: GeoJSON.FeatureCollection; nodes: GeoJSON.FeatureCollection } {
+  const scope = drawnScope(trade, fuel, wanted);
+  const every = tradeArcs(trade, fuel, scope);
+  const main = shownArcs(every, all);
+  const arcs = also && !main.some((a) => a.id === also) ? [...main, ...every.filter((a) => a.id === also)] : main;
+  const max = arcs[0]?.mtoe || 1;
+  const flows: GeoJSON.Feature[] = [], marks: GeoJSON.Feature[] = [];
+  const ends = new Map<string, TradeEnd>();
+  const lines = new Map<string, number>();
+  for (const a of arcs) for (const e of [a.from, a.to]) lines.set(e.id, (lines.get(e.id) ?? 0) + 1);
+  // the regions are all there in the world step, also one without a large flow
+  if (scope.kind === 'world') for (const r of TRADE_REGIONS) ends.set(`r:${r.id}`, { ...r, id: `r:${r.id}`, region: r.id });
+  for (const a of arcs) {
+    for (const e of [a.from, a.to]) ends.set(e.id, e);
+    const coordinates = arcLine(a.from, a.to, a.group);
+    const properties: FlowFeatureProps = {
+      id: a.id,
+      name: `${a.from.name} → ${a.to.name}`,
+      sub: `${volumeText(a)} ${a.group} (${a.year}) · ${flowParts(a)}`,
+      group: a.group,
+      w: a.mtoe / max,
+      label: volumeText(a),
     };
-    flows.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: arc([a.lon, a.lat], [b.lon, b.lat]) }, properties: props });
+    const { at, angle } = arcMark(coordinates, a.group === 'gas' ? 0.5 : lines.get(a.to.id)! > lines.get(a.from.id)! ? 0.38 : 0.62);
+    // thick lines first, so thin ones stay visible on top
+    flows.push({ type: 'Feature', geometry: { type: 'LineString', coordinates }, properties });
+    marks.push({ type: 'Feature', geometry: { type: 'Point', coordinates: at }, properties: { ...properties, angle } });
   }
-  // thick arcs first so thin ones stay visible on top
-  flows.sort((x, y) => (y.properties as FlowFeatureProps).mtoe - (x.properties as FlowFeatureProps).mtoe);
-  const nodeFeatures: GeoJSON.Feature[] = trade.nodes
-    .filter((n) => n.aggregate && nodeMax.has(n.id))
-    .map((n) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [n.lon, n.lat] }, properties: { id: n.id, name: n.name, mtoe: nodeMax.get(n.id) } }));
-  return { flows: { type: 'FeatureCollection', features: flows }, nodes: { type: 'FeatureCollection', features: nodeFeatures } };
+  const totals = regionTotals(trade, fuel);
+  const nodes = [...ends.values()].map((e): GeoJSON.Feature => {
+    const whole = e.id.startsWith('r:');
+    const t = totals.get(e.region)!;
+    const properties: NodeFeatureProps = {
+      id: e.id,
+      name: e.name,
+      label: whole && scope.kind === 'world' && t.inside >= 0.5 ? `${mtoeText(t.inside)} inside` : '',
+      sub: whole
+        ? `sells ${mtoeText(t.out)} to other regions · buys ${mtoeText(t.in)} · ${mtoeText(t.inside)} traded inside the region · click for its countries`
+        : e.code ? 'click for its trade' : 'a sum in the source, not one country · click for the region',
+      code: e.code ?? '',
+      region: e.region,
+      kind: whole ? 'region' : 'country',
+    };
+    return { type: 'Feature', geometry: { type: 'Point', coordinates: [e.lon, e.lat] }, properties };
+  });
+  return { flows: collection(flows), marks: collection(marks), nodes: collection(nodes) };
 }
 
 const num = (prop: string): ExpressionSpecification => ['coalesce', ['get', prop], 0] as unknown as ExpressionSpecification;
@@ -163,6 +176,9 @@ const hasData = (fuel: WorldFuel): ExpressionSpecification =>
 
 const hover = (a: unknown, b: unknown) => ['case', ['boolean', ['feature-state', 'hover'], false], a, b] as unknown as ExpressionSpecification;
 const selected = (a: unknown, b: unknown) => ['case', ['boolean', ['feature-state', 'selected'], false], a, b] as unknown as ExpressionSpecification;
+/** a flow lit up from the panel or the pointer, one that steps back for the kept one, or neither */
+const flowState = (lit: unknown, dim: unknown, rest: unknown) =>
+  ['case', ['any', ['boolean', ['feature-state', 'lit'], false], ['boolean', ['feature-state', 'hover'], false]], lit, ['boolean', ['feature-state', 'dim'], false], dim, rest] as unknown as ExpressionSpecification;
 const textFont = LABEL_FONT;
 
 /** Dash patterns cycled each frame to make the flow direction visible (MapLibre "animate a line" technique). */
@@ -171,11 +187,14 @@ export const DASH_SEQUENCE: number[][] = [
   [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5],
 ];
 
-const flowWidth = (factor: number, min = 0): ExpressionSpecification =>
-  ['interpolate', ['linear'], ['zoom'],
-    1, ['max', Math.max(min, 0.8), ['*', ['sqrt', ['get', 'mtoe']], 0.3 * factor]],
-    4, ['max', Math.max(min, 1.5), ['*', ['sqrt', ['get', 'mtoe']], 1.1 * factor]],
-  ] as unknown as ExpressionSpecification;
+/** px per zoom for the largest flow of the step; the others in proportion, down to a line that can still be seen */
+const FLOW_PX: [zoom: number, max: number, min: number][] = [[0, 14, 1.4], [1.5, 22, 2], [4, 28, 2.4]];
+const flowPx = (fn: (px: unknown[]) => unknown): ExpressionSpecification =>
+  ['interpolate', ['linear'], ['zoom'], ...FLOW_PX.flatMap(([z, max, min]) => [z, fn(['max', min, ['*', ['get', 'w'], max]])])] as unknown as ExpressionSpecification;
+
+/** Where a figure may stand beside its arrowhead, the first that is free: anchor and distance (ems) in turn. */
+const SIDES: Record<string, [number, number]> = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] };
+const figureSides = (order: string[], ems: number) => order.flatMap((side) => [side, SIDES[side].map((v) => v * ems)]);
 
 export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecification[] {
   const text = dark ? '#e2e8f0' : '#1e293b';
@@ -185,7 +204,6 @@ export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecif
     state.metric === 'balance'
       ? BALANCE_RAMP.map(([v, c]) => (v === 0 ? [v, dark ? '#475569' : '#cbd5e1'] : [v, c]))
       : VOLUME_RAMP.map(([v, c], i) => (i === 0 && !dark ? [v, '#e2e8f0'] : [v, c]));
-  const minFlow = ['>=', ['get', 'mtoe'], state.minFlowMtoe] as unknown as ExpressionSpecification;
   const layers: LayerSpecification[] = [];
 
   if (state.countries) {
@@ -197,7 +215,8 @@ export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecif
         filter: hasData(state.fuel),
         paint: {
           'fill-color': ['interpolate', ['linear'], value, ...ramp.flat()] as unknown as ExpressionSpecification,
-          'fill-opacity': hover(0.75, 0.45),
+          // under the flows the countries are the background
+          'fill-opacity': state.flows ? hover(0.55, 0.28) : hover(0.75, 0.45),
         },
       },
       {
@@ -213,14 +232,15 @@ export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecif
         id: 'world-countries-label',
         type: 'symbol',
         source: WORLD_SOURCES.labels,
-        minzoom: 2,
+        // under the flows their own names come first
+        minzoom: state.flows ? 3.5 : 2,
         filter: ['all', hasData(state.fuel), ['>', ['abs', value], 300]] as unknown as ExpressionSpecification,
         layout: {
           'text-field': [
             'concat',
             ['get', 'name'], '\n',
             state.metric === 'balance' ? ['case', ['>', value, 0], '+', ''] : '',
-            ['number-format', ['round', value], { 'max-fraction-digits': 0 }], ' TWh',
+            ['number-format', ['round', ['*', value, toMtoe(1)]], { locale: 'en', 'max-fraction-digits': 0 }], ' Mtoe',
           ] as unknown as ExpressionSpecification,
           'text-size': ['interpolate', ['linear'], ['zoom'], 2, 9, 4, 12] as unknown as ExpressionSpecification,
           'text-font': textFont,
@@ -232,102 +252,108 @@ export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecif
   }
 
   if (state.flows) {
-    const color = ['match', ['get', 'group'], 'oil', FLOW_COLORS.oil, FLOW_COLORS.gas] as unknown as ExpressionSpecification;
+    const colors = flowColors(dark);
+    const isRegion = (a: unknown, b: unknown) => ['case', ['==', ['get', 'kind'], 'region'], a, b] as unknown as ExpressionSpecification;
     layers.push(
       {
         id: 'world-flows-base',
         type: 'line',
         source: WORLD_SOURCES.flows,
-        filter: minFlow,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': color, 'line-width': flowWidth(1), 'line-opacity': hover(0.8, 0.4) },
+        paint: { 'line-color': ['match', ['get', 'group'], 'oil', colors.oil, colors.gas] as unknown as ExpressionSpecification, 'line-width': flowPx((px) => px), 'line-opacity': flowState(1, 0.12, 0.78) },
       },
       {
+        // moving dashes, from exporter to importer
         id: 'world-flows-dash',
         type: 'line',
         source: WORLD_SOURCES.flows,
-        filter: minFlow,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': flowWidth(0.4), 'line-opacity': hover(0.95, 0.55), 'line-dasharray': DASH_SEQUENCE[0] },
+        paint: { 'line-color': '#ffffff', 'line-width': flowPx((px) => ['min', 3, ['*', px, 0.35]]), 'line-opacity': flowState(0.95, 0, 0.6), 'line-dasharray': DASH_SEQUENCE[0] },
       },
       {
         // wide invisible line so thin arcs are easy to hover
         id: 'world-flows-hit',
         type: 'line',
         source: WORLD_SOURCES.flows,
-        filter: minFlow,
-        paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': flowWidth(1, 10) },
+        paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': flowPx((px) => ['max', 12, px]) },
       },
       {
-        id: 'world-flows-arrow',
+        id: 'world-flows-mark',
         type: 'symbol',
-        source: WORLD_SOURCES.flows,
-        filter: minFlow,
+        source: WORLD_SOURCES.marks,
         layout: {
-          'symbol-placement': 'line',
-          'symbol-spacing': 140,
-          'icon-image': ['concat', 'flow-arrow-', ['get', 'group']] as unknown as ExpressionSpecification,
-          'icon-size': ['interpolate', ['linear'], ['sqrt', ['get', 'mtoe']], 1, 0.45, 14, 1] as unknown as ExpressionSpecification,
+          'symbol-sort-key': ['-', 0, ['get', 'w']] as unknown as ExpressionSpecification,
+          'icon-image': ['concat', `flow-arrow-${dark ? 'dark' : 'light'}-`, ['get', 'group']] as unknown as ExpressionSpecification,
+          // the arrowhead is wider than its line
+          'icon-size': flowPx((px) => ['/', ['+', 9, ['*', px, 1.25]], ARROW_PX]),
+          'icon-rotate': ['get', 'angle'] as unknown as ExpressionSpecification,
           'icon-rotation-alignment': 'map',
           'icon-pitch-alignment': 'map',
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
+          'text-field': ['get', 'label'],
+          'text-font': textFont,
+          'text-size': ['interpolate', ['linear'], ['get', 'w'], 0, 11, 1, 15] as unknown as ExpressionSpecification,
+          // gas runs outside oil: its figure goes to the other side, off the oil line; a thick line needs more room
+          'text-variable-anchor-offset': ['case', ['==', ['get', 'group'], 'gas'], ['literal', figureSides(['top', 'right', 'left', 'bottom'], 0.7)], ['>', ['get', 'w'], 0.5], ['literal', figureSides(['bottom', 'top', 'left', 'right'], 1.3)], ['literal', figureSides(['bottom', 'top', 'left', 'right'], 0.7)]] as unknown as ExpressionSpecification,
+          'text-optional': true,
         },
-        paint: { 'icon-opacity': 0.95 },
+        paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.6, 'icon-opacity': flowState(1, 0.12, 1), 'text-opacity': flowState(1, 0.12, 1) },
       },
       {
         id: 'world-nodes-circle',
         type: 'circle',
         source: WORLD_SOURCES.nodes,
-        filter: minFlow,
         paint: {
-          'circle-radius': 5,
-          'circle-color': dark ? '#0b1020' : '#ffffff',
-          'circle-stroke-color': dark ? '#cbd5e1' : '#475569',
-          'circle-stroke-width': 1.5,
+          'circle-radius': isRegion(9, 4.5),
+          'circle-color': hover(dark ? '#f0a73a' : '#b9731b', dark ? '#0b1020' : '#ffffff'),
+          'circle-stroke-color': dark ? '#f8fafc' : '#1e293b',
+          'circle-stroke-width': isRegion(2.5, 1.5),
         },
       },
       {
         id: 'world-nodes-label',
         type: 'symbol',
         source: WORLD_SOURCES.nodes,
-        filter: minFlow,
         layout: {
-          'text-field': ['get', 'name'],
-          'text-size': 10,
+          'symbol-sort-key': isRegion(0, 1),
+          'text-field': ['case', ['==', ['get', 'label'], ''], ['get', 'name'], ['format', ['get', 'name'], {}, '\n', {}, ['get', 'label'], { 'font-scale': 0.82 }]] as unknown as ExpressionSpecification,
+          'text-size': isRegion(13, 11),
           'text-font': textFont,
-          'text-offset': [0, 0.9],
-          'text-anchor': 'top',
-          'text-optional': true,
+          'text-max-width': 9,
+          'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+          'text-radial-offset': isRegion(1, 0.7),
+          'text-justify': 'auto',
         },
-        paint: { 'text-color': dark ? '#cbd5e1' : '#475569', 'text-halo-color': halo, 'text-halo-width': 1.2 },
+        paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.8 },
       },
     );
   }
   return layers;
 }
 
-const PR = 2;
-/** Arrowhead icons (one per flow colour), drawn pointing along +x = the line direction. */
+const PR = 3;
+const ARROW_PX = 18;
+/** Arrowhead icons (one per flow colour and theme), drawn pointing right. */
 export function addFlowArrowIcons(map: MLMap) {
-  for (const [group, color] of Object.entries(FLOW_COLORS)) {
-    const id = `flow-arrow-${group}`;
+  for (const [theme, colors] of Object.entries(FLOW_COLORS)) for (const [group, color] of Object.entries(colors)) {
+    const id = `flow-arrow-${theme}-${group}`;
     if (map.hasImage(id)) continue;
-    const size = 18;
     const c = document.createElement('canvas');
-    c.width = c.height = size * PR;
+    c.width = c.height = ARROW_PX * PR;
     const g = c.getContext('2d')!;
     g.scale(PR, PR);
     g.beginPath();
-    g.moveTo(3, 3);
-    g.lineTo(size - 3, size / 2);
-    g.lineTo(3, size - 3);
-    g.lineTo(7, size / 2);
+    g.moveTo(3, 2);
+    g.lineTo(ARROW_PX - 1.5, ARROW_PX / 2);
+    g.lineTo(3, ARROW_PX - 2);
+    g.lineTo(6.5, ARROW_PX / 2);
     g.closePath();
     g.fillStyle = color;
     g.fill();
-    g.lineWidth = 1.2;
-    g.strokeStyle = 'rgba(11,16,32,0.85)';
+    g.lineWidth = 1.1;
+    g.lineJoin = 'round';
+    g.strokeStyle = theme === 'dark' ? '#0b1020' : '#ffffff';
     g.stroke();
     map.addImage(id, g.getImageData(0, 0, c.width, c.height), { pixelRatio: PR });
   }

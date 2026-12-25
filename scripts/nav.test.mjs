@@ -53,6 +53,19 @@ test('tab=companies round-trips', () => {
   assert.equal(stateFromParams(new URLSearchParams('company=equinor'), base).tab, 'companies');
 });
 
+test('a trade region is a page; a country opened from it keeps it, so back leads there', () => {
+  const energy = { ...base, lens: 'energy' };
+  assert.deepEqual(paramsFromState({ ...energy, trade: 'eu' }), { trade: 'eu', lens: 'energy' });
+  assert.deepEqual(paramsFromState({ ...energy, trade: 'eu', country: 'NOR' }), { country: 'NOR', trade: 'eu' });
+  assert.deepEqual(paramsFromState({ ...base, trade: 'eu' }), {});
+  assert.equal(shouldPush(energy, { ...energy, trade: 'eu' }), true);
+  assert.equal(shouldPush({ ...energy, trade: 'eu' }, { ...energy, trade: 'eu', country: 'NOR' }), true);
+  const s = stateFromParams(new URLSearchParams('country=NOR&trade=eu'), base);
+  assert.deepEqual([s.lens, s.country, s.trade], ['energy', 'NOR', 'eu']);
+  assert.equal(stateFromParams(new URLSearchParams('trade=eu'), base).lens, 'energy');
+  assert.equal(stateFromParams(new URLSearchParams('trade=moon'), base).trade, null);
+});
+
 test('lens, year, country and about round-trip as App writes them', () => {
   assert.deepEqual(paramsFromState({ ...base, lens: 'emissions' }), { lens: 'emissions' });
   assert.deepEqual(paramsFromState({ ...base, lens: 'history', year: 1990 }), { year: '1990' });
