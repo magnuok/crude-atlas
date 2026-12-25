@@ -9,7 +9,7 @@ import { BASIN_UNTIL, basinColor } from '../map/basins';
 import { iconDataUrl, PROCESSING_RING } from '../map/icons';
 import { CLUSTER_UNTIL, ZOOM_RUNGS, darkMap, glowRamp } from '../map/layers';
 import { shipIconUrl } from '../map/vessels';
-import { BALANCE_RAMP, FLOW_COLORS, VOLUME_RAMP } from '../map/world';
+import { BALANCE_RAMP, VOLUME_RAMP, flowColors } from '../map/world';
 import type { LayerState } from '../types';
 
 const KEY = 'ogm.legend';
@@ -162,7 +162,7 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
         <div className="ramp-wrap">
           <div className="ramp" style={{ background: `linear-gradient(90deg, ${(balance ? BALANCE_RAMP : VOLUME_RAMP).map(([, c]) => c).join(',')})` }} />
           <div className="ramp-labels small muted">
-            {balance ? <><span>net importer</span><span>net exporter</span></> : <><span>0</span><span>20 000 TWh/yr</span></>}
+            {balance ? <><span>net importer</span><span>net exporter</span></> : <><span>0</span><span>1,700 Mtoe a year</span></>}
           </div>
         </div>
       ),
@@ -174,14 +174,14 @@ export default function MapLegend({ layers, zoom, overview, history, company }: 
       title: 'Trade flows',
       body: (
         <>
-          <span><i className="line" style={{ background: FLOW_COLORS.oil }} />Oil</span>
-          <span><i className="line" style={{ background: FLOW_COLORS.gas }} />Gas</span>
-          <span className="muted">wider line = more volume, exporter → importer</span>
+          <span><i className="line" style={{ background: flowColors(darkMap(layers)).oil }} />Oil</span>
+          <span><i className="line" style={{ background: flowColors(darkMap(layers)).gas }} />Gas</span>
+          <span className="muted">width = volume, exporter → importer</span>
         </>
       ),
     });
   }
-  if (layers.tankers.on && !history && (!overview || z >= BASIN_UNTIL)) {
+  if (layers.tankers.on && !history && (!(overview || layers.world.flows) || z >= BASIN_UNTIL)) {
     groups.push({
       key: 'ships',
       title: 'Ships',

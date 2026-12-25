@@ -104,8 +104,8 @@ export function LayersPanel({ state, resolved, onChange, zoom, countryOptions = 
   const filters = activeFilterCount(state);
   const changed = changedCount(lens, state.extra);
   const lensLabel = LENSES.find((l) => l.id === lens)?.label ?? '';
-  // in the overview (basins at world zoom) the ships wait for the basins to hand over, like the platforms
-  const fromZoom = (t: Toggle) => (t === 'ships' && resolved.visible.bubbles ? ZOOM_RUNGS.near : FROM_ZOOM[t]);
+  // in the overview (basins at world zoom) the ships wait for the basins to hand over, like the platforms; under the trade flows too
+  const fromZoom = (t: Toggle) => (t === 'ships' && (resolved.visible.bubbles || resolved.world.flows) ? ZOOM_RUNGS.near : FROM_ZOOM[t]);
   const row = (t: Toggle, sub = false) => {
     const z = fromZoom(t);
     const later = on(t) && zoom != null && z != null && zoom < z;

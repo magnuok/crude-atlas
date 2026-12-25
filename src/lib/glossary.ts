@@ -50,7 +50,7 @@ export const HINTS: Record<string, Hint> = {
   'layer-emissions': { title: 'Greenhouse-gas emissions', text: 'Yearly emissions of platforms, plants and producing basins. Solid circles are figures reported by the operators, faint ones are estimates.' },
   'layer-storage': { title: 'CO₂ storage', text: 'Where CO₂ is stored underground or pumped into oil fields to get more oil out. In the North Sea also where storage is permitted or explored for.' },
   'layer-countries': { title: 'Producers & consumers', text: 'Countries coloured by what they produce, what they use, or the difference.' },
-  'layer-flows': { title: 'Trade flows', text: 'Oil and gas sold from one country to another. The line runs from exporter to importer.' },
+  'layer-flows': { title: 'Trade flows', text: 'Oil and gas sold between the regions of the world, or by the region or country you open. The line runs from seller to buyer, thicker for more.' },
 
   // the legend's harder words
   condensate: { title: 'Condensate', text: 'A very light oil that is gas down in the field and turns liquid when it comes up.' },

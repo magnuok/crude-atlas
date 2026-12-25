@@ -4,6 +4,7 @@
  */
 import { queryFromParams, queryToParams } from '../../shared/browseCore.ts';
 import { normalizeLens } from '../../shared/lensCore.ts';
+import { isTradeRegion } from './tradeCore.ts';
 import type { BrowseQuery } from '../../shared/browseCore.ts';
 
 export type NavTab = 'explore' | 'companies' | 'mine' | 'nearby' | 'more';
@@ -20,6 +21,8 @@ export interface NavState {
   about: boolean;
   focus: string | null;
   country: string | null;
+  /** the region open in Energy & trade (tradeCore TRADE_REGIONS), also behind a country opened from it; or null */
+  trade?: string | null;
   year: number | null;
   /** the official statistics page of a reporting region (no, uk, …), or null */
   stats?: string | null;
@@ -40,11 +43,11 @@ const PLACE = /^(world|view|c:[A-Z]{2}|b:[a-z0-9-]+)$/;
 /** The open list, when the panel shows one. */
 const openList = (s: NavState) => (s.tab === 'explore' && s.lens === 'oilgas' ? s.browse : null);
 
-/** What makes a page: tab, lens, the open list (or the start page, or the official statistics), the Energy & trade country, the feature, the company, About data, a country report, the panel as a full page. */
+/** What makes a page: tab, lens, the open list (or the start page, or the official statistics), the Energy & trade region or country, the feature, the company, About data, a country report, the panel as a full page. */
 export function pageKey(s: NavState): string {
   const browse = openList(s);
   const list = browse ? `${browse.what}:${browse.type ?? ''}` : s.stats && s.tab === 'explore' ? `stats:${s.stats}` : 'start';
-  const country = s.lens === 'energy' && s.country ? s.country : '';
+  const country = s.lens === 'energy' ? s.country ?? s.trade ?? '' : '';
   // Saved and Near me are the two halves of Mine: switching between them is not a new page
   return [s.tab === 'nearby' ? 'mine' : s.tab, s.lens, list, country, s.id ?? '', s.company ?? '', s.about ? 'about' : '', s.report ? `report:${s.report}` : '', s.full ? 'full' : ''].join('|');
 }
@@ -64,6 +67,7 @@ export function paramsFromState(s: NavState): Record<string, string> {
   if (s.company) p.company = s.company;
   if (s.focus) p.focus = s.focus;
   if (s.lens === 'energy' && s.country) p.country = s.country;
+  if (s.lens === 'energy' && s.trade) p.trade = s.trade;
   if (s.lens === 'history' && s.year != null) p.year = String(s.year);
   // History and a country carry their lens in ?year= / ?country=
   if (s.lens !== 'oilgas' && s.lens !== 'history' && !(s.lens === 'energy' && s.country)) p.lens = s.lens;
@@ -81,7 +85,7 @@ export function paramsFromState(s: NavState): Record<string, string> {
 /** The state a URL describes; what it leaves out comes from `fallback`. */
 export function stateFromParams(params: URLSearchParams, fallback: NavState): NavState {
   const lens = params.get('lens') ? normalizeLens(params.get('lens'))
-    : params.get('country') || params.get('tab') === 'countries' ? 'energy'
+    : params.get('country') || params.get('trade') || params.get('tab') === 'countries' ? 'energy'
     : params.get('year') || params.get('tab') === 'history' ? 'history'
     : 'oilgas';
   const t = params.get('tab');
@@ -99,6 +103,7 @@ export function stateFromParams(params: URLSearchParams, fallback: NavState): Na
     about: t === 'data',
     focus: params.get('focus'),
     country: params.get('country'),
+    trade: isTradeRegion(params.get('trade')) ? params.get('trade') : null,
     year: year ? Number(year) : null,
     stats: /^[a-z]+$/.test(params.get('stats') ?? '') ? params.get('stats') : null,
     report: /^([A-Z]{2}|b:[a-z0-9-]+)$/.test(params.get('report') ?? '') ? params.get('report') : null,
