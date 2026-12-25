@@ -11,20 +11,17 @@
  * and timeliness (https://www.dmr.nd.gov/oilgas/disclaimer.asp). Credit: North Dakota Department of Mineral Resources,
  * Oil and Gas Division – docs/LICENSING.md.
  */
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { readXlsx } from './xlsx.mjs';
 import { mi } from './statewells.mjs';
-import { fetchRetry } from './lib.mjs';
+import { fetchRetry, getBuffer, savedCopy } from './lib.mjs';
 
 export const PAGE = 'https://www.dmr.nd.gov/oilgas/mprindex.asp';
 const BASE = 'https://www.dmr.nd.gov/oilgas/mpr/';
 export const DISCLAIMER_URL = 'https://www.dmr.nd.gov/oilgas/disclaimer.asp';
 const CACHE = path.resolve('.cache/ndic');
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' };
-const STALE_MS = 7 * 24 * 3600 * 1000;
 
 /** The workbooks the index page lists → [{ y, m, file }], oldest first. */
 export function listWorkbooks(html) {
@@ -56,17 +53,14 @@ export function parseOilSheet(rows) {
 /** One month's parsed sheet, cached (the three newest months are fetched again after a week – late amendments). */
 async function month(wb, recent, log) {
   const file = path.join(CACHE, `${wb.file.replace(/\.xlsx$/, '')}.json.gz`);
-  if (existsSync(file) && (!recent || Date.now() - (await stat(file)).mtimeMs < STALE_MS)) return JSON.parse(gunzipSync(await readFile(file)).toString());
-  const r = await fetchRetry(`${BASE}${wb.file}`, { headers: UA });
-  if (!r.ok) throw new Error(`NDIC ${wb.file}: HTTP ${r.status}`);
-  const sheets = readXlsx(Buffer.from(await r.arrayBuffer()), { sheets: (n) => n === 'Oil' });
-  const rows = sheets.get('Oil');
-  if (!rows) throw new Error(`NDIC ${wb.file}: no "Oil" sheet – format changed?`);
-  const parsed = parseOilSheet(rows);
-  log?.(`NDIC: ${wb.file} – ${parsed.length} wells`);
-  await mkdir(CACHE, { recursive: true });
-  await writeFile(file, gzipSync(JSON.stringify(parsed)));
-  return parsed;
+  const saved = await savedCopy(file, recent ? 7 : Infinity, async () => {
+    const rows = readXlsx(await getBuffer(`${BASE}${wb.file}`, UA), { sheets: (n) => n === 'Oil' }).get('Oil');
+    if (!rows) throw new Error(`NDIC ${wb.file}: no "Oil" sheet – format changed?`);
+    const parsed = parseOilSheet(rows);
+    log?.(`NDIC: ${wb.file} – ${parsed.length} wells`);
+    return gzipSync(JSON.stringify(parsed));
+  }, log);
+  return JSON.parse(gunzipSync(saved).toString());
 }
 
 /** North Dakota's wells over the newest `months` workbooks: [{ api, field, group, operator, point, prod }] (statewells.mjs). */

@@ -15,11 +15,9 @@
  * personal, non-profit use with the ANH named as the source; commercial reproduction needs its written permission
  * (docs/LICENSING.md).
  */
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { readXlsx } from './xlsx.mjs';
-import { fetchRetry } from './lib.mjs';
+import { fetchRetry, getBuffer, savedCopy } from './lib.mjs';
 
 const BASE = 'https://www.anh.gov.co';
 export const PAGE = `${BASE}/es/operaciones-y-regal%C3%ADas/sistemas-integrados-operaciones/estad%C3%ADsticas-de-producci%C3%B3n/`;
@@ -96,14 +94,10 @@ async function fetchText(url) {
 async function workbook(link, log) {
   const file = path.join(CACHE, `${link.kind}-${link.year}.xlsx`);
   const recent = link.year >= new Date().getUTCFullYear() - 1;
-  if (!existsSync(file) || (recent && Date.now() - (await stat(file)).mtimeMs > 7 * 86400e3)) {
+  return readXlsx(await savedCopy(file, recent ? 7 : Infinity, () => {
     log?.(`downloading ${link.kind} ${link.year}`);
-    const r = await fetchRetry(link.url, { headers: UA });
-    if (!r.ok) throw new Error(`${link.url}: HTTP ${r.status}`);
-    await mkdir(CACHE, { recursive: true });
-    await writeFile(file, Buffer.from(await r.arrayBuffer()));
-  }
-  return readXlsx(await readFile(file));
+    return getBuffer(link.url, UA);
+  }, log));
 }
 
 /** Every oil and gas row of every year: { oil: rows[], gas: rows[], years } (rows as anhSheet gives them). */

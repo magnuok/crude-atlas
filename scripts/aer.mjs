@@ -10,10 +10,8 @@
  * Licence: AER copyright – free for non-commercial use with the AER named as the source; commercial redistribution
  * needs the AER's written permission (docs/LICENSING.md).
  */
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fetchRetry } from './lib.mjs';
+import { fetchRetry, getBuffer, savedCopy } from './lib.mjs';
 import { readXls } from './xls.mjs';
 
 const BASE = 'https://www.aer.ca';
@@ -180,14 +178,10 @@ async function workbookLinks(page, pattern) {
 /** A workbook, cached for a week. */
 async function workbook(url, log) {
   const file = path.join(CACHE, path.basename(new URL(url).pathname));
-  if (!existsSync(file) || Date.now() - (await stat(file)).mtimeMs > 7 * 86400e3) {
+  return readXls(await savedCopy(file, 7, () => {
     log?.(`downloading ${url}`);
-    const r = await fetchRetry(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
-    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-    await mkdir(CACHE, { recursive: true });
-    await writeFile(file, Buffer.from(await r.arrayBuffer()));
-  }
-  return readXls(await readFile(file));
+    return getBuffer(url, { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' });
+  }, log));
 }
 
 const mergeMonthly = (lists) => {

@@ -15,13 +15,12 @@
  * Licence: public records of the New Mexico Oil Conservation Division; GO-TECH states no licence. Credit: New Mexico
  * Oil Conservation Division, via GO-TECH (PRRC, New Mexico Tech) – docs/LICENSING.md.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipEntries } from './xlsx.mjs';
 import { mi } from './statewells.mjs';
-import { fetchRetry } from './lib.mjs';
+import { fetchRetry, savedCopy } from './lib.mjs';
 
 export const PAGE = 'https://octane.nmt.edu/gotech/Petroleum_Data/county.aspx';
 const BASE = 'https://octane.nmt.edu/gotech/Petroleum_Data/county/';
@@ -29,7 +28,6 @@ const BASE = 'https://octane.nmt.edu/gotech/Petroleum_Data/county/';
 export const COUNTIES = ['Lea', 'Eddy', 'Chaves', 'Roosevelt', 'San Juan', 'Rio Arriba', 'Sandoval', 'McKinley', 'Colfax', 'Harding', 'Union'];
 const CACHE = path.resolve('.cache/gotech');
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' };
-const STALE_MS = 7 * 24 * 3600 * 1000;
 
 // ---- places -----------------------------------------------------------------------------------
 
@@ -163,16 +161,21 @@ export function parseCounty(csv, table) {
 }
 
 async function fetchZip(county, year, log) {
-  await mkdir(CACHE, { recursive: true });
   const file = path.join(CACHE, `${county.replace(/ /g, '_')}${year}.zip`);
-  if (existsSync(file) && Date.now() - (await stat(file)).mtimeMs < STALE_MS) return readFile(file);
-  const r = await fetchRetry(`${BASE}${encodeURIComponent(county)}${year}.zip`, { headers: UA });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`GO-TECH ${county} ${year}: HTTP ${r.status}`);
-  const buf = Buffer.from(await r.arrayBuffer());
-  log?.(`GO-TECH: ${county} ${year} (${Math.round(buf.length / 1e5) / 10} MB)`);
-  await writeFile(file, buf);
-  return buf;
+  let none = false; // no file for the year (yet)
+  try {
+    return await savedCopy(file, 7, async () => {
+      const r = await fetchRetry(`${BASE}${encodeURIComponent(county)}${year}.zip`, { headers: UA });
+      none = r.status === 404;
+      if (!r.ok) throw new Error(`GO-TECH ${county} ${year}: HTTP ${r.status}`);
+      const buf = Buffer.from(await r.arrayBuffer());
+      log?.(`GO-TECH: ${county} ${year} (${Math.round(buf.length / 1e5) / 10} MB)`);
+      return buf;
+    }, log);
+  } catch (e) {
+    if (none) return null;
+    throw e;
+  }
 }
 
 /** New Mexico's wells (parseCounty) for this year and last year, from every producing county. */

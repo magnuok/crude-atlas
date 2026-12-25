@@ -14,10 +14,9 @@
  * Until Dec 2026 this came from Our World in Data (Energy Institute Statistical Review), whose terms do
  * not allow commercial reuse without permission – see docs/LICENSING.md.
  */
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDir, fetchRetry, makeLog, round, runIfMain } from './lib.mjs';
+import { dataDir, getBuffer, makeLog, round, runIfMain, savedCopy } from './lib.mjs';
 import { TWH_PER_QUAD, volumes } from './eiaCore.mjs';
 import { zipEntries } from './xlsx.mjs';
 
@@ -34,15 +33,10 @@ const SERIES = {
 
 /** The bulk file is ~25 MB and changes a few times a year: re-download when older than a week. Also used by fetch-history.mjs. */
 export async function bulkFile() {
-  const fresh = existsSync(CACHE) && Date.now() - (await stat(CACHE)).mtimeMs < 7 * 86400e3;
-  if (!fresh) {
+  const [[, read]] = zipEntries(await savedCopy(CACHE, 7, () => {
     log('downloading', URL);
-    const r = await fetchRetry(URL, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' } });
-    if (!r.ok) throw new Error(`${URL}: HTTP ${r.status}`);
-    await mkdir(path.dirname(CACHE), { recursive: true });
-    await writeFile(CACHE, Buffer.from(await r.arrayBuffer()));
-  }
-  const [[, read]] = zipEntries(await readFile(CACHE));
+    return getBuffer(URL, { 'User-Agent': 'Mozilla/5.0 (compatible; crude-atlas data build)' });
+  }, log));
   return read().toString('utf8');
 }
 
