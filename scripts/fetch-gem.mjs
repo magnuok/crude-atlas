@@ -186,7 +186,7 @@ async function buildRegion(regionId) {
     }
     prodById.set(id, monthly);
 
-    const owners = parseOwners(p.Parent || p.Owner);
+    const owners = parseOwners(p.Parent || p.Owner, p.Owner);
     // the AER names the scheme's operator today; GEM's can be years old
     const operator = (reported && operatorName(reported.scheme.operator))
       || matchOperator((anhRep?.operator ? anhOperatorName(anhRep.operator) : rrcRep?.mode === 'unit' && rrcRep.operator ? rrcOperatorName(rrcRep.operator) : stRep?.operator ? rrcOperatorName(stRep.operator) : senerRep?.operator || p.Operator || '').trim(), owners);
@@ -225,7 +225,7 @@ async function buildRegion(regionId) {
       url: p.Wiki || null,
     };
     fieldFeatures.push(feature(fieldGeometry(place.geometry), props));
-    fieldInfo.push({ ...props, licensees: owners.map((o) => ({ company: o.company, share: o.share ?? 0 })), monthly });
+    fieldInfo.push({ ...props, licensees: owners.map((o) => ({ company: o.company, share: o.share })), monthly });
 
     fieldDocs.push({
       npdid: id,
@@ -253,7 +253,7 @@ async function buildRegion(regionId) {
       images: [],
       reserves: null,
       ...(reservesOf(p.ProjectID) && { reportedReserves: { source: reservesSource, items: reservesOf(p.ProjectID) } }),
-      licensees: owners.map((o) => ({ company: o.company, share: o.share ?? 0, sdfi: null })),
+      licensees: owners.map((o) => ({ company: o.company, share: o.share, sdfi: null })),
       operators: operator ? [{ company: operator, from: null, to: null }] : [],
       statusHistory: p.Status && p.Status !== 'not found' ? [{ status: p.Status, from: null, to: null }] : [],
       investmentExpected: null,

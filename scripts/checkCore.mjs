@@ -146,15 +146,17 @@ export function checkCompanyCountries(companies, official, { max = 1.1, known = 
   return out;
 }
 
-/** Owners' shares of one field adding up to more than 100 %. */
-export function checkShares(companies, { max = 101.5 } = {}) {
+/** Owners' shares of one field adding up to more than 100 %, and (an error) many fields whose shares add up to 1: given as 0–1. */
+export function checkShares(companies, { max = 101.5, fractions = 20 } = {}) {
   const by = new Map();
   for (const c of companies) for (const f of c.fields) {
     const t = by.get(f.id) ?? { name: f.name, share: 0 };
     t.share += Number(f.share) || 0;
     by.set(f.id, t);
   }
-  return [...by].filter(([, t]) => t.share > max).map(([id, t]) => ({ level: 'warning', code: 'shares-over', text: `${t.name} (${id}): its owners’ shares add up to ${Math.round(t.share)} %` }));
+  const ones = [...by].filter(([, t]) => t.share > 0.99 && t.share < 1.01);
+  const wrong = ones.length >= fractions ? [{ level: 'error', code: 'shares-fraction', text: `${ones.length} fields whose owners’ shares add up to 1 % (${ones.slice(0, 3).map(([id]) => id).join(', ')} …): given as 0–1 instead of percent` }] : [];
+  return wrong.concat([...by].filter(([, t]) => t.share > max).map(([id, t]) => ({ level: 'warning', code: 'shares-over', text: `${t.name} (${id}): its owners’ shares add up to ${Math.round(t.share)} %` })));
 }
 
 const WORDS = /\b(oil and gas|gas and condensate|oil|gas|condensate|asset|field|fields|project|concession|complex|development|area|block|unit|lng)\b/g;

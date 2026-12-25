@@ -489,7 +489,7 @@ export default function App() {
 
   const rankById = new Map((allCompanies?.companies ?? []).map((c, i) => [c.id, i] as const));
   const company = companyId ? allCompanies?.companies.find((c) => c.id === companyId) ?? null : null;
-  const companyShares = useMemo(() => (company ? Object.fromEntries(company.fields.map((f) => [f.id, f.share])) : null), [company]);
+  const companyShares = useMemo(() => (company ? Object.fromEntries(company.fields.map((f) => [f.id, f.share ?? 0])) : null), [company]);
   const focus = useMemo<MapFocus | null>(() => {
     if (company) return { kind: 'company', id: company.id, name: company.short, fieldIds: company.fields.map((f) => f.id) };
     if (focusCountry) return { kind: 'country', code: focusCountry, name: countryName(focusCountry) };

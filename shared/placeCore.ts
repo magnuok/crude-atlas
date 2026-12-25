@@ -127,7 +127,7 @@ export function companiesInPlace(companies: Company[], fields: BrowseRow[] | nul
     for (const f of c.fields) {
       if (!inPlace.has(f.id)) continue;
       n++;
-      equity += (f.share / 100) * f.oe12;
+      equity += ((f.share ?? 0) / 100) * f.oe12;
       if (f.operator) operated += f.oe12;
     }
     if (n > 0 && (equity > 0 || operated > 0 || c.remainingNet > 0)) out.push({ c, equity, operated, n, reserves: c.remainingNet });

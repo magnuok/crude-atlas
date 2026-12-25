@@ -39,7 +39,7 @@ const NAMED: [id: string, name: string, match: RegExp][] = [
   ['sonatrach', 'Sonatrach', /sonatrach/],
   ['cnpc', 'CNPC / PetroChina', /petrochina|china national petroleum|^cnpc\b/],
   ['sinopec', 'Sinopec', /sinopec|china petroleum & chemical|china petrochemical/],
-  ['cnooc', 'CNOOC', /cnooc/],
+  ['cnooc', 'CNOOC', /cnooc|china national offshore oil/],
   ['petronas', 'Petronas', /petronas|petroliam nasional/],
   ['ongc', 'ONGC', /^ongc\b|oil and natural gas corp/],
   ['nnpc', 'NNPC', /^nnpc\b|nigerian national petroleum/],
