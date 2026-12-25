@@ -23,12 +23,28 @@ test('a plant in the wrong country gets the right one', () => {
 });
 
 test('a plant that runs is in use, whatever OGIM says, with the reason', () => {
-  for (const id of ['ogim-123529', 'ogim-123729']) {
+  const ids = ['ogim-123529', 'ogim-123729', 'ogim-123474', 'ogim-123416', 'ogim-123430', 'ogim-123775', 'ogim-123886', 'ogim-123550',
+    'ogim-123689', 'ogim-123826', 'ogim-123397', 'ogim-123415', 'ogim-123364', 'ogim-123380'];
+  for (const id of ids) {
     const p = fixFacility(fac(id, { category: 'lng', active: false, phase: 'INACTIVE' }));
     assert.equal(p.active, true);
     assert.equal(p.phase, 'OPERATIONAL');
     assert.ok(p.fixNote);
   }
+});
+
+test('an export plant listed as an import terminal is an export plant, from the year it started', () => {
+  const p = fixFacility(fac('ogim-123364', { category: 'lng', type: 'LNG import (regasification)', active: false, processing: false, startup: '2009-01-01' }));
+  assert.equal(p.type, 'LNG export (liquefaction)');
+  assert.equal(p.processing, true);
+  assert.equal(p.startup, '2019-01-01');
+});
+
+test('an import ship listed as an export plant is an import terminal, and as idle as before', () => {
+  const p = fixFacility(fac('ogim-123838', { category: 'lng', type: 'LNG export (liquefaction)', active: false, phase: 'INACTIVE', processing: true }));
+  assert.equal(p.type, 'LNG import (regasification)');
+  assert.equal(p.processing, false);
+  assert.equal(p.phase, 'INACTIVE');
 });
 
 test('a plant in the wrong place is moved, and its name put right', () => {
@@ -64,7 +80,7 @@ test('every fix names its ids, its kind and why; no id twice', () => {
   const seen = new Set();
   for (const f of FACILITY_FIXES) {
     assert.ok(f.why?.length > 10, JSON.stringify(f));
-    assert.ok(['scale', 'duplicate', 'closed', 'open', 'move', 'country', 'remove'].includes(f.fix), f.fix);
+    assert.ok(['scale', 'duplicate', 'closed', 'open', 'type', 'move', 'country', 'remove'].includes(f.fix), f.fix);
     for (const id of f.ids) {
       assert.ok(!seen.has(id), id);
       seen.add(id);
