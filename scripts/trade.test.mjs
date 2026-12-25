@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ISO3 } from '../shared/iso3166.mjs';
 import {
-  MAIN_FLOWS, TRADE_REGIONS, arcLine, arcMark, arcText, arcsBox, drawnScope, flowParts, onlyLng, regionOf, regionTotals, scopeKey, shareHeadline, shares, shownArcs, toMtoe, topPair, tradeArcs, unlisted, volumeText,
+  MAIN_FLOWS, TRADE_REGIONS, arcLine, arcMark, arcText, arcsBox, drawnScope, flowParts, onlyLng, regionOf, regionTotals, scopeKey, shareHeadline, shares, shownArcs, toMtoe, topPair, tradeArcs, tradeCrumbs, letGo, unlisted, volumeText,
 } from '../src/lib/tradeCore.ts';
 
 const node = (id, name, lon, lat, code) => ({ id, name, lon, lat, ...(code ? { code } : { aggregate: true }) });
@@ -195,4 +195,19 @@ test('figures: the source’s units, and one unit to compare in', () => {
 
 test('scopeKey tells the steps apart', () => {
   assert.deepEqual([world, { kind: 'region', id: 'eu' }, { kind: 'country', code: 'NOR' }].map(scopeKey), ['world', 'r:eu', 'NOR']);
+});
+
+test('the label on the map: the way from the world to what is open', () => {
+  const nor = { code: 'NOR', name: 'Norway' };
+  assert.deepEqual(tradeCrumbs(null, null), []);
+  assert.deepEqual(tradeCrumbs(null, 'eu'), [{ name: 'World', to: 'world' }, { name: 'Europe', to: null }]);
+  assert.deepEqual(tradeCrumbs(nor, null), [{ name: 'World', to: 'world' }, { name: 'Norway', to: null }]);
+  assert.deepEqual(tradeCrumbs(nor, 'eu'), [{ name: 'World', to: 'world' }, { name: 'Europe', to: 'region' }, { name: 'Norway', to: null }]);
+});
+
+test('a click on the empty map and Esc let go of one thing at a time, the last one opened first', () => {
+  assert.equal(letGo({ flow: true, object: true, trade: true }), 'flow');
+  assert.equal(letGo({ flow: false, object: true, trade: true }), 'object');
+  assert.equal(letGo({ flow: false, object: false, trade: true }), 'trade');
+  assert.equal(letGo({ flow: false, object: false, trade: false }), null);
 });

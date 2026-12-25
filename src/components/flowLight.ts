@@ -6,7 +6,7 @@ export interface FlowLight {
   pinned: string | null;
   onHover: (id: string | null) => void;
   /** the same one again: let go */
-  onPin: (id: string | null) => void;
+  onPin: (id: string) => void;
 }
 
 /** What makes an element stand for a flow. A finger does not hover: it would leave the flow lit. A name or button inside keeps its own click. */

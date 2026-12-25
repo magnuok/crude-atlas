@@ -78,7 +78,9 @@ interface Props {
   flowPinned: string | null;
   onFlowHover: (id: string | null) => void;
   /** a flow was clicked; null: the empty map */
-  onFlowPin: (id: string | null) => void;
+  onFlowPin: (id: string) => void;
+  /** a click where nothing is drawn that answers */
+  onEmptyClick: () => void;
   /** ISO3 of the country highlighted on the choropleth */
   selectedCountry: string | null;
   flyTo: { bbox: [number, number, number, number]; key: number; zoom?: number; instant?: boolean } | null;
@@ -148,7 +150,7 @@ const styleFor = (s: Pick<LayerState, 'basemap' | 'imagery'>): StyleSpecificatio
       : basemapStyle(s.basemap, basemapFailed);
 const styleKey = (s: Pick<LayerState, 'basemap' | 'imagery'>) => `${s.basemap}/${s.imagery}`;
 
-export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, marked = null, onShowMarked, onSelect, onPickCountry, onPickTradeRegion, tradeScope, flowHover, flowPinned, onFlowHover, onFlowPin, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, onContextMenu, onUserMove, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
+export default function MapView({ initialBounds, initialZoom, leftInset = 0, onView, extras, disabledSources, tilesUrl, layers, selectedId, marked = null, onShowMarked, onSelect, onPickCountry, onPickTradeRegion, tradeScope, flowHover, flowPinned, onFlowHover, onFlowPin, onEmptyClick, selectedCountry, flyTo, onHover, companyShares, focus = null, history, onPickEvent, dataVersion, bottomInset = 0, userLocation = null, locateStatus = 'off', onLocate, onToggleImagery, onContextMenu, onUserMove, nearbyCircle = null, heading = null, vessels = null, basins = null }: Props) {
   const vesselsRef = useRef(vessels);
   vesselsRef.current = vessels;
   const tracksRef = useRef<TracksFile | null>(null);
@@ -196,8 +198,11 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   const markedRef = useRef(marked);
   markedRef.current = marked;
   const selMarker = useRef<SelectionMarker | null>(null);
-  const cb = useRef({ onFlowHover, onFlowPin, onSelect, onHover, onPickCountry, onPickTradeRegion, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked });
-  cb.current = { onFlowHover, onFlowPin, onSelect, onHover, onPickCountry, onPickTradeRegion, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked };
+  /** a country or region of the trade view has its label under the lens buttons: its circles stay clear of it */
+  const labelRef = useRef(0);
+  labelRef.current = tradeScope.kind === 'world' ? 0 : 45;
+  const cb = useRef({ onFlowHover, onFlowPin, onEmptyClick, onSelect, onHover, onPickCountry, onPickTradeRegion, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked });
+  cb.current = { onFlowHover, onFlowPin, onEmptyClick, onSelect, onHover, onPickCountry, onPickTradeRegion, onPickEvent, onLocate, onToggleImagery, onView, onContextMenu, onUserMove, onShowMarked };
   const imageryBtn = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef(heading);
   headingRef.current = heading;
@@ -354,8 +359,8 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     map.on('click', (e) => {
       // history bubbles are hover-only: a click goes to what is underneath
       const f = pick(map, e.point, (layerId) => layerId !== 'history-bubbles-circle');
-      if (!f) cb.current.onFlowPin(null);
-      if (f?.source === WORLD_SOURCES.nodes) {
+      if (!f) cb.current.onEmptyClick();
+      else if (f.source === WORLD_SOURCES.nodes) {
         const p = f.properties as NodeFeatureProps;
         if (p.code) cb.current.onPickCountry(p.code);
         else cb.current.onPickTradeRegion(p.region);
@@ -374,7 +379,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
         const desktop = window.innerWidth > 800;
         const pad = fitPadding({ top: desktop ? 120 : 130, bottom: desktop ? 80 : insetRef.current + 30, left: desktop ? leftRef.current + 40 : 30, right: desktop ? 80 : 30 }, window.innerWidth, window.innerHeight);
         map.fitBounds([w, s, e, n], { padding: pad, maxZoom: CLUSTER_UNTIL + 1, minZoom: Math.min(CLUSTER_UNTIL, map.getZoom() + 2) } as maplibregl.FitBoundsOptions);
-      } else cb.current.onSelect(f ? asProps(f) : null);
+      } else cb.current.onSelect(asProps(f));
     });
 
     // what is in view: recomputed when the map comes to rest after a move or new tiles
@@ -911,7 +916,7 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
     // a point: offset, not padding – flyTo keeps its padding on the map, and the next fitBounds adds to it until nothing fits
     const offset: [number, number] = [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2];
     if (w === e && s === n) map.flyTo({ center: [w, s], zoom: flyTo.zoom ?? Math.max(map.getZoom(), 10), offset, duration });
-    else map.fitBounds([w, s, e, n], { padding: pad, maxZoom: 11, duration });
+    else map.fitBounds([w, s, e, n], { padding: { ...pad, top: pad.top + labelRef.current }, maxZoom: 11, duration });
   }, [flyTo]);
 
   return <div ref={ref} className="map" />;
