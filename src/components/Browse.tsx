@@ -73,7 +73,7 @@ export function BrowseShortcuts({ onQuery }: { onQuery: (q: BrowseQuery) => void
       </div>
 
       <h3>Top lists</h3>
-      <ul className="browse-top">
+      <ul className="list whole">
         {TOP_LISTS.map((t) => (
           <li key={t.id}>
             <button onClick={() => onQuery({ ...t.q })}>{t.label} <span aria-hidden>›</span></button>
@@ -244,12 +244,12 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
         <p className="muted">No {queryTitle(q, basins).toLowerCase()} in the data.</p>
       ) : (
         <>
-          <ol className="rank browse-rows">
+          <ol className="list bars">
             {rows.slice(0, shown).map((r) => (
               <li key={r.id} onClick={r.onClick}>
                 <RowButton className="rank-name">
                   {r.dot && <i style={{ background: r.dot }} />}
-                  <span className="browse-name">{r.name}{r.sub && <span className="muted small browse-sub">{r.sub}</span>}</span>
+                  <span className="rank-two"><span className="rank-text">{r.name}</span>{r.sub && <span className="rank-sub muted small">{r.sub}</span>}</span>
                 </RowButton>
                 <span className="rank-bar">{r.bar != null && <span style={{ width: `${Math.max(2, r.bar * 100)}%`, background: r.dot ?? 'var(--accent)' }} />}</span>
                 <span className="rank-v">{r.value}</span>

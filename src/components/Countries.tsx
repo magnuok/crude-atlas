@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import ListHead from './ListHead';
 import { fmt, pct } from '../lib/format';
 import { loadTrade } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
@@ -145,7 +146,7 @@ function CountryRanking({ countries, title, fuel, onSelect }: { countries: Count
   const max = Math.max(...ranked.flatMap((c) => [countryValue(c, fuel, 'production') ?? 0, countryValue(c, fuel, 'consumption') ?? 0]), 1);
   return (
     <>
-      <div className="kicker flow-title">{title}</div>
+      <ListHead title={title} note="Mtoe a year" />
       <div className="seg full country-rank-toggle" role="group" aria-label="Rank countries by">
         {RANKS.map((r) => (
           <button key={r.id} className={rankBy === r.id ? 'on' : ''} aria-pressed={rankBy === r.id} onClick={() => setRankBy(r.id)}>{r.label}</button>
@@ -154,7 +155,7 @@ function CountryRanking({ countries, title, fuel, onSelect }: { countries: Count
       {ranked.length ? (
         <>
           <div className="country-heading"><span>Country</span><span>Production</span><span>Consumption</span></div>
-          <ol className="country-rank">
+          <ol className="list whole country-rank">
             {ranked.map((c) => (
               <li key={c.code}>
                 <button className="country-row" title={`${c.name} · ${yearsText(c, fuel)}`} onClick={() => onSelect(c.code)}>
@@ -164,7 +165,7 @@ function CountryRanking({ countries, title, fuel, onSelect }: { countries: Count
               </li>
             ))}
           </ol>
-          <p className="small muted right">Mtoe a year · latest year per country · <ByInput mouse="click" touch="tap" /> a country for its trade</p>
+          <p className="small muted right">Latest year per country · <ByInput mouse="click" touch="tap" /> a country for its trade</p>
         </>
       ) : <p className="small muted">None here.</p>}
     </>
@@ -255,9 +256,9 @@ function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, dat
         <span>Production</span>
         <span>Consumption</span>
       </div>
-      <ol className="country-rank">
+      <ol className="list static country-rank">
         {(['oil', 'gas', 'total'] as WorldFuel[]).map((f) => (
-          <li key={f} className={`country-row static ${f === fuel ? 'on' : ''}`} title={yearsText(country, f)}>
+          <li key={f} className={`country-row${f === fuel ? ' on' : ''}`} title={yearsText(country, f)}>
             <span className="country-name">{FUEL_LABEL[f]}</span>
             <EnergyBars country={country} fuel={f} max={max} />
           </li>

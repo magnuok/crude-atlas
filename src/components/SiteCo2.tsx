@@ -24,10 +24,10 @@ export default function SiteCo2({ sites, isField, onPick }: { sites: Co2[] | und
         </p>
       ))}
       {own.length > 0 && (
-        <ul className="links unbounded">
+        <ul className="list wrap">
           {[...own].sort((a, b) => b.value - a.value).map((l) => (
             <li key={l.id} onClick={() => onPick(l.on!)}>
-              <RowButton>{l.name}<span className="muted small"> · {figure(l)}</span></RowButton>
+              <RowButton className="rank-name"><span className="rank-text">{l.name}<span className="muted small"> · {figure(l)}</span></span></RowButton>
             </li>
           ))}
         </ul>

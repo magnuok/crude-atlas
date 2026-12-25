@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { EMISSION_COLOR, FLARE_COLOR } from '../config/colors';
 import { countryName } from '../lib/countryNames';
 import { fmt } from '../lib/format';
@@ -8,6 +7,7 @@ import { co2Text } from '../../shared/siteEmissionsCore.ts';
 import { STORAGE_COLOR, storedText, type StorageSite } from '../../shared/storageCore.ts';
 import { ZOOM_RUNGS } from '../map/layers';
 import type { ViewSource, ViewStats } from '../types';
+import ListHead from './ListHead';
 import RowButton from './RowButton';
 
 interface Props {
@@ -37,7 +37,7 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
   const list = (items: ViewSource[], kind: 'flare' | 'emission', color: string, unit: (v: number) => string) => {
     const max = items[0]?.value ?? 1;
     return (
-      <ol className="rank source-rank" style={{ '--v': kind === 'flare' ? '84px' : items.some((s) => s.estimate) ? '104px' : '52px' } as CSSProperties}>
+      <ol className="list bars">
         {items.map((s) => (
           <li key={s.id} onClick={() => onPick(s, kind)} title={s.country ? countryName(s.country) : undefined}>
             <RowButton className="rank-name">
@@ -74,29 +74,28 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
       {view && (flared.scope === 'larger' || emitted.scope === 'larger') && <p className="small muted">Only the larger sources are drawn and counted here; smaller ones come in as you zoom in.</p>}
       {view && flaring && view.flares.length > 0 && (
         <>
-          <h3>Largest flaring sites here <span className="muted small">(latest year)</span></h3>
+          <ListHead title="Largest flaring sites here" note="latest year" />
           {list(view.flares, 'flare', FLARE_COLOR, bcm)}
         </>
       )}
       {view && emissions && view.emitters.length > 0 && (
         <>
-          <h3>Largest emitters here <span className="muted small">(latest year)</span></h3>
+          <ListHead title="Largest emitters here" note="latest year" />
           {list(view.emitters, 'emission', EMISSION_COLOR, co2Text)}
           {hasSites && <p className="small muted">The UK, Norway, Denmark and the Netherlands show CO₂ reported for each site; a few UK plants are partly estimated. The rest of the world is estimates by Climate TRACE that include methane.</p>}
         </>
       )}
       {(stores.sites.length > 0 || stores.exploring > 0) && (
         <>
-          <h3>CO₂ storage here</h3>
+          <ListHead title="CO₂ storage here" />
           {stores.sites.length > 0 && (
-            <ol className="rank storage-rank">
+            <ol className="list storage-rank">
               {stores.sites.map((s) => (
                 <li key={s.id} onClick={() => onPick(s, 'storage')} title={s.country ? countryName(s.country) : undefined}>
                   <RowButton className="rank-name">
                     <i className={s.stage === 'Oil recovery' ? 'diamond' : undefined} style={s.stage !== 'Permitted' ? { background: STORAGE_COLOR } : { boxShadow: `inset 0 0 0 2px ${STORAGE_COLOR}` }} />
-                    <span className="rank-text">{s.name}</span>
+                    <span className="rank-two"><span className="rank-text">{s.name}</span><span className="rank-sub muted small">{s.stage}</span></span>
                   </RowButton>
-                  <span className="small">{s.stage}</span>
                   <span className="rank-v">{storedText(s, true)}</span>
                 </li>
               ))}

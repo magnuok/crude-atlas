@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import ListHead from './ListHead';
 import { SITE_KIND_LABEL, VESSEL_COLORS, VESSEL_LABELS, ago, estimatePosition, ladenState, navStatus, underway, visitResult, type Vessel, type VesselsFile, type Visit } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';
 import { fmt } from '../lib/format';
@@ -94,20 +95,20 @@ export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSit
           ))}
       </dl>
 
-      <div className="kicker">Recent calls</div>
+      <ListHead title="Recent calls" />
       {visits.length ? (
-        <ul className="visit-list">
+        <ul className="list static wrap">
           {visits.map((x) => {
             const r = visitResult(x);
             return (
-              <li key={`${x.s}-${x.a}`}>
+              <li key={`${x.s}-${x.a}`}><div>
                 <span className={`visit-result ${r ?? 'unknown'}`}>{r === 'loaded' ? 'Loaded' : r === 'discharged' ? 'Discharged' : 'Called'}</span>{' '}
                 at <SiteLink visit={x} onPickSite={onPickSite} /> <span className="muted small">· {SITE_KIND_LABEL[x.k]}</span>
                 <div className="muted small">
                   {fmtTime(x.a)} – {x.d ? fmtTime(x.d) : 'now'}
                   {x.da != null && x.dd != null && x.da !== x.dd ? ` · draught ${fmt(x.da, 1)} → ${fmt(x.dd, 1)} m` : ''}
                 </div>
-              </li>
+              </div></li>
             );
           })}
         </ul>
