@@ -17,6 +17,10 @@ test('a source that gives gas a day is kept as it is', () => {
   assert.equal(withLngCapacity(lng('ogim-123409')).capacity, '3 600 MMcf/d (≈ 27.4 Mt/yr LNG)');
 });
 
+test('Iran LNG is being built with two trains', () => {
+  assert.equal(withLngCapacity(lng('ogim-123734', { phase: 'UNDER CONSTRUCTION' })).capacity, '1 420 MMcf/d (≈ 10.8 Mt/yr LNG)');
+});
+
 test('other plants come back unchanged', () => {
   const p = lng('ogim-123437');
   assert.equal(withLngCapacity(p), p);

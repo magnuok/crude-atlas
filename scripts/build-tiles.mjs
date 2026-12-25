@@ -34,6 +34,7 @@ import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
 import { basinOf } from './basins.mjs';
 import { fieldParts, partsForTiles } from './overlaps.mjs';
+import { addedPlants } from './addedPlants.mjs';
 import { fixFeature } from './facilityFixes.mjs';
 import { fitZoom } from './fitZoom.mjs';
 import { bboxOf, fieldHosts } from './hosts.mjs';
@@ -366,7 +367,8 @@ async function plantFacts(layerSources, regions) {
   const plants = [], fields = [], estimates = [], pipelines = [];
   for (const region of regions) {
     const lists = await Promise.all([region, ...from('facilities')].map((dir) => (dir === region ? readFeatures(region, 'facilities.geojson') : readFeatures(dir, `${region}.geojson`))));
-    for (const listed of lists.flat()) {
+    const all = lists.flat();
+    for (const listed of [...all, ...addedPlants(region, all)]) {
       if (!PLANTS.has(listed.properties.category) || listed.geometry?.type !== 'Point') continue;
       const f = fixFeature(listed), p = f?.properties;
       if (p && p.active !== false) plants.push({ ...p, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
@@ -439,6 +441,7 @@ export async function build({ ifMissing = false } = {}) {
       extra[src.target] = [...(extra[src.target] ?? []), ...fc.features.map((f) => ({ ...f, properties: { ...f.properties, src: src.id } }))];
       for (const f of fc.features) for (const id of f.properties.supersedes ?? []) supersededBy.set(id, src.id);
     }
+    extra.facilities = [...(extra.facilities ?? []), ...addedPlants(region, extra.facilities ?? [])]; // plants OGIM lacks
     extra.emissions = emissionsOf.get(region);
     const readBase = async (name) => (existsSync(path.join(DATA, region, `${name}.geojson`)) ? (await readJson(path.join(DATA, region, `${name}.geojson`))).features : []);
     const hosts = fieldHosts(await readBase('fields'), await readBase('facilities'));
