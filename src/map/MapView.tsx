@@ -1,6 +1,7 @@
 import { fitPadding } from '../lib/fitCore.ts';
 import { groupOf } from '../../shared/companyGroups.ts';
 import { niceName } from '../../shared/names.ts';
+import { oeText } from '../../shared/placeCore.ts';
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { DataDrivenPropertyValueSpecification, ExpressionSpecification, FilterSpecification, GeoJSONSource, LayerSpecification, Map as MLMap, MapGeoJSONFeature, StyleSpecification } from 'maplibre-gl';
@@ -1136,10 +1137,10 @@ function hoverText(f: MapGeoJSONFeature, state: LayerState): { name: string; sub
   }
   if (f.sourceLayer === 'prodclusters') {
     const n = Number(f.properties.n) || 1;
-    const kboed = Math.round(Number(f.properties.oe12) * 17.23);
+    const made = oeText(Number(f.properties.oe12) * 17.23);
     return n > 1
-      ? { name: `${niceName(f.properties.name)} + ${n - 1} more field${n > 2 ? 's' : ''}`, sub: `${kboed.toLocaleString('en')} kboe/d together · click to zoom in` }
-      : { name: niceName(f.properties.name), sub: `Field · ${kboed.toLocaleString('en')} kboe/d` };
+      ? { name: `${niceName(f.properties.name)} + ${n - 1} more field${n > 2 ? 's' : ''}`, sub: `${made} together · click to zoom in` }
+      : { name: niceName(f.properties.name), sub: `Field · ${made}` };
   }
   return featureText(asProps(f));
 }

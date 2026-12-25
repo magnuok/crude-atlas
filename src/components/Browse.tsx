@@ -4,8 +4,9 @@ import { countryName, type CountryOption } from '../lib/countryNames';
 import { fmt, msm3ToKboed } from '../lib/format';
 import { FACILITY_TYPES, KINDS, SORTS, TOP_LISTS, listRows, rowsOf, type BrowseFile, type BrowseKind, type BrowseQuery, type BrowseRow, type FacilityType } from '../../shared/browseCore.ts';
 import type { BasinsFile } from '../map/basins';
-import { companiesInPlace } from '../../shared/placeCore.ts';
+import { companiesInPlace, oeRow } from '../../shared/placeCore.ts';
 import type { CompaniesFile } from '../types';
+import BackRow from './BackRow';
 import RowButton from './RowButton';
 
 const PAGE = 50;
@@ -16,8 +17,6 @@ const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label])) as Reco
 /** lists that need tiles/lookup/browse.json (countries and basins come from files loaded at start) */
 export const needsIndex = (q: BrowseQuery) => q.what !== 'basins' && q.what !== 'countries';
 
-/** "1.4 Mboe/d" / "85 kboe/d" */
-const kboe = (v: number) => (v >= 1000 ? `${fmt(v / 1000, v >= 10000 ? 0 : 1)} Mboe/d` : `${fmt(v, v < 10 ? 1 : 0)} kboe/d`);
 const yearOf = (v: unknown) => (v ? String(v) : '–');
 
 export interface BrowseProps {
@@ -121,7 +120,7 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
         if (q.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
         const max = Math.max(...list.map((c) => c.kb), 1);
         return list.map((c) => ({
-          id: c.code, name: c.name, sub: producing.has(c.code) ? `${fmt(producing.get(c.code), 0)} producing fields` : '', value: kboe(c.kb), bar: c.kb / max,
+          id: c.code, name: c.name, sub: producing.has(c.code) ? `${fmt(producing.get(c.code), 0)} producing fields` : '', value: oeRow(c.kb), bar: c.kb / max,
           onClick: () => onPlace(`c:${c.code}`),
         }));
       }
@@ -132,7 +131,7 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
         else list.sort((a, b) => b.kboed - a.kboed);
         const max = Math.max(...list.map((b) => b.kboed), 1);
         return list.map((b) => ({
-          id: b.id, name: b.name, sub: `${fmt(b.fields, 0)} fields · ${b.countries.map(countryName).join(', ')}`, value: kboe(b.kboed), bar: b.kboed / max,
+          id: b.id, name: b.name, sub: `${fmt(b.fields, 0)} fields · ${b.countries.map(countryName).join(', ')}`, value: oeRow(b.kboed), bar: b.kboed / max,
           onClick: () => onPlace(`b:${b.id}`),
         }));
       }
@@ -143,8 +142,8 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
         list.sort((a, b) => b[key] - a[key]);
         const max = Math.max(...list.map((x) => x[key]), 1e-9);
         return list.map((x) => ({
-          id: x.c.id, name: x.c.short || x.c.name, sub: `${fmt(x.n, 0)} field${x.n === 1 ? '' : 's'}${x.operated > 0 ? ` · operates ${kboe(msm3ToKboed(x.operated, 365))}` : ''}`,
-          value: key === 'n' ? fmt(x.n, 0) : kboe(msm3ToKboed(key === 'operated' ? x.operated : x.equity, 365)), bar: x[key] / max,
+          id: x.c.id, name: x.c.short || x.c.name, sub: `${fmt(x.n, 0)} field${x.n === 1 ? '' : 's'}${x.operated > 0 ? ` · operates ${oeRow(msm3ToKboed(x.operated, 365))}` : ''}`,
+          value: key === 'n' ? fmt(x.n, 0) : oeRow(msm3ToKboed(key === 'operated' ? x.operated : x.equity, 365)), bar: x[key] / max,
           onClick: () => onPickCompany(x.c.id),
         }));
       }
@@ -153,7 +152,7 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
         const max = Math.max(...list.slice(0, 1).map((f) => f.oe12), 1e-9);
         return list.map((f) => ({
           id: f.id, name: f.name, sub: [country(f.country), basinName(f.basin), f.op].filter(Boolean).join(' · '),
-          value: q.sort === 'start' ? yearOf(f.start) : f.oe12 > 0 ? kboe(msm3ToKboed(f.oe12, 365)) : f.status || '–',
+          value: q.sort === 'start' ? yearOf(f.start) : f.oe12 > 0 ? oeRow(msm3ToKboed(f.oe12, 365)) : f.status || '–',
           bar: q.sort === 'oe12' ? f.oe12 / max : undefined, dot: HC_COLORS[String(f.hc).toUpperCase()] ?? HC_FALLBACK, onClick: pick('field', f),
         }));
       }
@@ -167,7 +166,7 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
         const max = Math.max(...list.slice(0, 1).map((f) => Number(f.cap) || 0), 1e-9);
         return list.map((f) => ({
           id: f.id, name: f.name, sub: [q.type ? '' : TYPE_LABEL[f.type as FacilityType], country(f.country), f.active ? '' : 'inactive'].filter(Boolean).join(' · '),
-          value: q.sort === 'start' ? yearOf(f.start) : f.cap ? kboe(Number(f.cap)) : yearOf(f.start),
+          value: q.sort === 'start' ? yearOf(f.start) : f.cap ? oeRow(Number(f.cap)) : yearOf(f.start),
           bar: q.sort === 'cap' && f.cap ? Number(f.cap) / max : undefined, onClick: pick('facility', f),
         }));
       }
@@ -199,7 +198,7 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
 
   return (
     <div className="panel-body browse-list">
-      <button className="back" onClick={() => onQuery(null)}>← Explore</button>
+      <BackRow label="Explore" onBack={() => onQuery(null)} />
       <div className="browse-controls">
         <label className="chip-select">
           <span className="sr-only">What</span>
@@ -256,7 +255,7 @@ function BrowseList({ query: q, onQuery, index, basins, countries, companies, on
               </li>
             ))}
           </ol>
-          {rows.length > shown && <button className="btn small show-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</button>}
+          {rows.length > shown && <button className="btn show-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</button>}
         </>
       )}
     </div>

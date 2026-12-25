@@ -57,7 +57,7 @@ export default function ShareButton({ target, name, sub, what }: { target: Share
 
   return (
     <button
-      className={`star-btn share-btn${state === 'copied' ? ' on' : ''}`}
+      className={`btn star-btn share-btn${state === 'copied' ? ' on' : ''}`}
       onClick={onClick}
       title={state === 'copied' ? 'Link copied' : `Share a link to this ${what}`}
       aria-label={`Share a link to this ${what}`}

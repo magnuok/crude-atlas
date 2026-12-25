@@ -1,6 +1,7 @@
 import ListHead from './ListHead';
 import Charts from './Charts';
 import StackedAreas from './StackedAreas';
+import Tile from './Tile';
 import { EMISSION_COLOR, HC_COLORS } from '../config/colors';
 import { burningRows, burningSum, estimateMt, latestBurning, mt, productionEmissions, reportedRows, worldShare } from '../lib/countryEmissions.ts';
 import { pct } from '../lib/format';
@@ -26,8 +27,8 @@ export function EmissionsTab({ name, file, country }: {
     <>
       <section className="report-section">
         <h2>Burning oil and gas, {burning.year}</h2>
-        <div className="report-tiles">
-          {(['oil', 'gas', 'flaring'] as const).map((f) => <div key={f}><b>{withUnit(mt(burning[f]), 'Mt CO₂')}</b><span>{f}</span></div>)}
+        <div className="tiles">
+          {(['oil', 'gas', 'flaring'] as const).map((f, i) => <Tile key={f} big={!i} text={withUnit(mt(burning[f]), 'Mt CO₂')} label={`from ${f}`} />)}
         </div>
         {share != null && <p className="small muted">{pct(share)} of the world’s CO₂ from oil, gas and flaring.</p>}
         <StackedAreas
@@ -45,20 +46,12 @@ export function EmissionsTab({ name, file, country }: {
       {production && (
         <section className="report-section">
           <h2>Producing oil and gas, {production.year}</h2>
-          <div className="report-tiles emission-tiles">
+          <div className="tiles">
             {production.reported && (
-              <div>
-                <b>{mt(production.reported.co2e)} Mt CO₂e</b>
-                <span><strong>Reported · offshore only</strong></span>
-                <span>{mt(production.reported.co2)} Mt CO₂ and {mt(production.reported.ch4Kt)} kt methane</span>
-              </div>
+              <Tile big text={`${mt(production.reported.co2e)} Mt CO₂e`} label={<b>reported, offshore only</b>} note={`${mt(production.reported.co2)} Mt CO₂ and ${mt(production.reported.ch4Kt)} kt methane`} />
             )}
             {production.estimate != null && (
-              <div>
-                <b>{estimateMt(production.estimate)} Mt CO₂e</b>
-                <span><strong>Estimate · Climate TRACE</strong></span>
-                <span>production and transport, on land and offshore; refineries not included</span>
-              </div>
+              <Tile big text={`${estimateMt(production.estimate)} Mt CO₂e`} label={<b>estimate, Climate TRACE</b>} note="production and transport, on land and offshore; refineries not included" />
             )}
           </div>
           {reported.length > 1 && (

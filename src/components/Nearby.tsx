@@ -125,10 +125,10 @@ export default function Nearby({ basins = null, status, location, error, onStart
           )}
         </div>
         <div className="nearby-actions">
-          {location && <button className="btn small" onClick={onCenter} title="Centre the map on me">Centre</button>}
+          {location && <button className="btn" onClick={onCenter} title="Centre the map on me">Centre</button>}
           {location && (
             <button
-              className={`btn small${cmp.status === 'on' || cmp.status === 'waiting' ? ' on' : ''}`}
+              className={`btn${cmp.status === 'on' || cmp.status === 'waiting' ? ' on' : ''}`}
               onClick={cmp.status === 'on' || cmp.status === 'waiting' ? cmp.stop : cmp.start}
               title="Point the arrows the way your phone is facing"
             >
@@ -136,9 +136,9 @@ export default function Nearby({ basins = null, status, location, error, onStart
             </button>
           )}
           {status === 'on' || status === 'asking' ? (
-            <button className="btn small" onClick={onStop} title="Stop tracking">Stop</button>
+            <button className="btn" onClick={onStop} title="Stop tracking">Stop</button>
           ) : (
-            <button className="btn small" onClick={onStart}>Retry</button>
+            <button className="btn" onClick={onStart}>Retry</button>
           )}
         </div>
       </div>

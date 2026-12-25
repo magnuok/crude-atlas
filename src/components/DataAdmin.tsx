@@ -192,7 +192,7 @@ function SourceRow({ source, entry, now, canRefresh, busy, state, onRefresh }: {
         {source.note && <div className="small muted data-note">{source.note}</div>}
       </div>
       {canRefresh && (
-        <button className="btn small" disabled={busy} onClick={onRefresh} title={`node scripts/build.mjs ${source.id}`}>
+        <button className="btn" disabled={busy} onClick={onRefresh} title={`node scripts/build.mjs ${source.id}`}>
           {icon ?? 'Refresh'}
         </button>
       )}

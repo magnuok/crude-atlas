@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { LayerState, Toggle } from '../types';
 import type { CountryOption } from '../lib/countryNames';
-import { fmt, msm3ToKboed } from '../lib/format';
+import { msm3ToKboed } from '../lib/format';
 import { LENSES, LENS_DEFAULTS, TOGGLES, changedCount, isOn, layerCount, setToggle } from '../../shared/lensCore.ts';
 import { ZOOM_RUNGS } from '../map/layers';
 import { VESSEL_CATEGORIES, VESSEL_HINTS, VESSEL_LABELS, ago, type AisStatus, type VesselsFile } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';
+import { oeRow } from '../../shared/placeCore.ts';
 import ByInput from './ByInput';
 import { hint } from '../lib/glossary.ts';
 
@@ -215,7 +216,7 @@ function CountryFilter({ state, set, options }: { state: LayerState; set: (patch
           <label key={o.code} className="country-row">
             <input type="checkbox" checked={picked.has(o.code)} onChange={() => toggle(o.code)} />
             <span>{o.name}</span>
-            <span className="muted small">{o.oe12 > 0 ? `${fmt(msm3ToKboed(o.oe12, 365), 0)} kboe/d` : ''}</span>
+            <span className="muted small">{o.oe12 > 0 ? oeRow(msm3ToKboed(o.oe12, 365)) : ''}</span>
           </label>
         ))}
       </div>

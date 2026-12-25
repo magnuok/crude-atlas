@@ -28,7 +28,7 @@ export default function ProximityToast({ alert, alertKm, onShow, onDismiss }: {
         )}
       </div>
       {!alert.initial && (
-        <button className="btn small primary" onClick={() => onShow(alert.item)}>Show</button>
+        <button className="btn primary" onClick={() => onShow(alert.item)}>Show</button>
       )}
       <button className="proximity-close" onClick={onDismiss} aria-label="Dismiss">✕</button>
     </div>

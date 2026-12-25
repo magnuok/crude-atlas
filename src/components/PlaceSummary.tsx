@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { BrowseQuery, BrowseRow } from '../../shared/browseCore.ts';
-import { coverageText, gasText, oeText as kboe, oeTexts, officialProduction, oilText, type Place } from '../../shared/placeCore.ts';
+import { coverageText, gasText, oeRow, oeText as kboe, officialProduction, oilText, type Place } from '../../shared/placeCore.ts';
 import type { CountryEnergy } from '../types';
 import { BrowseShortcuts } from './Browse';
 import { FullIcon } from './FullButton';
 import ListHead from './ListHead';
 import RowButton from './RowButton';
+import Tile from './Tile';
 
 interface Props {
   place: Place;
@@ -39,17 +40,6 @@ interface Props {
 const pct = (s: number) => `${fmt(s * 100, s < 0.01 ? 1 : 0)} %`;
 const ofWorld = (share: number | null | undefined) => (share != null ? `${pct(share)} of world` : undefined);
 
-/** One headline number, in the tile of a field's or company's page: the number, then its unit and what it is. */
-function Tile({ text, what, note, big }: { text: string; what: string; note?: string; big?: boolean }) {
-  const [value, unit] = text.split(' ');
-  return (
-    <div className={big ? 'tile big' : 'tile'}>
-      <div className="tile-v">{value}{unit === '%' && ' %'}</div>
-      <div className="tile-l">{unit && unit !== '%' && `${unit} `}{what}{note && <><br />{note}</>}</div>
-    </div>
-  );
-}
-
 /** A heading with the way to the whole list beside it, and the first rows in a card. */
 function ListCard({ title, means, all, onAll, children }: { title: string; means?: string; all: string; onAll: () => void; children: ReactNode }) {
   return (
@@ -75,8 +65,6 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
   const share = worldTotal > 0 ? total / worldTotal : 0;
   const stats = energy ? officialProduction(energy.place, energy.world) : null;
   const totalKboed = msm3ToKboed(total, 365);
-  const topTexts = oeTexts(top.map((f) => msm3ToKboed(f.oe12, 365)));
-  const opTexts = oeTexts(topOps.map(([, v]) => msm3ToKboed(v, 365)));
   const about = !Array.isArray(fields) ? null : stats ? (
     <>
       Official production ({energy!.source}): oil and other liquids, {stats.oilPeriod ?? '–'}; dry gas, {stats.gasPeriod ?? '–'}.{' '}
@@ -102,18 +90,18 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
         <p className="muted small">Loading…</p>
       ) : stats ? (
         <div className="tiles place-tiles">
-          {stats.oilKbd != null && <Tile big text={oilText(stats.oilKbd)} what="oil" note={ofWorld(stats.oilShare)} />}
-          {stats.gasBcm != null && <Tile text={gasText(stats.gasBcm)} what="gas" note={ofWorld(stats.gasShare)} />}
-          <Tile text={fmt(producing.length, 0)} what="producing fields" />
+          {stats.oilKbd != null && <Tile big text={oilText(stats.oilKbd)} label="oil" note={ofWorld(stats.oilShare)} />}
+          {stats.gasBcm != null && <Tile text={gasText(stats.gasBcm)} label="gas" note={ofWorld(stats.gasShare)} />}
+          <Tile text={fmt(producing.length, 0)} label="producing fields" />
         </div>
       ) : producing.length === 0 ? (
         <p className="muted">No producing fields here in the data.</p>
       ) : (
         <div className="tiles place-tiles">
-          <Tile big text={kboe(totalKboed)} what="from the fields here" />
-          {!world && <Tile text={pct(share)} what="of the world" />}
-          <Tile text={fmt(producing.length, 0)} what="producing fields" />
-          {!place.where.startsWith('c:') && countries > 1 && <Tile text={fmt(countries, 0)} what="countries" />}
+          <Tile big text={kboe(totalKboed)} label="from the fields here" />
+          {!world && <Tile text={pct(share)} label="of the world" />}
+          <Tile text={fmt(producing.length, 0)} label="producing fields" />
+          {!place.where.startsWith('c:') && countries > 1 && <Tile text={fmt(countries, 0)} label="countries" />}
         </div>
       )}
       {note === 'below' && about && <p className="small muted">{about}</p>}
@@ -126,11 +114,11 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
       {top.length > 0 && (
         <ListCard title="Largest fields" all="All fields" onAll={onAllFields}>
           <ol className="list bars">
-            {top.map((f, i) => (
+            {top.map((f) => (
               <li key={f.id} onClick={() => onPickField(f)}>
                 <RowButton className="rank-name"><i style={{ background: HC_COLORS[String(f.hc).toUpperCase()] ?? HC_FALLBACK }} /><span className="rank-text">{f.name}</span></RowButton>
                 <span className="rank-bar"><span style={{ width: `${(f.oe12 / top[0].oe12) * 100}%`, background: HC_COLORS[String(f.hc).toUpperCase()] ?? HC_FALLBACK }} /></span>
-                <span className="rank-v">{topTexts[i]}</span>
+                <span className="rank-v">{oeRow(msm3ToKboed(f.oe12, 365))}</span>
               </li>
             ))}
           </ol>
@@ -140,11 +128,11 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
       {topOps.length > 1 && (
         <ListCard title="Largest operators" means="Gross production of the fields they operate" all="All companies" onAll={onAllCompanies}>
           <ol className="list bars static">
-            {topOps.map(([name, v], i) => (
+            {topOps.map(([name, v]) => (
               <li key={name}>
                 <span className="rank-name"><span className="rank-text">{name}</span></span>
                 <span className="rank-bar"><span style={{ width: `${(v / topOps[0][1]) * 100}%`, background: 'var(--accent)' }} /></span>
-                <span className="rank-v">{opTexts[i]}</span>
+                <span className="rank-v">{oeRow(msm3ToKboed(v, 365))}</span>
               </li>
             ))}
           </ol>

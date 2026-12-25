@@ -56,7 +56,7 @@ export default function PlaceBar({ place, label, basis, countries, basins, onPla
           <button className="info-btn" onClick={onAbout} aria-expanded={figuresOpen} aria-label={figuresOpen === undefined ? 'About the data' : 'About these figures'} title={figuresOpen === undefined ? 'About the data' : 'About these figures'}>ⓘ</button>
         </div>
       )}
-      {moved && <button className="btn small update-area" onClick={onUseArea}>↻ Use current map area</button>}
+      {moved && <button className="btn update-area" onClick={onUseArea}>↻ Use current map area</button>}
     </div>
   );
 }

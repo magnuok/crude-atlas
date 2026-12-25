@@ -3,6 +3,7 @@ import ListHead from './ListHead';
 import { SITE_KIND_LABEL, VESSEL_COLORS, VESSEL_LABELS, ago, estimatePosition, ladenState, navStatus, underway, visitResult, type Vessel, type VesselsFile, type Visit } from '../lib/ais';
 import { shipIconUrl } from '../map/vessels';
 import { fmt } from '../lib/format';
+import BackRow from './BackRow';
 
 interface Props {
   mmsi: number;
@@ -34,10 +35,7 @@ export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSit
   if (!v) {
     return (
       <div className="panel-body">
-        <div className="detail-head">
-          <button className="back" onClick={onClose}>← {backLabel}</button>
-          {star}
-        </div>
+        <BackRow label={backLabel} onBack={onClose}>{star}</BackRow>
         <h2>MMSI {mmsi}</h2>
         <p className="muted">{data ? 'This ship is not in the latest AIS update.' : 'Loading AIS data…'}</p>
       </div>
@@ -53,10 +51,7 @@ export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSit
 
   return (
     <div className="panel-body">
-      <div className="detail-head">
-        <button className="back" onClick={onClose} aria-label={`Back to ${backLabel.toLowerCase()}`}>← {backLabel}</button>
-        {star}
-      </div>
+      <BackRow label={backLabel} onBack={onClose}>{star}</BackRow>
       <div className="kicker">
         <img className="kicker-icon" src={shipIconUrl(v.c, moving)} alt="" style={{ transform: moving && v.cog != null ? `rotate(${v.hdg ?? v.cog}deg)` : undefined }} />
         {VESSEL_LABELS[v.c].replace(/s$/, '')} · live AIS
@@ -117,9 +112,9 @@ export default function VesselDetail({ mmsi, data, backLabel, onClose, onPickSit
       )}
 
       <div className="open-in">
-        <button className="btn small" onClick={() => onFly(lon, lat)}>Show on map</button>
-        <a className="btn small" href={`https://www.marinetraffic.com/en/ais/details/ships/mmsi:${v.m}`} target="_blank" rel="noreferrer">MarineTraffic ↗</a>
-        <a className="btn small" href={v.imo ? `https://www.vesselfinder.com/vessels/details/${v.imo}` : `https://www.vesselfinder.com/vessels/details/${v.m}`} target="_blank" rel="noreferrer">VesselFinder ↗</a>
+        <button className="btn" onClick={() => onFly(lon, lat)}>Show on map</button>
+        <a className="btn" href={`https://www.marinetraffic.com/en/ais/details/ships/mmsi:${v.m}`} target="_blank" rel="noreferrer">MarineTraffic ↗</a>
+        <a className="btn" href={v.imo ? `https://www.vesselfinder.com/vessels/details/${v.imo}` : `https://www.vesselfinder.com/vessels/details/${v.m}`} target="_blank" rel="noreferrer">VesselFinder ↗</a>
       </div>
       <SourceLine data={data} v={v} />
     </div>

@@ -4,7 +4,7 @@
  */
 
 import { ISO3 } from '../../shared/iso3166.mjs';
-import { gasText, oilText } from '../../shared/placeCore.ts';
+import { gasText, oeText as kboe, oilText } from '../../shared/placeCore.ts';
 import type { Company } from '../types';
 import type { BrowseRow } from '../../shared/browseCore.ts';
 import type { OfficialProduction } from '../../shared/placeCore.ts';
@@ -119,8 +119,6 @@ export function peakYear(rows: HistoryRow[]): { year: number; twh: number } | nu
   for (const r of rows) if (!best || r.oil + r.gas > best.twh) best = { year: r.year, twh: r.oil + r.gas };
   return best;
 }
-
-const kboe = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} Mboe/d` : `${v < 10 ? v.toFixed(1) : Math.round(v)} kboe/d`);
 
 /**
  * The report's opening sentence. With the country's official production (placeCore officialProduction) that is what it

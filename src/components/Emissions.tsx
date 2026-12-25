@@ -9,6 +9,7 @@ import { ZOOM_RUNGS } from '../map/layers';
 import type { ViewSource, ViewStats } from '../types';
 import ListHead from './ListHead';
 import RowButton from './RowButton';
+import Tile from './Tile';
 
 interface Props {
   view: ViewStats | null;
@@ -61,14 +62,10 @@ export default function Emissions({ view, onPick, flaring, emissions, storage, h
       </p>
       {view && (
         <div className="tiles">
-          <div className="tile big">
-            <div className="tile-v">{flared.value >= 1000 ? fmt(flared.value / 1000, flared.scope === 'world' ? 0 : 1) : fmt(flared.value, 0)}</div>
-            <div className="tile-l">{flared.value >= 1000 ? 'bcm' : 'million m³'} gas flared, latest year{flared.value > 0 && larger(flared.scope)}</div>
-          </div>
-          <div className="tile">
-            <div className="tile-v">{emittedTile(emitted.value).v}</div>
-            <div className="tile-l">{emittedTile(emitted.value).unit} {view.co2Only && emitted.scope !== 'world' ? 'CO₂' : 'CO₂e'} emitted, latest year{emitted.value > 0 && larger(emitted.scope)}</div>
-          </div>
+          <Tile big text={flared.value >= 1000 ? `${fmt(flared.value / 1000, flared.scope === 'world' ? 0 : 1)} bcm` : `${fmt(flared.value, 0)} million m³`}
+            label={<>gas flared, latest year{flared.value > 0 && larger(flared.scope)}</>} />
+          <Tile text={`${emittedTile(emitted.value).v} ${emittedTile(emitted.value).unit}`}
+            label={<>{view.co2Only && emitted.scope !== 'world' ? 'CO₂' : 'CO₂e'} emitted, latest year{emitted.value > 0 && larger(emitted.scope)}</>} />
         </div>
       )}
       {view && (flared.scope === 'larger' || emitted.scope === 'larger') && <p className="small muted">Only the larger sources are drawn and counted here; smaller ones come in as you zoom in.</p>}
