@@ -351,8 +351,32 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
           </p>
         </>
       ) : null}
+      {Array.isArray(p.fedBy) && <FedBy key={p.id} ids={p.fedBy as string[]} index={index} onPick={onPick} />}
       {/* what it emits comes after what it produces */}
       <SiteCo2 sites={p.co2 as Co2[] | undefined} isField={false} onPick={onPick} />
+    </>
+  );
+}
+
+/** The fields whose oil or gas a plant takes in, largest first (scripts/plantFeeds.mjs). */
+function FedBy({ ids, index, onPick }: { ids: string[]; index: Props['index']; onPick: Props['onPick'] }) {
+  const [all, setAll] = useState(false);
+  const fields = ids.map((id) => index.get(id)?.properties as BaseProps | undefined).filter((f): f is BaseProps => !!f);
+  if (!fields.length) return null;
+  return (
+    <>
+      <h3>Fields that send oil or gas here <span className="muted small">({fields.length})</span></h3>
+      <ul className="links unbounded">
+        {fields.slice(0, all ? undefined : FACILITIES_SHOWN).map((f) => (
+          <li key={f.id} onClick={() => onPick(f.id)}>
+            <RowButton>{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {fmt(msm3ToKboed(Number(f.oe12), 365), 1)} kboe/d</span> : null}</RowButton>
+          </li>
+        ))}
+      </ul>
+      {fields.length > FACILITIES_SHOWN && (
+        <button className="link-btn show-all" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${fields.length}`}</button>
+      )}
+      <p className="muted small">Production is reported per field, not per plant. The figures are all that each field produced in the last 12 months; some of it can go elsewhere.</p>
     </>
   );
 }
