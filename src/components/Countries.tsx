@@ -3,10 +3,11 @@ import { fmt, pct } from '../lib/format';
 import { loadTrade } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { countryBalance, countryValue, countryYear } from '../lib/energy';
-import { onlyLng, regionOf, regionTotals, toMtoe, topPair, tradeArcs, tradeRegion, unlisted, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
+import { onlyLng, regionOf, regionTotals, shareHeadline, toMtoe, topPair, tradeArcs, tradeRegion, unlisted, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
 import type { CountriesFile, CountryEmissionsFile, CountryEnergy, TradeFile, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';
-import { FlowSection, RegionList } from './TradeFlows';
+import { FlowSection } from './TradeFlows';
+import type { FlowLight } from './flowLight';
 import ByInput from './ByInput';
 import { EmissionsBlock } from './CountryEmissions';
 
@@ -46,6 +47,8 @@ interface Props {
   onShowWorld: () => void;
   /** the map is dark: its flow colours */
   dark: boolean;
+  /** the trade flow lit up here and on the map */
+  light: FlowLight;
   /** emissions from oil and gas per country; null while loading, 'missing' when not published yet */
   emissions: CountryEmissionsFile | null | 'missing';
   /** opens them in the open country's report; absent when it has none */
@@ -57,7 +60,7 @@ const FUEL_WORDS: Record<WorldFuel, string> = { oil: 'oil', gas: 'gas', total: '
 const inText = (e: { id: string; name: string }) => (/^(r:)?me$/.test(e.id) ? `the ${e.name}` : e.name);
 
 /** The page of the step that is open: a country, a region, or the world. */
-export default function Countries({ data, error, selected, onSelect, region, onRegion, world, onWorldChange, onShowWorld, dark, emissions, onEmissionsReport }: Props) {
+export default function Countries({ data, error, selected, onSelect, region, onRegion, world, onWorldChange, onShowWorld, dark, light, emissions, onEmissionsReport }: Props) {
   const fuel = world.fuel;
   const [trade, setTrade] = useState<TradeFile | null>(null);
   useEffect(() => keepTrying(loadTrade, { done: setTrade, failed: (e) => console.error('Unable to load trade flows', e) }), []);
@@ -75,7 +78,7 @@ export default function Countries({ data, error, selected, onSelect, region, onR
     </div>
   );
   const flows = (scope: TradeScope) => trade && (
-    <FlowSection trade={trade} fuel={fuel} scope={scope} all={world.allFlows} onAll={(allFlows) => onWorldChange({ allFlows })} onMap={world.flows} dark={dark} onCountry={onSelect} onRegion={onRegion} />
+    <FlowSection trade={trade} fuel={fuel} scope={scope} all={world.allFlows} onAll={(allFlows) => onWorldChange({ allFlows })} onMap={world.flows} dark={dark} light={light} onCountry={onSelect} onRegion={onRegion} />
   );
 
   if (country) return (
@@ -115,7 +118,6 @@ export default function Countries({ data, error, selected, onSelect, region, onR
       <h2>{top ? `${pct(top.share)} of the ${FUEL_WORDS[fuel]} traded between regions goes from ${inText(top.from)} to ${inText(top.to)}` : 'Who produces, who buys?'}</h2>
       {fuels}
       {flows({ kind: 'world' })}
-      {trade && <RegionList trade={trade} fuel={fuel} onRegion={onRegion} />}
       <CountryRanking countries={data.countries} title="Countries" fuel={fuel} onSelect={onSelect} />
       <div className="world-card">
         <div className="kicker">On the map</div>
@@ -236,7 +238,7 @@ function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, dat
         <button className="back" onClick={onBack}>‹ {backTo}</button>
       </div>
       <div className="kicker">Country</div>
-      <h2>{country.name}</h2>
+      <h2>{(trade && shareHeadline(trade, country, fuel)) ?? country.name}</h2>
       {net != null && (
         <div className="badges">
           <span className={`badge ${net >= 0 ? 'exporter' : 'importer'}`}>

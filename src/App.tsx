@@ -656,6 +656,15 @@ export default function App() {
     [lens, countryCode, tradeRegionId],
   );
   const { fuel: tradeFuel, allFlows } = mapLayers.world;
+  /** the trade flow pointed at, and the one kept by a click: lit up on the map, in the diagram and in the list */
+  const [flowHover, setFlowHover] = useState<string | null>(null);
+  const [flowPinned, setFlowPinned] = useState<string | null>(null);
+  const pinFlow = useCallback((id: string | null) => setFlowPinned((kept) => (kept === id ? null : id)), []);
+  // it belongs to one step and fuel
+  useEffect(() => {
+    setFlowHover(null);
+    setFlowPinned(null);
+  }, [tradeScope, tradeFuel, lens]);
   // a new step of the trade view: its flows in view, whichever way it was opened – also by "back"
   const tradeStep = lens === 'energy' && mapLayers.world.flows ? scopeKey(tradeScope) : null;
   /** what is framed already: a link with a position of its own stays there */
@@ -971,6 +980,7 @@ export default function App() {
   };
   const onEscape = useRef<() => void>(() => undefined);
   onEscape.current = () => {
+    if (flowPinned) { setFlowPinned(null); return; }
     if (full && !report && !aboutOpen && !helpOpen && !menuOpen && !document.querySelector('.lightbox')) toggleFull();
   };
   useEffect(() => {
@@ -1010,6 +1020,10 @@ export default function App() {
         onPickCountry={(code) => pickCountry(code)}
         onPickTradeRegion={pickTradeRegion}
         tradeScope={tradeScope}
+        flowHover={flowHover}
+        flowPinned={flowPinned}
+        onFlowHover={setFlowHover}
+        onFlowPin={pinFlow}
         selectedCountry={lens === 'energy' ? countryCode : null}
         flyTo={flyTo}
         onHover={setHover}
@@ -1182,6 +1196,7 @@ export default function App() {
               region={tradeRegionId}
               onRegion={(id) => (id ? (leaveTradePage(), pickTradeRegion(id)) : goBack(() => pickTradeRegion(null)))}
               dark={darkMap(layers)}
+              light={{ hover: flowHover, pinned: flowPinned, onHover: setFlowHover, onPin: pinFlow }}
               world={mapLayers.world}
               onWorldChange={setWorld}
               onShowWorld={() => { if (full) closeFull(); showWorld(); }}

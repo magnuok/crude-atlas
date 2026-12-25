@@ -110,10 +110,12 @@ export interface NodeFeatureProps {
 const mtoeText = (v: number) => `${Math.round(v).toLocaleString('en')} Mtoe`;
 const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
 
-/** The flows of a step of the trade view, with an arrowhead and a figure each, and the places they run between. */
-export function buildFlowsData(trade: TradeFile, fuel: WorldFuel, wanted: TradeScope, all: boolean): { flows: GeoJSON.FeatureCollection; marks: GeoJSON.FeatureCollection; nodes: GeoJSON.FeatureCollection } {
+/** The flows of a step of the trade view – `also`: one more, by its id – with an arrowhead and a figure each, and the places they run between. */
+export function buildFlowsData(trade: TradeFile, fuel: WorldFuel, wanted: TradeScope, all: boolean, also?: string | null): { flows: GeoJSON.FeatureCollection; marks: GeoJSON.FeatureCollection; nodes: GeoJSON.FeatureCollection } {
   const scope = drawnScope(trade, fuel, wanted);
-  const arcs = shownArcs(tradeArcs(trade, fuel, scope), all);
+  const every = tradeArcs(trade, fuel, scope);
+  const main = shownArcs(every, all);
+  const arcs = also && !main.some((a) => a.id === also) ? [...main, ...every.filter((a) => a.id === also)] : main;
   const max = arcs[0]?.mtoe || 1;
   const flows: GeoJSON.Feature[] = [], marks: GeoJSON.Feature[] = [];
   const ends = new Map<string, TradeEnd>();
@@ -174,6 +176,9 @@ const hasData = (fuel: WorldFuel): ExpressionSpecification =>
 
 const hover = (a: unknown, b: unknown) => ['case', ['boolean', ['feature-state', 'hover'], false], a, b] as unknown as ExpressionSpecification;
 const selected = (a: unknown, b: unknown) => ['case', ['boolean', ['feature-state', 'selected'], false], a, b] as unknown as ExpressionSpecification;
+/** a flow lit up from the panel or the pointer, one that steps back for the kept one, or neither */
+const flowState = (lit: unknown, dim: unknown, rest: unknown) =>
+  ['case', ['any', ['boolean', ['feature-state', 'lit'], false], ['boolean', ['feature-state', 'hover'], false]], lit, ['boolean', ['feature-state', 'dim'], false], dim, rest] as unknown as ExpressionSpecification;
 const textFont = LABEL_FONT;
 
 /** Dash patterns cycled each frame to make the flow direction visible (MapLibre "animate a line" technique). */
@@ -255,7 +260,7 @@ export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecif
         type: 'line',
         source: WORLD_SOURCES.flows,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['match', ['get', 'group'], 'oil', colors.oil, colors.gas] as unknown as ExpressionSpecification, 'line-width': flowPx((px) => px), 'line-opacity': hover(1, 0.78) },
+        paint: { 'line-color': ['match', ['get', 'group'], 'oil', colors.oil, colors.gas] as unknown as ExpressionSpecification, 'line-width': flowPx((px) => px), 'line-opacity': flowState(1, 0.12, 0.78) },
       },
       {
         // moving dashes, from exporter to importer
@@ -263,7 +268,7 @@ export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecif
         type: 'line',
         source: WORLD_SOURCES.flows,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': flowPx((px) => ['min', 3, ['*', px, 0.35]]), 'line-opacity': hover(0.95, 0.6), 'line-dasharray': DASH_SEQUENCE[0] },
+        paint: { 'line-color': '#ffffff', 'line-width': flowPx((px) => ['min', 3, ['*', px, 0.35]]), 'line-opacity': flowState(0.95, 0, 0.6), 'line-dasharray': DASH_SEQUENCE[0] },
       },
       {
         // wide invisible line so thin arcs are easy to hover
@@ -293,7 +298,7 @@ export function buildWorldLayers(state: WorldLayers, dark: boolean): LayerSpecif
           'text-variable-anchor-offset': ['case', ['==', ['get', 'group'], 'gas'], ['literal', figureSides(['top', 'right', 'left', 'bottom'], 0.7)], ['>', ['get', 'w'], 0.5], ['literal', figureSides(['bottom', 'top', 'left', 'right'], 1.3)], ['literal', figureSides(['bottom', 'top', 'left', 'right'], 0.7)]] as unknown as ExpressionSpecification,
           'text-optional': true,
         },
-        paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.6 },
+        paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 1.6, 'icon-opacity': flowState(1, 0.12, 1), 'text-opacity': flowState(1, 0.12, 1) },
       },
       {
         id: 'world-nodes-circle',

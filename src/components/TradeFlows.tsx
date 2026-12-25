@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
-import { fmt, pct } from '../lib/format';
-import { TRADE_REGIONS, drawnScope, regionTotals, scopeKey, shownArcs, tradeArcs, tradeRegion, volumeText, type TradeArc, type TradeEnd, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
+import { pct } from '../lib/format';
+import { drawnScope, scopeKey, shownArcs, tradeArcs, tradeRegion, volumeText, type TradeArc, type TradeEnd, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
 import { flowColors } from '../map/world';
 import type { TradeFile, WorldFuel } from '../types';
+import { flowClass, flowProps, type FlowLight } from './flowLight';
+import TradeDiagram from './TradeDiagram';
+import TradeShares from './TradeShares';
 
 export interface TradePick {
   /** ISO3 */
@@ -22,13 +25,9 @@ function EndName({ end, scope, onCountry, onRegion }: { end: TradeEnd; scope: Tr
   );
 }
 
-interface Group { title: string; arcs: TradeArc[]; /** only the other end is named */ partner?: 'from' | 'to' }
-function groupsOf(scope: TradeScope, arcs: TradeArc[]): Group[] {
-  if (scope.kind === 'world') return [{ title: '', arcs }];
-  if (scope.kind === 'country') return [
-    { title: 'Sells to', arcs: arcs.filter((a) => a.from.id === scope.code), partner: 'to' },
-    { title: 'Buys from', arcs: arcs.filter((a) => a.to.id === scope.code), partner: 'from' },
-  ];
+/** The flows of the world or a region in groups; a country has its shares instead. */
+function groupsOf(scope: TradeScope, arcs: TradeArc[]): { title: string; arcs: TradeArc[] }[] {
+  if (scope.kind !== 'region') return [{ title: '', arcs }];
   const { id } = scope;
   return [
     { title: 'Sells to other regions', arcs: arcs.filter((a) => a.to.region !== id) },
@@ -39,8 +38,14 @@ function groupsOf(scope: TradeScope, arcs: TradeArc[]): Group[] {
 
 const TITLES: Record<TradeScope['kind'], string> = { world: 'Flows between regions', region: 'Flows', country: 'Trade' };
 
-/** The flows of a step – the ones on the map – with "Main flows / All". A country without flows of its own shows its region's. */
-export function FlowSection({ trade, fuel, scope: wanted, all, onAll, onMap, dark, ...pick }: {
+/** A region's ends smaller than this share of its trade are put together in the diagram. */
+const JOIN = 0.015;
+
+/**
+ * The flows of a step: for the world and a region as a diagram and a list, for a country as shares of what it buys and
+ * sells. "Main flows / All" is for the list and the map. A country without flows of its own shows its region's.
+ */
+export function FlowSection({ trade, fuel, scope: wanted, all, onAll, onMap, dark, light, ...pick }: {
   trade: TradeFile;
   fuel: WorldFuel;
   scope: TradeScope;
@@ -49,6 +54,8 @@ export function FlowSection({ trade, fuel, scope: wanted, all, onAll, onMap, dar
   /** the trade flows are switched on */
   onMap: boolean;
   dark: boolean;
+  /** the flow lit up here and on the map */
+  light: FlowLight;
 } & TradePick) {
   const scope = drawnScope(trade, fuel, wanted);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,6 +66,7 @@ export function FlowSection({ trade, fuel, scope: wanted, all, onAll, onMap, dar
   const max = arcs[0].mtoe;
   const colors = flowColors(dark);
   const title = scopeKey(scope) !== scopeKey(wanted) && scope.kind === 'region' ? `Flows of ${tradeRegion(scope.id).name}` : TITLES[scope.kind];
+  const name = (end: TradeEnd) => <EndName end={end} scope={scope} {...pick} />;
   return (
     <section className="trade-flows">
       <div className="trade-head">
@@ -71,50 +79,33 @@ export function FlowSection({ trade, fuel, scope: wanted, all, onAll, onMap, dar
         )}
       </div>
       <p className="small muted trade-basis">
-        {shown.length < arcs.length ? `The ${shown.length} largest of ${arcs.length}, ${pct(share)} of the volume` : `${arcs.length} ${arcs.length === 1 ? 'flow' : 'flows'}`}
-        {onMap ? ' – as on the map.' : '. Trade flows are off on the map.'}
+        {shown.length === arcs.length ? `${arcs.length} ${arcs.length === 1 ? 'flow' : 'flows'}${onMap ? ' – as on the map.' : '. Trade flows are off on the map.'}`
+          : scope.kind === 'country' && !onMap ? `${arcs.length} flows. Trade flows are off on the map.`
+          : `${onMap ? 'On the map: t' : 'T'}he ${shown.length} largest of ${arcs.length}, ${pct(share)} of the volume.${onMap ? '' : ' Trade flows are off on the map.'}`}
       </p>
-      {groupsOf(scope, shown).filter((g) => g.arcs.length).map((g) => (
-        <div key={g.title}>
-          {g.title && <h4 className="trade-group">{g.title}</h4>}
-          <ol className="country-rank">
-            {g.arcs.map((a) => (
-              <li key={a.id} className="trade-row">
-                <span className="trade-ends">
-                  {g.partner ? <EndName end={a[g.partner]} scope={scope} {...pick} /> : <><EndName end={a.from} scope={scope} {...pick} /> → <EndName end={a.to} scope={scope} {...pick} /></>}
-                </span>
-                <span className="trade-volume">{volumeText(a)} <span className="muted">{a.group}</span></span>
-                <i className="country-bar"><i style={{ width: `${(a.mtoe / max) * 100}%`, background: colors[a.group] }} /></i>
-              </li>
+      {scope.kind === 'country' ? (
+        <TradeShares trade={trade} code={scope.code} fuel={fuel} flows={arcs.length} all={all} colors={colors} light={light} name={name} />
+      ) : (
+        <div className="trade-view">
+          <TradeDiagram arcs={arcs} join={scope.kind === 'world' ? 0 : JOIN} height={scope.kind === 'world' ? 400 : 460} colors={colors} light={light} name={name} />
+          <div className="trade-list">
+            {groupsOf(scope, shown).filter((g) => g.arcs.length).map((g) => (
+              <div key={g.title}>
+                {g.title && <h4 className="trade-group">{g.title}</h4>}
+                <ol className="country-rank">
+                  {g.arcs.map((a) => (
+                    <li key={a.id} {...flowProps(light, a.id)} className={`trade-row${flowClass(light, a.id)}`}>
+                      <span className="trade-ends">{name(a.from)} → {name(a.to)}</span>
+                      <button type="button" className="flow-keep" aria-pressed={light.pinned === a.id}>{volumeText(a)} <span className="muted">{a.group}</span></button>
+                      <i className="country-bar"><i style={{ width: `${(a.mtoe / max) * 100}%`, background: colors[a.group] }} /></i>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             ))}
-          </ol>
+          </div>
         </div>
-      ))}
+      )}
     </section>
-  );
-}
-
-/** The regions with what they trade with the others: the way in by keyboard and on a phone. */
-export function RegionList({ trade, fuel, onRegion }: { trade: TradeFile; fuel: WorldFuel; onRegion: (id: TradeRegionId) => void }) {
-  const totals = regionTotals(trade, fuel);
-  const rows = TRADE_REGIONS.map((r) => ({ ...r, ...totals.get(r.id)! })).sort((a, b) => b.out + b.in - a.out - a.in);
-  const max = Math.max(...rows.flatMap((r) => [r.out, r.in]), 1);
-  return (
-    <>
-      <div className="kicker flow-title">Regions</div>
-      <div className="country-heading regions"><span>Region</span><span>Sells to others</span><span>Buys from others</span></div>
-      <ol className="country-rank">
-        {rows.map((r) => (
-          <li key={r.id}>
-            <button className="country-row regions" onClick={() => onRegion(r.id)}>
-              <span className="country-name" title={r.name}>{r.name}</span>
-              <span className="country-value"><i className="country-bar"><i style={{ width: `${(r.out / max) * 100}%` }} /></i><b>{fmt(r.out, 0)}</b></span>
-              <span className="country-value"><i className="country-bar consumption"><i style={{ width: `${(r.in / max) * 100}%` }} /></i><b>{fmt(r.in, 0)}</b></span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <p className="small muted right">Mtoe a year</p>
-    </>
   );
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ISO3 } from '../shared/iso3166.mjs';
 import {
-  MAIN_FLOWS, TRADE_REGIONS, arcLine, arcMark, arcsBox, drawnScope, flowParts, onlyLng, regionOf, regionTotals, scopeKey, shareHeadline, shares, shownArcs, toMtoe, topPair, tradeArcs, unlisted, volumeText,
+  MAIN_FLOWS, TRADE_REGIONS, arcLine, arcMark, arcText, arcsBox, drawnScope, flowParts, onlyLng, regionOf, regionTotals, scopeKey, shareHeadline, shares, shownArcs, toMtoe, topPair, tradeArcs, unlisted, volumeText,
 } from '../src/lib/tradeCore.ts';
 
 const node = (id, name, lon, lat, code) => ({ id, name, lon, lat, ...(code ? { code } : { aggregate: true }) });
@@ -55,6 +55,8 @@ test('country: its own flows only, crude and products of a partner together', ()
   assert.deepEqual(ids(arcs), ['SAU>CHN oil', 'QAT>CHN gas', 'USA>CHN oil', 'QAT>CHN oil']);
   assert.equal(arcs[0].value, 85);
   assert.equal(flowParts(arcs[0]), '80 Mt crude oil · 5 Mt oil products');
+  assert.equal(arcText(arcs[0]), '85 Mt oil: 80 Mt crude oil · 5 Mt oil products');
+  assert.equal(arcText(arcs[1]), '20 bcm LNG');
 });
 
 test('every step adds up to the same trade', () => {

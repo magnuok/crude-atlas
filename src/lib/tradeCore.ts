@@ -220,6 +220,9 @@ export function flowParts(arc: TradeArc): string {
   return [...sums].sort((x, y) => y[1] - x[1]).map(([fuel, value]) => `${volumeText({ value, unit: arc.unit })} ${FLOW_LABELS[fuel]}`).join(' · ');
 }
 
+/** "966 Mt oil: 816 Mt crude oil · 151 Mt oil products", or only "100 bcm LNG" when it is all of one kind. */
+export const arcText = (arc: TradeArc): string => (new Set(arc.parts.map((f) => f.fuel)).size > 1 ? `${volumeText(arc)} ${arc.group}: ${flowParts(arc)}` : flowParts(arc));
+
 // --- lines on the map ------------------------------------------------------------------------------------------------
 
 type Point = { lon: number; lat: number };
