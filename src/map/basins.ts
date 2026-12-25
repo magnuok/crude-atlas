@@ -28,8 +28,8 @@ export interface BasinsFile {
 export const BASIN_SOURCE = 'basins';
 export const BASIN_UNTIL = 4;
 export const BASIN_LAYER_IDS = ['basins-circle', 'basins-label'];
-/** layers that wait until the basins hand over: platform & plant icons, and the tankers */
-export const DETAIL_LAYERS = ['facilities-icon', 'downstream-icon', 'subsea-icon'];
+/** layers that wait until the basins hand over: platform & plant icons with their rings, and the tankers */
+export const DETAIL_LAYERS = ['facilities-icon', 'downstream-icon', 'subsea-icon', 'facilities-halo', 'downstream-halo', 'subsea-halo'];
 
 export interface BasinFeatureProps {
   id: string;

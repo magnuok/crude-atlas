@@ -31,6 +31,8 @@ interface Props {
   onPick: (id: string) => void;
   onPickCompany: (id: string) => void;
   onClose: () => void;
+  /** back to the object on the map; undefined when its position is not known */
+  onShow?: () => void;
   /** emissions per country, for the fact box of a Climate TRACE basin */
   emissions?: CountryEmissionsFile | null | 'missing';
   /** ☆ in the head (Mine) */
@@ -51,7 +53,7 @@ const KIND_LABEL: Record<string, string> = {
   storage: 'CO₂ storage',
 };
 
-export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, backLabel = 'Overview', star, wide = false, emissions }: Props) {
+export default function FeatureDetail({ props: p, region, index, onPick, onPickCompany, onClose, onShow, backLabel = 'Overview', star, wide = false, emissions }: Props) {
   const color =
     p.kind === 'facility'
       ? FACILITY_COLORS[String(p.category)] ?? FACILITY_COLORS.other
@@ -82,6 +84,7 @@ export default function FeatureDetail({ props: p, region, index, onPick, onPickC
         )}
         {KIND_LABEL[p.kind]}
         {p.country ? ` · ${p.country}` : ''}
+        {onShow && <button className="link-btn small kicker-show" onClick={onShow}>Show on map</button>}
       </div>
       <h2>{p.kind === 'storage' ? storageTitle(p) : niceName(p.name)}</h2>
       <div className="badges">

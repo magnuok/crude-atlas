@@ -61,6 +61,7 @@ a:hover { text-decoration: underline; }
 .small { font-size: 12px; }
 .right { text-align: right; }
 .kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.kicker .kicker-show { margin-left: auto; padding: 0; text-transform: none; letter-spacing: 0; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .sep { height: 1px; background: var(--border); margin: 12px 0; }
 
@@ -590,6 +591,13 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .user-dot.stale { background: #8a8a8a; }
 .user-dot.stale::after { animation: none; opacity: 0; }
 @keyframes user-pulse { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+/* the selected object, when it is too small to see or not drawn (map/selectionMarker.ts): white between dark lines reads on any map */
+.sel-marker { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 3px solid #fff; background: transparent; box-shadow: 0 0 0 1.5px var(--brand-ink), inset 0 0 0 1.5px var(--brand-ink), 0 1px 5px rgba(0,0,0,.4); cursor: pointer; font: inherit; z-index: 1; }
+/* room for a finger; a mouse still reaches what lies beside the ring */
+@media (pointer: coarse) { .sel-marker::before { content: ''; position: absolute; inset: -12px; border-radius: 50%; } }
+.sel-name { position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 6px; background: var(--panel-solid); color: var(--text); border: 1px solid var(--border); box-shadow: 0 1px 5px rgba(0,0,0,.3); font-size: 12px; font-weight: 600; line-height: 1.4; }
+.sel-marker:hover .sel-name { text-decoration: underline; }
+.sel-marker:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .maplibregl-ctrl button.locate-btn .ico { display: block; width: 18px; height: 18px; margin: auto; border: 2px solid currentColor; border-radius: 50%; position: relative; color: var(--text); }
 .maplibregl-ctrl button.locate-btn .ico::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: currentColor; }
 .maplibregl-ctrl button.locate-btn.on .ico { color: #2f7de1; }
