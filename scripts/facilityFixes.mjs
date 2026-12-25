@@ -7,15 +7,22 @@
  *   scale      the capacity is in the wrong unit: multiplied by `factor`
  *   duplicate  the same plant listed again under another name (the one kept is `of`): left out
  *   closed     no longer runs: inactive, phase "CLOSED <year>"
- *   open       runs, though OGIM says it does not
+ *   open       runs, though OGIM says it does not; with `type` and `startup` where those are wrong too
+ *   type       is what `type` says: an LNG import or export terminal
  *   move       is at `at` [longitude, latitude], and is called `name`
  *   country    the plant is in `country`
  *   remove     not what the category says (e.g. a petrochemical plant listed as a refinery): left out
  *
+ * The capacity of LNG plants, which OGIM often gives for one train, is in scripts/lngCapacity.mjs.
+ *
  * US petroleum terminals (from US registers) give their tank storage in barrels, which OGIM files as bbl/d:
  * shown as storage, and not ranked as a flow (storageTerminal).
  */
+import { withLngCapacity } from './lngCapacity.mjs';
+
 const BBL_PER_M3 = 6.2898;
+const LNG_EXPORT = 'LNG export (liquefaction)'; // as scripts/fetch-ogim.mjs
+const LNG_IMPORT = 'LNG import (regasification)';
 
 export const FACILITY_FIXES = [
   {
@@ -68,6 +75,20 @@ export const FACILITY_FIXES = [
   // LNG plants: in use, or elsewhere
   { ids: ['ogim-123529'], fix: 'open', why: 'Darwin LNG stood still after Bayu-Undan ran out, and has shipped LNG from the Barossa field since January 2026; OGIM lists it as inactive' },
   { ids: ['ogim-123729'], fix: 'open', why: 'Three of Atlantic LNG’s four trains run; only Train 1 has stood still, since the end of 2020. OGIM lists the plant as inactive' },
+  { ids: ['ogim-123474'], fix: 'open', why: 'Bontang LNG runs on two of its trains, with a third in reserve, and plans to restart more; OGIM lists it as abandoned' },
+  { ids: ['ogim-123416'], fix: 'open', why: 'The Arzew and Bethioua plants ship LNG; only the oldest, GL4Z, closed in 2010. OGIM lists them all as abandoned' },
+  { ids: ['ogim-123430'], fix: 'open', why: 'Skikda ships LNG from the train that opened in 2013; OGIM lists the older plant, as abandoned' },
+  { ids: ['ogim-123775'], fix: 'open', startup: '2025-01-01', why: 'Greater Tortue Ahmeyim has shipped LNG since 2025; OGIM lists it as under construction' },
+  { ids: ['ogim-123886'], fix: 'open', startup: '2025-01-01', why: 'The Nguya floating plant started in December 2025 and shipped its first cargo in February 2026; OGIM lists it as under construction' },
+  { ids: ['ogim-123550'], fix: 'open', startup: '2025-01-01', why: 'LNG Canada has shipped LNG since 2025, and its second train started in November that year; OGIM lists it as under construction' },
+  { ids: ['ogim-123689'], fix: 'open', why: 'Arctic LNG 2 has delivered LNG to China since August 2025; OGIM lists it as inactive' },
+  { ids: ['ogim-123826'], fix: 'open', startup: '2026-01-01', why: 'Energía Costa Azul shipped its first LNG in July 2026; OGIM lists it as under construction' },
+  { ids: ['ogim-123397'], fix: 'open', startup: '2026-01-01', why: 'Golden Pass shipped its first LNG in April 2026, from the first of three trains; the capacity is that train’s. OGIM lists it as under construction' },
+  { ids: ['ogim-123415'], fix: 'open', why: 'Plaquemines has shipped LNG since December 2024; OGIM lists it as under construction' },
+  { ids: ['ogim-123364'], fix: 'open', type: LNG_EXPORT, startup: '2019-01-01', why: 'Cameron LNG has exported LNG since 2019; OGIM lists the import terminal it was before, as inactive' },
+  { ids: ['ogim-123380'], fix: 'open', type: LNG_EXPORT, startup: '2019-01-01', why: 'Elba Island has exported LNG since 2019; OGIM lists the import terminal it was before, as abandoned' },
+  { ids: ['ogim-123438'], fix: 'closed', year: 2026, why: 'The floating plant Hilli Episeyo loaded its last cargo in July 2026 and has left Cameroon for Argentina' },
+  { ids: ['ogim-123838'], fix: 'type', type: LNG_IMPORT, why: 'The ship turns LNG back into gas for Kaliningrad; OGIM lists it as an export plant' },
   // the position is Wikidata's (Q30972428); the satellite's flares at the plant lie within a kilometre
   { ids: ['ogim-123535'], fix: 'move', at: [130.9225, -12.5215], name: 'Ichthys LNG Terminal', why: 'The plant is on land at Bladin Point near Darwin; OGIM places it at Broome and calls it a floating plant' },
   // wrong country, wrong kind
@@ -87,8 +108,15 @@ function storageTerminal(p) {
   return { ...p, capacity: `${fmtInt(n)} bbl storage`, fixNote: 'The US registers give a terminal’s tank storage in barrels; OGIM lists it as barrels a day.' };
 }
 
+const typed = (type) => (type ? { type, processing: type === LNG_EXPORT } : {});
+
 /** The facility as it should be shown, or null when it should be left out. */
 export function fixFacility(p) {
+  const fixed = corrected(p);
+  return fixed && withLngCapacity(fixed);
+}
+
+function corrected(p) {
   const f = BY_ID.get(p.id);
   if (!f) return storageTerminal(p);
   switch (f.fix) {
@@ -98,7 +126,9 @@ export function fixFacility(p) {
     case 'closed':
       return { ...p, active: false, phase: `CLOSED ${f.year}`, fixNote: `${f.why}.` };
     case 'open':
-      return { ...p, active: true, phase: 'OPERATIONAL', fixNote: `${f.why}.` };
+      return { ...p, active: true, phase: 'OPERATIONAL', startup: f.startup ?? p.startup, ...typed(f.type), fixNote: `${f.why}.` };
+    case 'type':
+      return { ...p, ...typed(f.type), fixNote: `${f.why}.` };
     case 'move':
       return { ...p, name: f.name ?? p.name, fixNote: `${f.why}.` };
     case 'country':
