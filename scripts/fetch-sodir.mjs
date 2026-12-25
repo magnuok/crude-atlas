@@ -212,7 +212,7 @@ export async function build() {
         belongsTo: p.fclBelongsToName,
         belongsToKind: p.fclBelongsToKind,
         belongsToNpdid: p.fclNpdidBelongsTo,
-        fedBy: feeds.get(`no-facility-${p.fclNpdidFacility}`),
+        fedBy: feeds.get(`no-facility-${p.fclNpdidFacility}`), // scripts/plantFields.mjs adds the other sources
         operator: p.fclCurrentOperatorName,
         waterDepth: p.fclWaterDepth,
         startup: iso(p.fclStartupDate),

@@ -311,13 +311,15 @@ function ReportedReserves({ r }: { r: NonNullable<FieldDetail['reportedReserves'
 function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: string; index: Props['index']; onPick: Props['onPick'] }) {
   const from = productionField(p, region);
   const parent = from ? (index.get(from.id)?.properties as BaseProps | undefined) : undefined;
+  // most fields outside the registers have one year's total: that is a line in the list of fields, not a graph
+  const graph = !!parent && !(from?.plant && !(Number(parent.oe12) > 0 && !parent.prodYear));
   const runs = p.runs as Runs | undefined;
   const [d, setD] = useState<FieldDetail | null>(null);
   useEffect(() => {
     setD(null);
     const id = parent?.npdid;
-    if (id) return keepTrying(() => loadFieldDetail(region, id), { done: setD });
-  }, [parent?.npdid, region]);
+    if (graph && id) return keepTrying(() => loadFieldDetail(region, id), { done: setD });
+  }, [graph, parent?.npdid, region]);
 
   return (
     <>
@@ -342,18 +344,19 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
         ]}
       />
       {p.fixNote ? <p className="muted small">Corrected by Crude Atlas: {String(p.fixNote)}</p> : null}
-      {parent ? (
+      {graph && parent ? (
         <>
           <h3>
             Field production: <button type="button" className="row-btn link" onClick={() => onPick(parent.id)}>{parent.name}</button>
           </h3>
           {d ? <ProductionChart series={d.production} height={160} /> : <Skeleton h={160} />}
           <p className="muted small">
-            {from?.plant ? `Production is reported per field, not per plant. This plant processes everything ${niceName(parent.name)} produces.` : 'Production is reported per field, not per facility.'}
+            {from?.plant ? `Production is reported per field, not per plant. All of ${niceName(parent.name)}’s gas is processed here.` : 'Production is reported per field, not per facility.'}
           </p>
         </>
       ) : null}
-      {Array.isArray(p.fedBy) && <FedBy key={p.id} ids={p.fedBy as string[]} index={index} onPick={onPick} />}
+      {Array.isArray(p.fedBy) && !(graph && from?.plant) && <FedBy key={p.id} p={p} index={index} onPick={onPick} />}
+      {Array.isArray(p.fedFrom) && <FedFrom from={p.fedFrom as FeedSource[]} />}
       {runs && <RefineryRuns runs={runs} />}
       {Array.isArray(p.pipes) && <Pipelines key={`${p.id}-pipes`} ids={p.pipes as string[]} index={index} onPick={onPick} />}
       {/* what it emits comes after what it produces */}
@@ -368,25 +371,43 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
   );
 }
 
-/** The fields whose oil or gas a plant takes in, largest first (scripts/plantFeeds.mjs). */
-function FedBy({ ids, index, onPick }: { ids: string[]; index: Props['index']; onPick: Props['onPick'] }) {
+type FeedSource = { label: string; url: string };
+
+/** Who says which fields feed a plant */
+function FedFrom({ from }: { from: FeedSource[] }) {
+  if (!from.length) return null;
+  return (
+    <p className="muted small">
+      Fields according to {from.map((s, i) => <span key={s.url}>{i ? ', ' : ''}<a href={s.url} target="_blank" rel="noreferrer">{s.label}</a></span>)}.
+    </p>
+  );
+}
+
+/** The fields whose oil or gas a plant takes in, largest first (scripts/plantFields.mjs). */
+function FedBy({ p, index, onPick }: { p: BaseProps; index: Props['index']; onPick: Props['onPick'] }) {
   const [all, setAll] = useState(false);
-  const fields = ids.map((id) => index.get(id)?.properties as BaseProps | undefined).filter((f): f is BaseProps => !!f);
+  const fields = (p.fedBy as string[]).map((id) => index.get(id)?.properties as BaseProps | undefined).filter((f): f is BaseProps => !!f);
+  const some = fields.some((f) => Number(f.oe12) > 0), dated = fields.some((f) => Number(f.oe12) > 0 && f.prodYear);
   if (!fields.length) return null;
   return (
     <>
-      <h3>Fields that send oil or gas here <span className="muted small">({fields.length})</span></h3>
+      <h3>{fields.length === 1 ? 'Field that sends oil or gas here' : <>Fields that send oil or gas here <span className="muted small">({fields.length})</span></>}</h3>
       <ul className="links unbounded">
         {fields.slice(0, all ? undefined : FACILITIES_SHOWN).map((f) => (
           <li key={f.id} onClick={() => onPick(f.id)}>
-            <RowButton>{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {fmt(msm3ToKboed(Number(f.oe12), 365), 1)} kboe/d</span> : null}</RowButton>
+            <RowButton>{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {fmt(msm3ToKboed(Number(f.oe12), 365), 1)} kboe/d{f.prodYear ? ` in ${f.prodYear}` : ''}</span> : null}</RowButton>
           </li>
         ))}
       </ul>
       {fields.length > FACILITIES_SHOWN && (
         <button className="link-btn show-all" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${fields.length}`}</button>
       )}
-      <p className="muted small">Production is reported per field, not per plant. The figures are all that each field produced in the last 12 months; some of it can go elsewhere.</p>
+      <p className="muted small">
+        {p.fedWhole ? `All of ${niceName(fields[0].name)}’s gas is processed here.` : null}
+        {some && !p.fedWhole ? `Production is reported per field, not per plant. The figures are all that each field produced in ${dated ? 'the latest year known' : 'the last 12 months'}; some of it can go elsewhere.` : null}
+        {some ? null : ' No production figure found.'}
+        {p.fedNote ? ` ${String(p.fedNote)}` : null}
+      </p>
     </>
   );
 }

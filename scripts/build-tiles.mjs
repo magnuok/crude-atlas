@@ -43,6 +43,7 @@ import { niceName, sameName } from '../shared/names.ts';
 import { isMain, makeLog } from './lib.mjs';
 import { latestTotals } from '../shared/emissionsCore.ts';
 import { capacityOf, isRefinery, matchRefineries } from './refineryRuns.mjs';
+import { plantFields } from './plantFields.mjs';
 import { plantPipelines } from './plantPipelines.mjs';
 import { SITE_SOURCE, co2ByObject, co2Text, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
 import { storageAlso, storagePoint } from '../shared/storageCore.ts';
@@ -356,12 +357,13 @@ async function emissionLayers(layerSources, regions) {
 
 /**
  * What a refinery, terminal or gas plant does, for its fact box: the crude a refinery runs, with its emissions
- * (scripts/refineryRuns.mjs), and the pipelines that start or end there (scripts/plantPipelines.mjs).
+ * (scripts/refineryRuns.mjs), the fields that feed it (scripts/plantFields.mjs) and the pipelines that start or end
+ * there (scripts/plantPipelines.mjs).
  */
 async function plantFacts(layerSources, regions) {
   const readFeatures = async (...file) => (existsSync(path.join(DATA, ...file)) ? (await readJson(path.join(DATA, ...file))).features : []);
   const from = (target) => layerSources.filter((s) => s.target === target).map((s) => s.outputs[0]);
-  const plants = [], estimates = [], pipelines = [];
+  const plants = [], fields = [], estimates = [], pipelines = [];
   for (const region of regions) {
     const lists = await Promise.all([region, ...from('facilities')].map((dir) => (dir === region ? readFeatures(region, 'facilities.geojson') : readFeatures(dir, `${region}.geojson`))));
     for (const f of lists.flat()) {
@@ -375,6 +377,7 @@ async function plantFacts(layerSources, regions) {
         if (p.runs) estimates.push({ ...p, id: String(p.sourceId), feature: p.id, cap: p.runsCap, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
       }
     }
+    fields.push(...(await readFeatures(region, 'fields.geojson')).map(({ properties: p }) => ({ id: p.id, name: p.name, country: p.country, region, operator: p.operator, status: p.status, oe12: p.oe12 })));
     // the Gulf's are thousands of short pieces between platforms
     if (region !== 'gom') pipelines.push(...(await readFeatures(region, 'pipelines.geojson')).map((f) => ({ id: f.properties.id, medium: f.properties.medium, phase: f.properties.phase, geometry: f.geometry })));
   }
@@ -383,7 +386,7 @@ async function plantFacts(layerSources, regions) {
     const e = byId.get(est);
     return [id, { name: e.name, from: e.from, kbd: e.runs, cap: capacityOf(e.runsCap, e.runs), ghg: { id: e.feature, mt: e.latest, year: e.from + e.vols.length - 1 } }];
   }));
-  return { runs, pipes: plantPipelines(plants, pipelines) };
+  return { runs, pipes: plantPipelines(plants, pipelines), ...plantFields({ plants, fields }) };
 }
 const PLANTS = new Set(['refinery', 'terminal', 'gasplant', 'lng', 'onshore']);
 
@@ -420,8 +423,9 @@ export async function build({ ifMissing = false } = {}) {
   const browse = [];
   const companies = new Map();
   const { emissionsOf, aliasesOf, goneOf, co2Of } = await emissionLayers(layerSources, regions);
-  const { runs, pipes } = await plantFacts(layerSources, regions);
-  log(`${runs.size} refineries with crude runs, ${pipes.size} plants and terminals with pipelines`);
+  const { runs, pipes, fedBy, problems: feedProblems } = await plantFacts(layerSources, regions);
+  log(`${runs.size} refineries with crude runs, ${pipes.size} plants and terminals with pipelines, ${fedBy.size} with the fields that feed them`);
+  for (const p of feedProblems) log(`WARNING fields of a plant: ${p}`);
   for (const region of regions) {
     const lookup = { main: [], wells: [] };
     const countryOfField = new Map();
@@ -469,6 +473,9 @@ export async function build({ ifMissing = false } = {}) {
         if (layer === 'facilities') {
           if (runs.has(p.id)) p.runs = runs.get(p.id);
           if (pipes.has(p.id)) p.pipes = pipes.get(p.id);
+          const fed = fedBy.get(p.id);
+          delete p.fedBy; // what a register says is in there, less the fields that have stopped
+          if (fed) Object.assign(p, { fedBy: fed.ids, fedFrom: fed.from, fedWhole: fed.whole || undefined, fedNote: fed.note ?? undefined });
         }
         const props = {};
         for (const [k, v] of Object.entries(p)) if (v != null && TILE_PROPS.has(k)) props[k] = tileValue(v);
@@ -686,6 +693,8 @@ export async function build({ ifMissing = false } = {}) {
     generatedAt: new Date().toISOString(),
     regions,
     layerSources: layerSources.map((s) => s.id),
+    // what the lists of a plant's fields name but the data does not have: scripts/check-data.mjs reports it
+    feedProblems,
     archives,
     lookupBytes,
     counts,
