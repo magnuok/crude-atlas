@@ -42,6 +42,8 @@ import { groupOf } from '../shared/companyGroups.ts';
 import { niceName, sameName } from '../shared/names.ts';
 import { isMain, makeLog } from './lib.mjs';
 import { latestTotals } from '../shared/emissionsCore.ts';
+import { capacityOf, isRefinery, matchRefineries } from './refineryRuns.mjs';
+import { plantPipelines } from './plantPipelines.mjs';
 import { SITE_SOURCE, co2ByObject, co2Text, lastFigure, mergeEmissions, onTheMap } from '../shared/siteEmissionsCore.ts';
 import { storageAlso, storagePoint } from '../shared/storageCore.ts';
 
@@ -352,6 +354,39 @@ async function emissionLayers(layerSources, regions) {
   return { emissionsOf, aliasesOf, goneOf, co2Of: co2ByObject(sites, facilities) };
 }
 
+/**
+ * What a refinery, terminal or gas plant does, for its fact box: the crude a refinery runs, with its emissions
+ * (scripts/refineryRuns.mjs), and the pipelines that start or end there (scripts/plantPipelines.mjs).
+ */
+async function plantFacts(layerSources, regions) {
+  const readFeatures = async (...file) => (existsSync(path.join(DATA, ...file)) ? (await readJson(path.join(DATA, ...file))).features : []);
+  const from = (target) => layerSources.filter((s) => s.target === target).map((s) => s.outputs[0]);
+  const plants = [], estimates = [], pipelines = [];
+  for (const region of regions) {
+    const lists = await Promise.all([region, ...from('facilities')].map((dir) => (dir === region ? readFeatures(region, 'facilities.geojson') : readFeatures(dir, `${region}.geojson`))));
+    for (const f of lists.flat()) {
+      if (!PLANTS.has(f.properties.category) || f.geometry?.type !== 'Point') continue;
+      const p = fixFacility(f.properties);
+      if (p && p.active !== false) plants.push({ ...p, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
+    }
+    for (const dir of from('emissions')) {
+      for (const f of await readFeatures(dir, `${region}.geojson`)) {
+        const p = f.properties;
+        if (p.runs) estimates.push({ ...p, id: String(p.sourceId), feature: p.id, cap: p.runsCap, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
+      }
+    }
+    // the Gulf's are thousands of short pieces between platforms
+    if (region !== 'gom') pipelines.push(...(await readFeatures(region, 'pipelines.geojson')).map((f) => ({ id: f.properties.id, medium: f.properties.medium, phase: f.properties.phase, geometry: f.geometry })));
+  }
+  const byId = new Map(estimates.map((e) => [e.id, e]));
+  const runs = new Map([...matchRefineries(plants.filter(isRefinery), estimates)].map(([id, est]) => {
+    const e = byId.get(est);
+    return [id, { name: e.name, from: e.from, kbd: e.runs, cap: capacityOf(e.runsCap, e.runs), ghg: { id: e.feature, mt: e.latest, year: e.from + e.vols.length - 1 } }];
+  }));
+  return { runs, pipes: plantPipelines(plants, pipelines) };
+}
+const PLANTS = new Set(['refinery', 'terminal', 'gasplant', 'lng', 'onshore']);
+
 export async function build({ ifMissing = false } = {}) {
   // without snapshots here the app reads the published data (vite.config.ts)
   if (ifMissing && (existsSync(path.join(OUT, 'index.json')) || !existsSync(path.join(DATA, 'manifest.json')))) return;
@@ -385,6 +420,8 @@ export async function build({ ifMissing = false } = {}) {
   const browse = [];
   const companies = new Map();
   const { emissionsOf, aliasesOf, goneOf, co2Of } = await emissionLayers(layerSources, regions);
+  const { runs, pipes } = await plantFacts(layerSources, regions);
+  log(`${runs.size} refineries with crude runs, ${pipes.size} plants and terminals with pipelines`);
   for (const region of regions) {
     const lookup = { main: [], wells: [] };
     const countryOfField = new Map();
@@ -429,6 +466,10 @@ export async function build({ ifMissing = false } = {}) {
         }
         // CO₂ reported for a field, platform or plant: in its fact box
         if ((layer === 'fields' || layer === 'facilities') && co2Of.has(p.id)) p.co2 = co2Of.get(p.id);
+        if (layer === 'facilities') {
+          if (runs.has(p.id)) p.runs = runs.get(p.id);
+          if (pipes.has(p.id)) p.pipes = pipes.get(p.id);
+        }
         const props = {};
         for (const [k, v] of Object.entries(p)) if (v != null && TILE_PROPS.has(k)) props[k] = tileValue(v);
         // company focus (src/map/layers.ts): the operator's group, and for facilities the field they serve

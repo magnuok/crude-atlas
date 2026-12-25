@@ -25,7 +25,7 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Production | FactPages CSV `field_production_monthly` (oil, gas, NGL, condensate, o.e., produced water – **monthly per field**, from 1971) |
 | Other | Reserves (7113), licensees (7108), operators (7110), field descriptions (7102), images (7106), expected investments (7107) |
 | Licence | Norwegian Licence for Open Government Data (NLOD 2.0) – attribution "Sodir" |
-| Plants on land | Kårstø, Kollsnes and Nyhamna list the producing fields that send them oil or gas, read from the *Transport* text of each field (`scripts/plantFeeds.mjs`). No source found for how much each plant takes in per field. Melkøya shows Snøhvit's production (`shared/facilityField.ts`) |
+| Plants on land | Kårstø, Kollsnes, Nyhamna, Sture and Mongstad list the producing fields that send them oil or gas, read from the *Transport* text of each field (`scripts/plantFeeds.mjs`). No source found for how much each plant takes in per field. Melkøya shows Snøhvit's production (`shared/facilityField.ts`) |
 | Script | `scripts/fetch-sodir.mjs` → `public/data/no/` |
 | Update | Production monthly (~2-month lag). Re-run `npm run fetch:no` |
 
@@ -262,9 +262,15 @@ production. NLOG's `release_annual_report.zip` has monthly production per well a
 | | |
 |---|---|
 | Data | [Climate TRACE](https://climatetrace.org/) API v7 (`https://api.climatetrace.org/v7/sources?subsectors=…&year=…&gas=…`, no key), CC BY 4.0. Subsectors `oil-and-gas-refining` (one source per refinery, ~730), `oil-and-gas-production` and `oil-and-gas-transport` (one source per country × basin × resource type, ~730 each – modelled basin totals placed at the basin centre, not single fields; Climate TRACE rates their confidence *low*) |
-| Layer `emissions` | CO₂e (100-year GWP) per year from 2021 to the last full year, plus methane for that year. Production + transport of a basin are merged into one point; sources under 10 kt in every year are dropped (1 220 kept: 695 refineries, 525 basins; 5.2 Gt CO₂e in 2025) → `extra/emissions/<region>.geojson`, map layer *Greenhouse-gas emissions*. Activity, capacity and emission factors are "license restricted" in the API and not used |
+| Layer `emissions` | CO₂e (100-year GWP) per year from 2021 to the last full year, plus methane for that year. Production + transport of a basin are merged into one point; sources under 10 kt in every year are dropped (1 220 kept: 695 refineries, 525 basins; 5.2 Gt CO₂e in 2025) → `extra/emissions/<region>.geojson`, map layer *Greenhouse-gas emissions*. Activity, capacity and emission factors of production and transport are marked "license restricted" in the API and not used; those of refineries are not marked |
+| Crude processed | Each refinery's `activity` (barrels a year) and `capacity`, read only when their unit is barrels: a figure that becomes restricted has no unit and is left out. Mostly the country's utilisation × the refinery's capacity, so an estimate, and shown as one. The two lists share no id: `scripts/refineryRuns.mjs` pairs them with OGIM's refineries by distance, name and capacity, with a list by hand; 419 have a pair, unclear ones get nothing |
 | Names | `Norway_Northern North Sea_Conventional shelf`, but in the USA `Williston Light Oil ND (Bakken)`: `basinName` reads both, and shows a name it cannot read as it is |
 | Script | `scripts/fetch-climatetrace.mjs` (registry id `emissions`) |
+
+### ✅ Pipelines at plants and terminals (derived)
+Refineries, terminals, gas plants and LNG plants list the pipelines in use whose line ends within 2 km (`scripts/plantPipelines.mjs`,
+when the tiles are built): oil lines at refineries and terminals, gas lines at gas and LNG plants, each at the nearest one only. About
+920 places. It follows from the map, not from a register, and the fact box says so.
 
 ### ✅ CO₂ per site – EU emissions trading register, UK inventory (supplementary layer)
 | | |

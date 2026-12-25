@@ -342,7 +342,9 @@ scripts/gem*.mjs          its parts: gemFeeds (downloads), gemText (names, owner
                           in place of GEM's estimates), gemFields (added fields, sub-units), gemInfrastructure (pipelines, platforms)
 scripts/gem-regions.mjs   country lists of the GEM regions (ids match src/config/regions.ts)
 scripts/gemPlaces.mjs     hand-kept: fields GEM puts in the wrong place (Jilin), with where they are instead
-scripts/plantFeeds.mjs    which fields send oil or gas to Kårstø, Kollsnes and Nyhamna, from Sodir's field descriptions
+scripts/plantFeeds.mjs    which fields send oil or gas to Kårstø, Kollsnes, Nyhamna, Sture and Mongstad, from Sodir's field descriptions
+scripts/refineryRuns.mjs  crude processed per refinery (Climate TRACE's estimate), paired with the atlas's refineries
+scripts/plantPipelines.mjs  which pipelines start or end at a refinery, terminal, gas plant or LNG plant
 scripts/fetch-countries.mjs OWID/Energy Institute/EIA → annual country production & consumption
 scripts/fetch-trade.mjs   Natural Earth outlines + Energy Institute trade matrices → countries.geojson, trade.json
 scripts/fetch-ais.mjs     AIS (aisstream.io / BarentsWatch) → ais/vessels.json + tracks.json: tankers only, calls at loading sites
