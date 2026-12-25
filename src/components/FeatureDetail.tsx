@@ -193,6 +193,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
           ['State', p.state],
           ['Location', p.environment],
           ['Country', p.countryName],
+          ['Position', p.locationAccuracy === 'approximate' ? 'Approximate' : p.locationAccuracy === 'unknown' ? 'Not known' : null],
           ['Status at source', p.rawStatus && p.rawStatus !== p.status ? p.rawStatus : null],
           ['Discovered', p.discoveryYear ? `${p.discoveryYear}${p.discoveryWell ? ` (well ${p.discoveryWell})` : ''}` : null],
           ['Production start', p.startYear],
