@@ -26,7 +26,7 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Other | Reserves (7113), licensees (7108), operators (7110), field descriptions (7102), images (7106), expected investments (7107) |
 | Licence | Norwegian Licence for Open Government Data (NLOD 2.0) – attribution "Sodir" |
 | Plants on land | Kårstø, Kollsnes, Nyhamna, Sture and Mongstad list the producing fields that send them oil or gas, read from the *Transport* text of each field (`scripts/plantFeeds.mjs`). No source found for how much each plant takes in per field. Melkøya shows Snøhvit's production, because all of Snøhvit's gas goes there (`shared/facilityField.ts`) |
-| LNG plants elsewhere | The fields that feed 36 LNG plants in 15 countries, from a list kept by hand with the page that names them (`scripts/plantFeedsList.mjs`); the fact box links to that page. Left out: plants on a national gas grid (United States, Canada, Mexico, Egypt, Trinidad), and plants no page was found for (Das Island, three at Bintulu) |
+| LNG plants elsewhere | The fields that feed 40 LNG plants in 16 countries, from a list kept by hand with the page that names them (`scripts/plantFeedsList.mjs`); the fact box links to that page. Left out: plants on a national gas grid (United States, Canada, Mexico, Egypt, Trinidad) |
 | A new source of plants' fields | One entry in `FEED_SOURCES` (`scripts/plantFields.mjs`), or `fedBy` written on the facility by the script that fetches a region. `plantFields` merges all sources; what matches no plant or field shows as a warning in the data check |
 | Script | `scripts/fetch-sodir.mjs` → `public/data/no/` |
 | Update | Production monthly (~2-month lag). Re-run `npm run fetch:no` |
