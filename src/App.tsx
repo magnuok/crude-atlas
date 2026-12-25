@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import MapView from './map/MapView';
 import { hasPosition } from './map/markerCore.ts';
 import type { Marked } from './map/selectionMarker';
-import { clusteredView } from './map/layers';
+import { clusteredView, darkMap } from './map/layers';
 import { isOn, resolveLayers, setToggle } from '../shared/lensCore.ts';
 import LayerControl from './components/LayerControl';
 import PlaceBar from './components/PlaceBar';
@@ -60,9 +60,10 @@ import { searchEntry, type SearchEntry } from './lib/search';
 import { groupOf } from '../shared/companyGroups.ts';
 import { fmt, msm3ToKboed } from './lib/format';
 import type { MapFocus } from './map/focus';
-import { loadCountryOutlines } from './lib/data';
-import type { BaseProps, LayerState, Lens, Toggle, ViewStats, WorldLayers } from './types';
-import { bbox, coreBox, PHONE_WORLD, phonePortrait, ALL_REGION_IDS, REGION_SOURCES, regionOfId, startBounds, worldFly, type FlyTo } from './app/boxes';
+import { loadCountryOutlines, loadTrade } from './lib/data';
+import { drawnScope, isTradeRegion, scopeKey, type TradeRegionId, type TradeScope } from './lib/tradeCore.ts';
+import type { BaseProps, LayerState, Lens, Toggle, ViewStats, WorldFuel, WorldLayers } from './types';
+import { bbox, coreBox, PHONE_WORLD, phonePortrait, ALL_REGION_IDS, REGION_SOURCES, regionOfId, startBounds, tradeFly, tradeWorldFly, worldFly, type FlyTo } from './app/boxes';
 import { layerToShow, loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
 import { mergeCompanies } from './app/mergeCompanies';
 import ProximityToast from './app/ProximityToast';
@@ -81,6 +82,8 @@ import { useTour } from './app/useTour';
 import { useUrlState } from './app/useUrlState';
 import { storageTitle, storageWhat } from '../shared/storageCore.ts';
 
+/** the link names a position on the map (read before the map writes its own) */
+const START_HASH = /map=/.test(location.hash);
 /** Panel shown over the current tab – on phones – the map layers. */
 type Overlay = 'layers';
 /** what pick() is told about a feature it has not loaded yet: a search entry, its box when known */
@@ -101,7 +104,7 @@ export default function App() {
   /** Turn one switch on or off (kept as a change to the lens default). */
   const setLayerOn = useCallback((t: Toggle, on: boolean) => setLayers((l) => (isOn(l.lens, l.extra, t) === on ? l : { ...l, extra: setToggle(l.lens, l.extra, t, on) })), []);
   const { dataVersion, refresh, extraSources, summaries, tileIndex, tileProblem, basins, countryData, countryDataError } = useMapData();
-  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse') || params.get('where') || params.get('stats'));
+  const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('trade') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse') || params.get('where') || params.get('stats'));
   const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' || params.get('tab') === 'mine' ? (params.get('tab') as Tab) : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
@@ -134,6 +137,8 @@ export default function App() {
     [browse, place],
   );
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
+  /** the region open in Energy & trade; a country opened from it goes back to it */
+  const [tradeRegionId, setTradeRegionId] = useState<TradeRegionId | null>(() => { const id = params.get('trade'); return isTradeRegion(id) ? id : null; });
   /** the report open over the map – ?report=NO (a country) or ?report=b:<basin id> */
   const [report, setReport] = useState<string | null>(() => (parseReportKey(params.get('report')) ? params.get('report') : null));
   const reportKey = parseReportKey(report);
@@ -306,7 +311,7 @@ export default function App() {
 
   const navState: NavState = {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
-    focus: null, country: countryCode, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full,
+    focus: null, country: countryCode, trade: tradeRegionId, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full,
   };
   const { goBack, replaceNext, lastPickFromMap } = useUrlState(navState, (s) => {
     setTab(s.tab);
@@ -317,6 +322,7 @@ export default function App() {
     setCompanyId(s.company);
     setAboutOpen(s.about);
     setCountryCode(s.country);
+    setTradeRegionId(isTradeRegion(s.trade) ? s.trade : null);
     setOverviewRegion(s.stats ?? null);
     setReport(s.report ?? null);
     setFull(!!s.full);
@@ -390,7 +396,7 @@ export default function App() {
       setCompanyId(null);
       setPlaceState({ where: 'world' });
     } else setHist((h) => (h.playing ? { ...h, playing: false } : h));
-    if (next !== lens && ((next === 'history' && historyData) || next === 'energy')) setFlyTo(worldFly());
+    if (next !== lens && ((next === 'history' && historyData) || next === 'energy')) setFlyTo(next === 'energy' ? tradeWorldFly() : worldFly());
   }, [lens, historyData, setHist]);
   /** History shows in the Explore panel but has its own button in the rail; on phones it is under More. */
   const historyShown = historyOn && tab === 'explore';
@@ -602,7 +608,7 @@ export default function App() {
       }),
     [],
   );
-  const showWorld = useCallback(() => setFlyTo(worldFly()), []);
+  const showWorld = useCallback(() => setFlyTo(tradeWorldFly()), []);
   /** Fly to a country's outline (or, for far-flung ones, its label point). */
   const flyToCountry = useCallback((code: string) => {
     loadCountryOutlines()
@@ -633,10 +639,67 @@ export default function App() {
       if (showChoropleth) setLayerOn('countries', true);
       if (!fly) return;
       limitSheet('half');
-      flyToCountry(code);
+      // with trade flows on, the map frames them instead (below)
+      if (!isOn('energy', layers.extra, 'flows')) flyToCountry(code);
     },
-    [setPanelOpen, limitSheet, flyToCountry, setLayerOn],
+    [setPanelOpen, limitSheet, flyToCountry, setLayerOn, layers.extra],
   );
+  /** A region of the trade view, from its circle on the map or the list; null: the world. */
+  const pickTradeRegion = useCallback((id: TradeRegionId | null) => {
+    pickCountry(null);
+    setTradeRegionId(id);
+    if (id) limitSheet('half');
+  }, [pickCountry, limitSheet]);
+  /** Whose trade flows are drawn: the page of Energy & trade that is open. */
+  const tradeScope = useMemo<TradeScope>(
+    () => (lens !== 'energy' ? { kind: 'world' } : countryCode ? { kind: 'country', code: countryCode } : tradeRegionId ? { kind: 'region', id: tradeRegionId } : { kind: 'world' }),
+    [lens, countryCode, tradeRegionId],
+  );
+  const { fuel: tradeFuel, allFlows } = mapLayers.world;
+  // a new step of the trade view: its flows in view, whichever way it was opened – also by "back"
+  const tradeStep = lens === 'energy' && mapLayers.world.flows ? scopeKey(tradeScope) : null;
+  /** what is framed already: a link with a position of its own stays there */
+  const framedStep = useRef(START_HASH ? tradeStep : lens === 'energy' ? 'world' : null);
+  useEffect(() => {
+    if (tradeStep === framedStep.current) return;
+    const first = framedStep.current == null;
+    framedStep.current = tradeStep;
+    // (opening the view flies to the world by itself)
+    if (!tradeStep || (first && tradeStep === 'world')) return;
+    if (tradeStep === 'world') { setFlyTo(tradeWorldFly()); return; }
+    loadTrade()
+      .then((trade) => { if (framedStep.current === tradeStep) setFlyTo(tradeFly(trade, tradeFuel, tradeScope, allFlows)); })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tradeStep]);
+  // another fuel can mean other lines altogether: a country the source does not list for it is drawn as its region
+  const lastFuel = useRef(tradeFuel);
+  useEffect(() => {
+    const before = lastFuel.current;
+    lastFuel.current = tradeFuel;
+    if (before === tradeFuel || !tradeStep || tradeScope.kind !== 'country') return;
+    loadTrade()
+      .then((trade) => {
+        const drawn = (fuel: WorldFuel) => scopeKey(drawnScope(trade, fuel, tradeScope));
+        if (lastFuel.current === tradeFuel && framedStep.current === tradeStep && drawn(before) !== drawn(tradeFuel)) setFlyTo(tradeFly(trade, tradeFuel, tradeScope, allFlows));
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tradeFuel]);
+  /** how far down each page of the trade view was when another was opened from it: back leads to the same place */
+  const tradeScroll = useRef(new Map<string, number>());
+  const leaveTradePage = () => tradeScroll.current.set(scopeKey(tradeScope), sheet.scrollRef.current?.scrollTop ?? 0);
+  useEffect(() => {
+    if (lens !== 'energy' || !sheet.scrollRef.current) return;
+    const key = scopeKey(tradeScope);
+    sheet.scrollRef.current.scrollTop = tradeScroll.current.get(key) ?? 0;
+    tradeScroll.current.delete(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tradeScope]);
+  // a link to the view on a phone: the map starts over the Atlantic, the largest flows are further east
+  useEffect(() => {
+    if (framedStep.current === 'world' && phonePortrait() && !START_HASH) setFlyTo({ ...tradeWorldFly(), instant: true });
+  }, []);
   /**
    * Country picked in search: its infrastructure in focus on the map, Explore with its numbers. Search names
    * countries by ISO3 (energy data), the infrastructure by ISO2 – matched by name. A country without any
@@ -875,6 +938,7 @@ export default function App() {
     : tab === 'explore' && lens === 'oilgas' && overviewRegion ? () => setOverviewRegion(null)
     : tab === 'explore' && lens === 'oilgas' && browse ? () => setBrowse(null)
     : tab === 'explore' && lens === 'energy' && countryCode ? () => pickCountry(null)
+    : tab === 'explore' && lens === 'energy' && tradeRegionId ? () => pickTradeRegion(null)
     : null;
   useSwipeBack(sheet.scrollRef, {
     enabled: mobile && sheet.snap !== 'peek' && !!panelParent && !overlay,
@@ -944,6 +1008,8 @@ export default function App() {
         onShowMarked={showSelected}
         onSelect={select}
         onPickCountry={(code) => pickCountry(code)}
+        onPickTradeRegion={pickTradeRegion}
+        tradeScope={tradeScope}
         selectedCountry={lens === 'energy' ? countryCode : null}
         flyTo={flyTo}
         onHover={setHover}
@@ -1112,7 +1178,10 @@ export default function App() {
               data={countryData}
               error={countryDataError}
               selected={countryCode}
-              onSelect={(code) => (code ? pickCountry(code, true) : goBack(() => pickCountry(null)))}
+              onSelect={(code) => (code ? (leaveTradePage(), pickCountry(code, true)) : goBack(() => pickCountry(null)))}
+              region={tradeRegionId}
+              onRegion={(id) => (id ? (leaveTradePage(), pickTradeRegion(id)) : goBack(() => pickTradeRegion(null)))}
+              dark={darkMap(layers)}
               world={mapLayers.world}
               onWorldChange={setWorld}
               onShowWorld={() => { if (full) closeFull(); showWorld(); }}

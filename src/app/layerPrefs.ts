@@ -32,7 +32,7 @@ const DEFAULT_LAYERS: LayerState = {
   minAreaKm2: 0,
   hcFilter: 'all',
   producingOnly: false,
-  world: { countries: true, flows: true, metric: 'balance', fuel: 'total', minFlowMtoe: 5 },
+  world: { countries: true, flows: true, metric: 'balance', fuel: 'total', allFlows: false },
   tankers: { on: true, cats: { shuttle: true, crude: true, lng: true, lpg: false, product: false }, tracks: false },
 };
 
@@ -53,7 +53,7 @@ export function loadLayerPrefs(lens: Lens): LayerState {
 /** The lens a link asks for: ?lens=, or the older ?country= / ?tab=countries (World energy) and ?year= (History). */
 export function startLens(params: URLSearchParams): Lens {
   if (params.get('lens')) return normalizeLens(params.get('lens'));
-  if (params.get('country') || params.get('tab') === 'countries') return 'energy';
+  if (params.get('country') || params.get('trade') || params.get('tab') === 'countries') return 'energy';
   if (params.get('year') || params.get('tab') === 'history') return 'history';
   return 'oilgas';
 }

@@ -36,5 +36,3 @@ export const FLOW_LABELS: Record<TradeFuel, string> = { crude: 'crude oil', prod
 
 export const flowsForFuel = (trade: TradeFile, fuel: WorldFuel): TradeFlow[] =>
   fuel === 'total' ? trade.flows : trade.flows.filter((f) => FLOW_GROUP[f.fuel] === fuel);
-
-export const formatFlow = (f: TradeFlow) => `${f.value < 10 ? f.value.toFixed(1) : Math.round(f.value)} ${f.unit} ${FLOW_LABELS[f.fuel]}`;

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { fmt } from '../lib/format';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { fmt, pct } from '../lib/format';
 import { loadTrade } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
-import { FLOW_GROUP, countryBalance, countryValue, countryYear, formatFlow } from '../lib/energy';
-import type { CountriesFile, CountryEmissionsFile, CountryEnergy, TradeFile, TradeFlow, WorldFuel, WorldLayers } from '../types';
+import { countryBalance, countryValue, countryYear } from '../lib/energy';
+import { onlyLng, regionOf, regionTotals, toMtoe, topPair, tradeArcs, tradeRegion, unlisted, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
+import type { CountriesFile, CountryEmissionsFile, CountryEnergy, TradeFile, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';
+import { FlowSection, RegionList } from './TradeFlows';
 import ByInput from './ByInput';
 import { EmissionsBlock } from './CountryEmissions';
 
@@ -36,97 +38,151 @@ interface Props {
   /** ISO3 of the country shown in detail */
   selected: string | null;
   onSelect: (code: string | null) => void;
+  /** the region open, or the one the open country was opened from */
+  region: TradeRegionId | null;
+  onRegion: (id: TradeRegionId | null) => void;
   world: WorldLayers;
   onWorldChange: (patch: Partial<WorldLayers>) => void;
   onShowWorld: () => void;
+  /** the map is dark: its flow colours */
+  dark: boolean;
   /** emissions from oil and gas per country; null while loading, 'missing' when not published yet */
   emissions: CountryEmissionsFile | null | 'missing';
   /** opens them in the open country's report; absent when it has none */
   onEmissionsReport?: () => void;
 }
 
-export default function Countries({ data, error, selected, onSelect, world, onWorldChange, onShowWorld, emissions, onEmissionsReport }: Props) {
+const FUEL_WORDS: Record<WorldFuel, string> = { oil: 'oil', gas: 'gas', total: 'oil and gas' };
+/** a region's name in a sentence */
+const inText = (e: { id: string; name: string }) => (/^(r:)?me$/.test(e.id) ? `the ${e.name}` : e.name);
+
+/** The page of the step that is open: a country, a region, or the world. */
+export default function Countries({ data, error, selected, onSelect, region, onRegion, world, onWorldChange, onShowWorld, dark, emissions, onEmissionsReport }: Props) {
   const fuel = world.fuel;
-  const [rankBy, setRankBy] = useState<RankBy>('production');
   const [trade, setTrade] = useState<TradeFile | null>(null);
   useEffect(() => keepTrying(loadTrade, { done: setTrade, failed: (e) => console.error('Unable to load trade flows', e) }), []);
-
-  const ranked = useMemo(
-    () =>
-      (data?.countries ?? [])
-        .filter((country) => (rankValue(country, fuel, rankBy) ?? 0) > 0)
-        .sort((a, b) => (rankValue(b, fuel, rankBy) ?? 0) - (rankValue(a, fuel, rankBy) ?? 0))
-        .slice(0, 20),
-    [data, fuel, rankBy],
-  );
   if (error) return <div className="panel-body">{error}</div>;
   if (!data) return <div className="panel-body muted">Loading country energy data…</div>;
 
   const country = selected ? data.countries.find((c) => c.code === selected) : null;
-  if (country) return <CountryDetail country={country} emissions={emissions} onEmissionsReport={onEmissionsReport} fuel={fuel} trade={trade} data={data} onBack={() => onSelect(null)} onPick={onSelect} />;
+  const fuels = (
+    <div className="seg full country-fuels" role="group" aria-label="Energy type">
+      {FUELS.map((item) => (
+        <button key={item.id} className={fuel === item.id ? 'on' : ''} aria-pressed={fuel === item.id} onClick={() => onWorldChange({ fuel: item.id })}>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+  const flows = (scope: TradeScope) => trade && (
+    <FlowSection trade={trade} fuel={fuel} scope={scope} all={world.allFlows} onAll={(allFlows) => onWorldChange({ allFlows })} onMap={world.flows} dark={dark} onCountry={onSelect} onRegion={onRegion} />
+  );
 
-  const productionMax = Math.max(...ranked.map((c) => countryValue(c, fuel, 'production') ?? 0), 1);
-  const consumptionMax = Math.max(...ranked.map((c) => countryValue(c, fuel, 'consumption') ?? 0), 1);
+  if (country) return (
+    <CountryDetail
+      country={country} fuel={fuel} trade={trade} data={data} fuels={fuels} flows={flows({ kind: 'country', code: country.code })}
+      emissions={emissions} onEmissionsReport={onEmissionsReport}
+      backTo={region ? tradeRegion(region).name : 'World'} onBack={() => onSelect(null)} onRegion={onRegion}
+    />
+  );
+  if (region) {
+    const r = tradeRegion(region);
+    const t = trade && regionTotals(trade, fuel).get(region);
+    return (
+      <div className="panel-body">
+        <div className="detail-head"><button className="back" onClick={() => onRegion(null)}>‹ World</button></div>
+        <div className="kicker">Region</div>
+        <h2>{r.name}</h2>
+        {fuels}
+        {t && (
+          <div className="tiles trade-tiles">
+            <div className="tile"><div className="tile-v">{fmt(t.out, 0)}</div><div className="tile-l">Mtoe a year sold to other regions</div></div>
+            <div className="tile"><div className="tile-v">{fmt(t.in, 0)}</div><div className="tile-l">Mtoe a year bought from them</div></div>
+            <div className="tile"><div className="tile-v">{fmt(t.inside, 0)}</div><div className="tile-l">Mtoe a year traded inside</div></div>
+          </div>
+        )}
+        {flows({ kind: 'region', id: region })}
+        <CountryRanking key={region} countries={data.countries.filter((c) => regionOf(c.code) === region)} title={`Countries in ${inText(r)}`} fuel={fuel} onSelect={onSelect} />
+        <Sources data={data} trade={trade} />
+      </div>
+    );
+  }
 
+  const top = trade && topPair(tradeArcs(trade, fuel, { kind: 'world' }));
   return (
     <div className="panel-body">
-      <div className="kicker">Country comparison</div>
-      <h2>Who produces vs consumes?</h2>
-      <p className="muted small">{data.note}</p>
-
-      <div className="seg full country-fuels" role="group" aria-label="Energy type">
-        {FUELS.map((item) => (
-          <button key={item.id} className={fuel === item.id ? 'on' : ''} onClick={() => onWorldChange({ fuel: item.id })}>
-            {item.label}
-          </button>
-        ))}
-      </div>
-
+      <div className="kicker">Who sells to whom</div>
+      <h2>{top ? `${pct(top.share)} of the ${FUEL_WORDS[fuel]} traded between regions goes from ${inText(top.from)} to ${inText(top.to)}` : 'Who produces, who buys?'}</h2>
+      {fuels}
+      {flows({ kind: 'world' })}
+      {trade && <RegionList trade={trade} fuel={fuel} onRegion={onRegion} />}
+      <CountryRanking countries={data.countries} title="Countries" fuel={fuel} onSelect={onSelect} />
       <div className="world-card">
         <div className="kicker">On the map</div>
-        <WorldControls world={world} onChange={onWorldChange} onShowWorld={onShowWorld} compact />
+        <WorldControls world={world} onChange={onWorldChange} onShowWorld={onShowWorld} dark={dark} />
         <p className="small muted keep-infra">Fields, platforms or ships on top: Layers → Also show.</p>
       </div>
-
-      <div className="seg full country-rank-toggle" role="group" aria-label="Rank countries by">
-        {RANKS.map((r) => (
-          <button key={r.id} className={rankBy === r.id ? 'on' : ''} onClick={() => setRankBy(r.id)}>{r.label}</button>
-        ))}
-      </div>
-
-      <div className="country-heading">
-        <span>Country</span>
-        <span>Production</span>
-        <span>Consumption</span>
-      </div>
-      <ol className="country-rank">
-        {ranked.map((c) => {
-          const production = countryValue(c, fuel, 'production') ?? 0;
-          const consumption = countryValue(c, fuel, 'consumption') ?? 0;
-          return (
-            <li key={c.code}>
-              <button
-                className="country-row"
-                title={`${c.name} · production ${countryYear(c, fuel, 'production') || 'n/a'} · consumption ${countryYear(c, fuel, 'consumption') || 'n/a'}`}
-                onClick={() => onSelect(c.code)}
-              >
-                <span className="country-name">{c.name}</span>
-                <span className="country-value">
-                  <i className="country-bar"><i style={{ width: `${(production / productionMax) * 100}%` }} /></i>
-                  <b>{production ? fmt(production, production < 100 ? 1 : 0) : '–'}</b>
-                </span>
-                <span className="country-value">
-                  <i className="country-bar consumption"><i style={{ width: `${(consumption / consumptionMax) * 100}%` }} /></i>
-                  <b>{consumption ? fmt(consumption, consumption < 100 ? 1 : 0) : '–'}</b>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="small muted right">TWh/year · latest available year per country · <ByInput mouse="click" touch="tap" /> a country for details</p>
       <Sources data={data} trade={trade} />
     </div>
+  );
+}
+
+/** Production and consumption side by side, on one scale; ranked by either, or by the difference. */
+function CountryRanking({ countries, title, fuel, onSelect }: { countries: CountryEnergy[]; title: string; fuel: WorldFuel; onSelect: (code: string) => void }) {
+  const [rankBy, setRankBy] = useState<RankBy>('production');
+  const ranked = useMemo(
+    () =>
+      countries
+        .filter((country) => (rankValue(country, fuel, rankBy) ?? 0) > 0)
+        .sort((a, b) => (rankValue(b, fuel, rankBy) ?? 0) - (rankValue(a, fuel, rankBy) ?? 0))
+        .slice(0, 20),
+    [countries, fuel, rankBy],
+  );
+  const max = Math.max(...ranked.flatMap((c) => [countryValue(c, fuel, 'production') ?? 0, countryValue(c, fuel, 'consumption') ?? 0]), 1);
+  return (
+    <>
+      <div className="kicker flow-title">{title}</div>
+      <div className="seg full country-rank-toggle" role="group" aria-label="Rank countries by">
+        {RANKS.map((r) => (
+          <button key={r.id} className={rankBy === r.id ? 'on' : ''} aria-pressed={rankBy === r.id} onClick={() => setRankBy(r.id)}>{r.label}</button>
+        ))}
+      </div>
+      {ranked.length ? (
+        <>
+          <div className="country-heading"><span>Country</span><span>Production</span><span>Consumption</span></div>
+          <ol className="country-rank">
+            {ranked.map((c) => (
+              <li key={c.code}>
+                <button className="country-row" title={`${c.name} · ${yearsText(c, fuel)}`} onClick={() => onSelect(c.code)}>
+                  <span className="country-name">{c.name}</span>
+                  <EnergyBars country={c} fuel={fuel} max={max} />
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p className="small muted right">Mtoe a year · latest year per country · <ByInput mouse="click" touch="tap" /> a country for its trade</p>
+        </>
+      ) : <p className="small muted">None here.</p>}
+    </>
+  );
+}
+
+const yearsText = (c: CountryEnergy, fuel: WorldFuel) => `production ${countryYear(c, fuel, 'production') || 'n/a'} · consumption ${countryYear(c, fuel, 'consumption') || 'n/a'}`;
+const mtoe = (twh: number | undefined) => (twh == null ? '–' : fmt(toMtoe(twh), toMtoe(twh) < 10 ? 1 : 0));
+
+function EnergyBars({ country, fuel, max }: { country: CountryEnergy; fuel: WorldFuel; max: number }) {
+  const production = countryValue(country, fuel, 'production'), consumption = countryValue(country, fuel, 'consumption');
+  return (
+    <>
+      <span className="country-value">
+        <i className="country-bar"><i style={{ width: `${((production ?? 0) / max) * 100}%` }} /></i>
+        <b>{mtoe(production)}</b>
+      </span>
+      <span className="country-value">
+        <i className="country-bar consumption"><i style={{ width: `${((consumption ?? 0) / max) * 100}%` }} /></i>
+        <b>{mtoe(consumption)}</b>
+      </span>
+    </>
   );
 }
 
@@ -138,45 +194,57 @@ const edition = (source: string) => {
 
 function Sources({ data, trade }: { data: CountriesFile; trade: TradeFile | null }) {
   return (
-    <p className="source small muted">
-      Production and consumption – source: <a href={data.sourceUrl} target="_blank" rel="noreferrer">U.S. Energy Information Administration, International Energy Statistics</a> (public domain).
-      {trade && (
-        <> Trade flows – source: <a href={trade.sourceUrl} target="_blank" rel="noreferrer">Energy Institute Statistical Review of World Energy{edition(trade.source)}</a> (oil {trade.years.oil}, gas {trade.years.gas}).</>
-      )}
-    </p>
+    <div className="source small muted">
+      <p>
+        <b>How to read it.</b> Mtoe = million tonnes of oil equivalent, the unit that makes oil and gas comparable: 1 Mt of oil is 1 Mtoe, 1 bcm (billion m³) of gas 0.86.
+        Production and consumption are the latest year of each country. {trade?.note}
+      </p>
+      <p>
+        Production and consumption – source: <a href={data.sourceUrl} target="_blank" rel="noreferrer">U.S. Energy Information Administration, International Energy Statistics</a> (public domain).
+        {trade && (
+          <> Trade flows – source: <a href={trade.sourceUrl} target="_blank" rel="noreferrer">Energy Institute Statistical Review of World Energy{edition(trade.source)}</a> (oil {trade.years.oil}, gas {trade.years.gas}).</>
+        )}
+      </p>
+    </div>
   );
 }
 
-function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, data, onBack, onPick }: {
+function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, data, fuels, flows, backTo, onBack, onRegion }: {
   country: CountryEnergy;
   emissions: Props['emissions'];
   onEmissionsReport?: () => void;
   fuel: WorldFuel;
   trade: TradeFile | null;
   data: CountriesFile;
+  /** the oil / gas switch */
+  fuels: ReactNode;
+  /** its trade flows */
+  flows: ReactNode;
+  backTo: string;
   onBack: () => void;
-  onPick: (code: string) => void;
+  onRegion: (id: TradeRegionId) => void;
 }) {
   const net = countryBalance(country, fuel);
-  const inFuel = (f: TradeFlow) => fuel === 'total' || FLOW_GROUP[f.fuel] === fuel;
-  const exports = trade?.flows.filter((f) => f.from === country.code && inFuel(f)).sort((a, b) => b.mtoe - a.mtoe) ?? [];
-  const imports = trade?.flows.filter((f) => f.to === country.code && inFuel(f)).sort((a, b) => b.mtoe - a.mtoe) ?? [];
-  const nodes = new Map((trade?.nodes ?? []).map((n) => [n.id, n]));
+  const missing = trade ? unlisted(trade, country, fuel) : [];
+  const regionId = regionOf(country.code);
+  const home = regionId && tradeRegion(regionId);
+  const max = Math.max(countryValue(country, 'total', 'production') ?? 0, countryValue(country, 'total', 'consumption') ?? 0, 1);
 
   return (
     <div className="panel-body">
       <div className="detail-head">
-        <button className="back" onClick={onBack}>‹ All countries</button>
+        <button className="back" onClick={onBack}>‹ {backTo}</button>
       </div>
       <div className="kicker">Country</div>
       <h2>{country.name}</h2>
       {net != null && (
         <div className="badges">
           <span className={`badge ${net >= 0 ? 'exporter' : 'importer'}`}>
-            {FUEL_LABEL[fuel]}: net {net >= 0 ? 'exporter' : 'importer'} · {fmt(Math.abs(net), 0)} TWh/yr
+            {FUEL_LABEL[fuel]}: net {net >= 0 ? 'exporter' : 'importer'} · {mtoe(Math.abs(net))} Mtoe a year
           </span>
         </div>
       )}
+      {fuels}
 
       <div className="country-heading">
         <span></span>
@@ -184,72 +252,31 @@ function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, dat
         <span>Consumption</span>
       </div>
       <ol className="country-rank">
-        {(['oil', 'gas', 'total'] as WorldFuel[]).map((f) => {
-          const production = countryValue(country, f, 'production');
-          const consumption = countryValue(country, f, 'consumption');
-          const max = Math.max(production ?? 0, consumption ?? 0, 1);
-          return (
-            <li key={f} className={`country-row static ${f === fuel ? 'on' : ''}`} title={`production ${countryYear(country, f, 'production') || 'n/a'} · consumption ${countryYear(country, f, 'consumption') || 'n/a'}`}>
-              <span className="country-name">{FUEL_LABEL[f]}</span>
-              <span className="country-value">
-                <i className="country-bar"><i style={{ width: `${((production ?? 0) / max) * 100}%` }} /></i>
-                <b>{production != null ? fmt(production, production < 100 ? 1 : 0) : '–'}</b>
-              </span>
-              <span className="country-value">
-                <i className="country-bar consumption"><i style={{ width: `${((consumption ?? 0) / max) * 100}%` }} /></i>
-                <b>{consumption != null ? fmt(consumption, consumption < 100 ? 1 : 0) : '–'}</b>
-              </span>
-            </li>
-          );
-        })}
+        {(['oil', 'gas', 'total'] as WorldFuel[]).map((f) => (
+          <li key={f} className={`country-row static ${f === fuel ? 'on' : ''}`} title={yearsText(country, f)}>
+            <span className="country-name">{FUEL_LABEL[f]}</span>
+            <EnergyBars country={country} fuel={f} max={max} />
+          </li>
+        ))}
       </ol>
-      <p className="small muted right">TWh/year · latest available year per series</p>
+      <p className="small muted right">Mtoe a year · latest available year</p>
+
+      {missing.length > 0 && home && (
+        <p className="small trade-note">
+          The source does not list {country.name}’s {missing.join(' and ')} trade on its own: it is counted within {inText(home)}.{' '}
+          <button className="link-btn inline" onClick={() => onRegion(home.id)}>Flows of {inText(home)} ›</button>
+        </p>
+      )}
+      {trade && home && onlyLng(trade, country.code, fuel) && (
+        <p className="small trade-note">
+          Of {country.name}’s gas the source lists only what comes by ship (LNG). Gas by pipeline is counted within {inText(home)}.
+          {!missing.length && <> <button className="link-btn inline" onClick={() => onRegion(home.id)}>Flows of {inText(home)} ›</button></>}
+        </p>
+      )}
+      {flows}
 
       <EmissionsBlock file={emissions} code={country.code} fuel={fuel} onReport={onEmissionsReport} />
-
-      {trade && (exports.length > 0 || imports.length > 0) ? (
-        <>
-          <FlowList title={`${FUEL_LABEL[fuel]} exports to`} flows={exports} partner={(f) => f.to} nodes={nodes} onPick={onPick} />
-          <FlowList title={`${FUEL_LABEL[fuel]} imports from`} flows={imports} partner={(f) => f.from} nodes={nodes} onPick={onPick} />
-          <p className="small muted">{trade.note}</p>
-        </>
-      ) : trade ? (
-        <p className="small muted">No country-level trade flows in the Energy Institute tables for this country – it is part of a regional aggregate such as “Other Europe”.</p>
-      ) : null}
       <Sources data={data} trade={trade} />
     </div>
-  );
-}
-
-function FlowList({ title, flows, partner, nodes, onPick }: {
-  title: string;
-  flows: TradeFlow[];
-  partner: (f: TradeFlow) => string;
-  nodes: Map<string, { name: string; code?: string }>;
-  onPick: (code: string) => void;
-}) {
-  if (!flows.length) return null;
-  const max = Math.max(...flows.map((f) => f.mtoe), 0.1);
-  return (
-    <>
-      <div className="kicker flow-title">{title}</div>
-      <ol className="country-rank">
-        {flows.slice(0, 15).map((f) => {
-          const id = partner(f);
-          const node = nodes.get(id);
-          return (
-            <li key={`${f.fuel}-${id}`}>
-              <button className="country-row flow-row" onClick={() => node?.code && onPick(id)} disabled={!node?.code}>
-                <span className="country-name">{node?.name ?? id}</span>
-                <span className="country-value">
-                  <i className={`country-bar ${FLOW_GROUP[f.fuel]}`}><i style={{ width: `${(f.mtoe / max) * 100}%` }} /></i>
-                </span>
-                <span className="flow-text">{formatFlow(f)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </>
   );
 }

@@ -86,8 +86,8 @@ export interface WorldLayers {
   flows: boolean;
   metric: WorldMetric;
   fuel: WorldFuel;
-  /** hide trade flows smaller than this (million tonnes of oil equivalent per year) */
-  minFlowMtoe: number;
+  /** every trade flow of the step shown, not only the largest (tradeCore MAIN_FLOWS) */
+  allFlows: boolean;
 }
 
 /** What the map shows: regional infrastructure, the global energy layers, or both on top of each other. */

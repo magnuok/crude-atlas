@@ -1,4 +1,6 @@
 import { REGIONS, regionById } from '../config/regions';
+import { arcsBox, drawnScope, shownArcs, tradeArcs, tradeRegion, type TradeScope } from '../lib/tradeCore.ts';
+import type { TradeFile, WorldFuel } from '../types';
 
 export type Box = [number, number, number, number];
 /** Where the map is told to go; `key` makes the same place a new request. A point can come with a zoom. */
@@ -16,6 +18,19 @@ export const worldBbox = (): [number, number, number, number] =>
   phonePortrait() ? [PHONE_WORLD.center[0], PHONE_WORLD.center[1], PHONE_WORLD.center[0], PHONE_WORLD.center[1]] : WORLD_BBOX;
 /** "Show the whole world" as a flyTo target */
 export const worldFly = () => ({ bbox: worldBbox(), key: Date.now(), ...(phonePortrait() ? { zoom: PHONE_WORLD.zoom } : {}) });
+/** The trade view's world: on a phone from Africa to Japan, where the largest flows are. */
+export const tradeWorldFly = (): FlyTo => (phonePortrait() ? { bbox: [66, 22, 66, 22], key: Date.now(), zoom: PHONE_WORLD.zoom } : worldFly());
+/** A step of the trade view: the flows it draws in view. A phone cannot hold flows across the world: there the region or country in the middle. */
+export function tradeFly(trade: TradeFile, fuel: WorldFuel, wanted: TradeScope, all: boolean): FlyTo {
+  const scope = drawnScope(trade, fuel, wanted);
+  const arcs = shownArcs(tradeArcs(trade, fuel, scope), all);
+  if (scope.kind === 'world' || !arcs.length) return tradeWorldFly();
+  const own = scope.kind === 'region' ? tradeRegion(scope.id) : [arcs[0].from, arcs[0].to].find((e) => e.id === scope.code)!;
+  const box = arcsBox(arcs, own.lon)!;
+  const width = box[2] - box[0];
+  if (phonePortrait() && width > 120) return { bbox: [own.lon, 25, own.lon, 25], key: Date.now(), zoom: PHONE_WORLD.zoom + 0.35 };
+  return width > 300 ? tradeWorldFly() : { bbox: box, key: Date.now() };
+}
 export const ALL_REGION_IDS = REGIONS.filter((r) => r.available).map((r) => r.id);
 
 /** Region of a feature id ("no-field-43506" → "no"); OGIM / flaring ids carry no region. */
