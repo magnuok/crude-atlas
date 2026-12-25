@@ -8,7 +8,7 @@
  *
  * index.json carries a version that is part of every URL, so a new build never mixes with cached files.
  */
-import maplibregl from 'maplibre-gl';
+import { addProtocol } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import { DATA_BASE, DATA_URL } from '../config/regions';
 import { createLoader, fetchRetry } from './loadCore.ts';
@@ -35,7 +35,7 @@ export function registerPmtiles() {
   if (registered) return;
   registered = true;
   const protocol = new Protocol();
-  maplibregl.addProtocol('pmtiles', protocol.tile);
+  addProtocol('pmtiles', protocol.tile);
 }
 
 /** Why there is no tile index: `not-built` = local data without tiles, `unreachable` = the data could not be downloaded. */

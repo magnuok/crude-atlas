@@ -1,4 +1,4 @@
-import maplibregl, { type FilterSpecification, type Map as MLMap } from 'maplibre-gl';
+import { Marker, type FilterSpecification, type Map as MLMap } from 'maplibre-gl';
 import type { FeatureKind } from '../types';
 import { DRAWN_LAYERS, boxCentre, boxPx, nearLon, nearestOnLines, needsMarker, type GeoBox, type LonLat } from './markerCore.ts';
 
@@ -28,7 +28,7 @@ export class SelectionMarker {
   private map: MLMap;
   /** the vector source that holds the pipelines */
   private atlas: string;
-  private marker: maplibregl.Marker;
+  private marker: Marker;
   private el: HTMLButtonElement;
   private label: HTMLSpanElement;
   private target: Marked | null = null;
@@ -48,7 +48,7 @@ export class SelectionMarker {
     this.label.className = 'sel-name';
     this.el.append(this.label);
     this.el.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
-    this.marker = new maplibregl.Marker({ element: this.el });
+    this.marker = new Marker({ element: this.el });
     map.on('move', this.soon);
     map.on('idle', this.check);
   }

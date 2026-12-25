@@ -308,7 +308,7 @@ test('a shared site is described with its reported CO₂', () => {
 
 // ---- the map -----------------------------------------------------------------------------------------
 const evaluate = (expr, zoom, properties) => {
-  const e = createExpression(expr);
+  const e = createExpression(expr, 'test');
   assert.equal(e.result, 'success', JSON.stringify(e.value));
   return e.value.evaluateWithoutErrorHandling({ zoom }, { type: 1, properties });
 };
