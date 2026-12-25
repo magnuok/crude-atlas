@@ -143,8 +143,10 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. It opens in 1973, a
   year with figures for every large producer; drag the year slider, or press play for the story from the start; country bubbles grow and shrink with annual oil/gas production, a curated storyline of
   ~50 events (Drake Well, Baku, Spindletop, Masjed Soleyman, Ghawar, OPEC, Ekofisk, 1973, shale …)
-  appears as markers and story cards with "follow the story" fly-overs, and dated fields, platforms
+  appears as markers and story cards with "follow the story" fly-overs (Play stops at every event), and dated fields, platforms
   and pipelines only appear once they existed. Per-year world totals and largest producers.
+  After the last year with production figures the timeline runs on to its latest event, with that year's figures, fainter and
+  labelled as such.
 * Companies: ranked for the whole world or for the data regions in view.
 * Shareable URLs (`?id=uk-field-buzzard`, `?company=aker-bp-asa`, `?country=RUS`, `?year=1973`,
   `#map=zoom/lat/lng`). Old `?region=uk,eu` links still work: the map starts framed on those regions.
