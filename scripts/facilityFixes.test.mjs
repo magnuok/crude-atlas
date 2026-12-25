@@ -63,6 +63,17 @@ test('Malaysia’s two floating plants are at their fields off Sabah', () => {
   assert.deepEqual(at('ogim-123489').geometry.coordinates, [115.4343, 6.4457]);
 });
 
+test('three floating plants are where the satellite sees their flares', () => {
+  const at = (id, p) => fixFeature({ geometry: { type: 'Point', coordinates: [1, 2] }, properties: fac(id, p) });
+  assert.deepEqual(at('ogim-123544').geometry.coordinates, [123.3183, -13.7858]); // Prelude
+  assert.deepEqual(at('ogim-123451').geometry.coordinates, [41.1354, -11.2143]); // Coral South
+  const gta = at('ogim-123775', { phase: 'UNDER CONSTRUCTION' }); // moved and, as before, opened
+  assert.deepEqual(gta.geometry.coordinates, [-16.6026, 16.0664]);
+  assert.equal(gta.properties.active, true);
+  assert.equal(gta.properties.startup, '2025-01-01');
+  assert.match(gta.properties.fixNote, /shipped LNG since 2025.*10 km/);
+});
+
 test('a feature that is left out is null; one without a move keeps its place', () => {
   const at = { type: 'Point', coordinates: [1, 2] };
   assert.equal(fixFeature({ geometry: at, properties: fac('ogim-511') }), null);

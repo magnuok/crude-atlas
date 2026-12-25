@@ -12,6 +12,12 @@ test('Jilin is at Songyuan, not near Changchun, and says that the marker is not 
   assert.ok(Math.hypot(lon - 124.8253, lat - 45.1419) < 0.01, 'its CO₂ project is at the same place');
 });
 
+test('the Prelude FLNG project is at the floating plant', () => {
+  const { geometry, note } = placeField('au-field-prelude-flng', { type: 'Point', coordinates: [123.53817, -15.25392] });
+  assert.deepEqual(geometry, { type: 'Point', coordinates: [123.3183, -13.7858] });
+  assert.match(note, /floating plant/);
+});
+
 test('every other field stays where it is', () => {
   const g = { type: 'Point', coordinates: [1, 2] };
   assert.deepEqual(placeField('asia-field-daqing', g), { geometry: g, moved: false, note: '' });
