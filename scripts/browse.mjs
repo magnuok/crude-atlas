@@ -40,7 +40,7 @@ export function browseRecord(p, b) {
   if (kind === 'facilities' && !type) return null;
   const lon = r2((b[0] + b[2]) / 2);
   const lat = r2((b[1] + b[3]) / 2);
-  const basin = basinOf(p.region, lon, lat)?.id ?? '';
+  const basin = basinOf(p.region, lon, lat, p.country)?.id ?? '';
   const base = { id: p.id, name: niceName(name), region: p.region ?? '', country: p.country ?? '', lon, lat };
   const row =
     kind === 'fields' ? { ...base, basin, hc: p.hc ?? '', status: p.status ?? '', oe12: num(p.oe12) ?? 0, start: year(p.startYear), disc: year(p.discoveryYear), op: operator(p.operator) }
