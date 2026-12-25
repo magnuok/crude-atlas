@@ -202,7 +202,7 @@ Below zoom 7 neighbouring producing fields **merge into one bubble** with their 
 ("Johan Sverdrup + 6 · 827 kboe/d"), biggest field first, so hubs and basins stand out; click one to zoom in
 until its fields come apart. With an Oil/Gas, production, area or country filter, or a company in focus,
 every field is shown on its own. Single bubbles keep fixed production thresholds (they also feed *Explore*),
-wells start at zoom 7, shut-down features at 8. This keeps low-zoom tiles small (largest ~135 kB).
+wells start at zoom 7, shut-down features at 8. This keeps low-zoom tiles small (largest ~155 kB).
 **Below zoom 4 the map is an overview of the big producing basins** (`scripts/basins.mjs`, ~50 of them: Permian,
 South Pars / North Field, Ghawar, West Siberia, North Sea …): one labelled bubble per basin with the summed production
 of its fields ("Permian Basin · 10.8 Mboe/d", `tiles/lookup/basins.json`, a few kB, fetched at start-up). Hovering one
