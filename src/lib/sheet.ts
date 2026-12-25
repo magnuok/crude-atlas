@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { axisOf } from './swipeCore.ts';
 import { ORDER, afterDrag, createSpeed, isDrag, tapped, type Snap } from './sheetCore.ts';
 
 export type { Snap };
@@ -169,10 +170,12 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
   useEffect(() => {
     const el = scrollRef.current;
     if (!enabled || !el) return;
+    let x0 = 0;
     let y0: number | null = null;
     let active = false;
     let onHead = false;
     const ts = (e: TouchEvent) => {
+      x0 = e.touches[0].clientX;
       y0 = e.touches[0].clientY;
       active = false;
       onHead = !!(e.target as Element | null)?.closest(HEADS);
@@ -181,15 +184,11 @@ export function useSheet(enabled: boolean, initial: Snap = 'half') {
       if (y0 == null) return;
       const y = e.touches[0].clientY;
       if (!active) {
-        // a sideways swipe (back) owns this touch
-        if (el.dataset.swiping) {
+        const axis = axisOf(e.touches[0].clientX - x0, y - y0);
+        if (!axis) return;
+        // sideways is a swipe between the pages (usePageSwipe), however slanted; the rest a normal scroll: stop watching
+        if (axis === 'x' || !(onHead || el.scrollTop <= 0) || (y < y0 && snapRef.current === 'full')) {
           y0 = null;
-          return;
-        }
-        const pullingDown = y - y0 > 6 && (onHead || el.scrollTop <= 0);
-        const pushingUp = y0 - y > 6 && snapRef.current !== 'full' && (onHead || el.scrollTop <= 0);
-        if (!pullingDown && !pushingUp) {
-          if (Math.abs(y - y0) > 6) y0 = null; // normal scroll, stop watching
           return;
         }
         active = true;

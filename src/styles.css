@@ -299,6 +299,7 @@ li:has(> .row-btn:focus-visible), .row-btn.link:focus-visible { outline: 2px sol
 .detail-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -16px 8px; padding: 2px 16px; background: var(--panel-solid); }
 .back { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; padding: 4px 0; }
 .back:hover { text-decoration: underline; }
+.detail-head .back { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text); background: var(--hover); }
 .facts { margin: 16px 0 0; display: grid; gap: 0; }
@@ -505,6 +506,15 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .toolbar { padding: 0 14px 0; gap: 10px; border-bottom: 1px solid var(--border); }
   .sheet-peek .toolbar { border-bottom-color: transparent; }
   .sheet-peek:not(.sheet-dragging) .panel-scroll { visibility: hidden; }
+  /* a sideways swipe: where it leads, at the side the page moves away from; coloured once letting go turns the page */
+  .swipe-label {
+    position: absolute; z-index: 5; top: 50%; max-width: 60%; padding: 9px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--text);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .25); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; visibility: hidden; opacity: var(--swipe, 0);
+  }
+  .swipe-label.to-back { left: 10px; }
+  .swipe-label.to-forward { right: 10px; }
+  .sidebar[data-swiping='back'] .swipe-label.to-back, .sidebar[data-swiping='forward'] .swipe-label.to-forward { visibility: visible; }
+  .sidebar[data-turns] .swipe-label { background: var(--accent); border-color: transparent; color: var(--on-accent); }
   .panel-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: env(safe-area-inset-bottom); }
   .panel-body { padding: 14px 14px 24px; }
   .search-results { max-height: 50vh; max-height: 50dvh; }

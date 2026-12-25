@@ -157,7 +157,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   `#map=zoom/lat/lng`). Old `?region=uk,eu` links still work: the map starts framed on those regions.
 * **Phone layout (iPhone first)**: search bar and chips at the top, a draggable bottom sheet with three snap
   points (tabs only, half, full – drag its head, tabs included, tap the handle to open or close it, or pull the list down
-  from the top; it closes on a tap on the empty map and names what is open while it is down), safe-area
+  from the top; it closes on a tap on the empty map and names what is open while it is down), a swipe to the
+  right on it for "←" and to the left for the page just gone back from, safe-area
   aware for the notch and home indicator, 16px inputs so iOS does not zoom, buttons 44px high,
   pinch-zoom without accidental rotation/tilt, a full-width Layers panel, a one-row History
   timeline above the sheet, and *Add to Home Screen* support (manifest + icons, standalone mode).

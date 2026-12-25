@@ -22,7 +22,8 @@ import MoreMenu from './components/MoreMenu';
 import Emissions from './components/Emissions';
 import Browse, { queryTitle } from './components/Browse';
 import { queryFromParams, rowsOf, type BrowseQuery, type BrowseRow } from '../shared/browseCore.ts';
-import { useSwipeBack } from './lib/swipeBack';
+import { usePageSwipe } from './lib/pageSwipe';
+import SwipeLabel from './components/SwipeLabel';
 import { paramsFromState, type NavState } from './lib/navCore.ts';
 import TradeCrumbs from './components/TradeCrumbs';
 import { areaCountries, companiesInPlace, countryRatios, dataBasis, deviatingCountries, deviationText, isWorldView, metricsFor, oeText, officialProduction, placeLabel, placeRows, viewPlace, viewTotals, type Place } from '../shared/placeCore.ts';
@@ -66,7 +67,7 @@ import { groupOf } from '../shared/companyGroups.ts';
 import { msm3ToKboed } from './lib/format';
 import type { MapFocus } from './map/focus';
 import { loadCountryOutlines, loadTrade } from './lib/data';
-import { drawnScope, isTradeRegion, letGo, scopeKey, type TradeRegionId, type TradeScope } from './lib/tradeCore.ts';
+import { drawnScope, isTradeRegion, letGo, scopeKey, tradeRegion, type TradeRegionId, type TradeScope } from './lib/tradeCore.ts';
 import type { BaseProps, LayerState, Lens, Toggle, ViewStats, WorldFuel, WorldLayers } from './types';
 import { bbox, coreBox, PHONE_WORLD, phonePortrait, ALL_REGION_IDS, REGION_SOURCES, regionOfId, startBounds, tradeFly, tradeWorldFly, worldFly, type FlyTo } from './app/boxes';
 import { layerToShow, loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
@@ -336,7 +337,7 @@ export default function App() {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
     focus: null, country: countryCode, trade: tradeRegionId, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full,
   };
-  const { goBack, goBackTo, replaceNext, lastPickFromMap } = useUrlState(navState, (s) => {
+  const { goBack, goBackTo, replaceNext, lastPickFromMap, forward, behind, namePage } = useUrlState(navState, (s) => {
     setTab(s.tab);
     setLayers((l) => (l.lens === s.lens ? l : { ...l, lens: s.lens as Lens }));
     setPlaceState((p) => (p.where === s.where ? p : s.where === 'view' && viewRef.current ? viewPlace(viewRef.current.bounds, filteredRef.current) : { where: s.where }));
@@ -1042,10 +1043,27 @@ export default function App() {
     : tab === 'explore' && lens === 'oilgas' && browse ? () => setBrowse(null)
     : null;
   const tradeUp = tab === 'explore' && !selected && tradeOpen ? () => panelUp() : null;
-  useSwipeBack(sheet.scrollRef, {
-    enabled: mobile && sheet.snap !== 'peek' && !!(tradeUp ?? panelParent) && !overlay,
-    onBack: () => { if (tradeUp) tradeUp(); else if (panelParent) goBack(panelParent); },
+  /** phones: what the lowered sheet says about the open object */
+  const vesselOpen = vesselMmsi != null ? ais.data?.vessels.find((v) => v.m === vesselMmsi) : undefined;
+  const lowered = !mobile || !selected ? null
+    : selected.kind === 'vessel' ? { name: vesselOpen?.n ?? niceName(selected.name), sub: vesselOpen ? VESSEL_LABELS[vesselOpen.c].replace(/s$/, '') : 'Ship' }
+    : selected.kind === 'field' && Number(selected.oe12) > 0 ? { name: niceName(selected.name), sub: oeText(msm3ToKboed(Number(selected.oe12), 365)) }
+    : { ...featureText(selected), name: markedName };
+  /** the list, lens or tab an object is opened from */
+  const listName = tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
+  /** what "←" on an object leads to: the page before it, else where it would have been opened from */
+  const openedFromName = behind ?? listName;
+  const openCompany = tab === 'companies' && company ? company.short : null;
+  const tradeName = tradeUp ? (countryCode ? tradeCountryName ?? countryCode : tradeRegionId ? tradeRegion(tradeRegionId).name : null) : null;
+  const pageName = report ? 'Report' : aboutOpen ? 'About the data' : selected ? lowered?.name ?? niceName(selected.name) : openCompany ?? tradeName ?? (tab === 'explore' && lens === 'oilgas' && overviewRegion ? 'Official statistics' : listName);
+  useEffect(() => namePage(pageName));
+  // Phones: a swipe to the right is "←", one to the left goes forward to the page just gone back from
+  usePageSwipe(sheet.scrollRef, {
+    enabled: mobile && sheet.snap !== 'peek' && !overlay,
+    onBack: tradeUp ?? (panelParent ? () => goBack(panelParent) : null),
+    onForward: forward ? forward.go : null,
   });
+  const backName = tradeUp ? (countryCode && tradeRegionId ? tradeRegion(tradeRegionId).name : 'World') : behind ?? (selected ? listName : openCompany ? 'Companies' : 'Explore');
   /** Explore's start page on a phone: the ⓘ of the place bar opens the note on the figures there, elsewhere About data */
   const figuresNote = mobile && tab === 'explore' && lens === 'oilgas' && !overviewRegion && !browseList;
   const figuresOpen = figuresNote && figuresFor === place.where;
@@ -1105,12 +1123,6 @@ export default function App() {
     if (allFieldRows) return viewTotals(allFieldRows, view.bounds, { countries: layers.countries, country: company ? null : focusCountry, shares: companyShares });
     return browseFile === 'missing' ? view : null;
   }, [view, allFieldRows, browseFile, layers.countries, company, focusCountry, companyShares]);
-  /** phones: what the lowered sheet says about the open object */
-  const vesselOpen = vesselMmsi != null ? ais.data?.vessels.find((v) => v.m === vesselMmsi) : undefined;
-  const lowered = !mobile || !selected ? null
-    : selected.kind === 'vessel' ? { name: vesselOpen?.n ?? niceName(selected.name), sub: vesselOpen ? VESSEL_LABELS[vesselOpen.c].replace(/s$/, '') : 'Ship' }
-    : selected.kind === 'field' && Number(selected.oe12) > 0 ? { name: niceName(selected.name), sub: oeText(msm3ToKboed(Number(selected.oe12), 365)) }
-    : { ...featureText(selected), name: markedName };
   const panelTitle = selected ? null : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
 
   return (
@@ -1268,14 +1280,14 @@ export default function App() {
             <VesselDetail
               mmsi={vesselMmsi}
               data={ais.data}
-              backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]}
+              backLabel={openedFromName}
               onClose={() => goBack(() => setSelectedId(null))}
               onPickSite={(id) => pick(id)}
               onFly={(lon, lat) => { if (full) closeFull(); limitSheet('half'); setFlyTo({ bbox: [lon, lat, lon, lat], key: Date.now(), zoom: 9 }); }}
               star={<span className="head-actions">{vesselStar(vesselMmsi)}{fullButton}</span>}
             />
           ) : selected ? (
-            <FeatureDetail wide={wide} onShow={hasPosition(marked?.box) ? showSelected : undefined} emissions={emissions} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab]} />
+            <FeatureDetail wide={wide} onShow={hasPosition(marked?.box) ? showSelected : undefined} emissions={emissions} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={openedFromName} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
               <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} onGuide={startGuide} />
@@ -1408,6 +1420,7 @@ export default function App() {
             </>
           ) : null}
         </div>
+        {mobile && <SwipeLabel back={backName} forward={forward?.name ?? ''} />}
         {!mobile && panelOpen && !full && <PanelResizer width={panelW} rootRef={sheet.rootRef} onWidth={setPanelW} onFull={() => { if (canFull) openFull(); }} />}
       </aside>
 
