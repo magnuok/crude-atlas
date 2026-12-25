@@ -332,6 +332,14 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     text: 'After the 24 February 2022 invasion, Europe cuts Russian pipeline gas from 40 % of supply to under 10 %, replaces it with LNG, and bans seaborne Russian crude. The Nord Stream pipelines are sabotaged on 26 September 2022.',
     url: `${W}2022_Nord_Stream_pipeline_sabotage`,
   },
+  // still going on: bring the text up to date when it changes. Figures: IEA Oil Market Report March 2026 (flow, stock
+  // release), EIA Short-Term Energy Outlook December 2026 (shut-ins, Brent)
+  {
+    id: 'hormuz-2026', year: 2026, kind: 'geopolitics', title: 'The Strait of Hormuz closes', place: 'Strait of Hormuz, between Iran and Oman',
+    lon: 56.40, lat: 26.55, zoom: 5,
+    text: 'War with Iran begins on 28 February 2026 and tanker traffic through the strait, which carried about 20 million barrels a day, falls to a trickle. The IEA countries agree their largest ever emergency release, 400 million barrels. Gulf producers shut in up to 10.9 million barrels a day in May. Brent averages about $96 in 2026 (EIA estimate), against $69 in 2025. As of December 2026 flows are still constrained.',
+    url: `${W}2026_Iran_war_fuel_crisis`,
+  },
 ];
 
 export const HISTORY_EVENTS_BY_ID = new Map(HISTORY_EVENTS.map((e) => [e.id, e]));

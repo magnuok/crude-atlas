@@ -1118,7 +1118,7 @@ export default function App() {
         onHover={setHover}
         companyShares={companyShares}
         focus={focus}
-        history={historyOn && historyData ? { data: historyData, year: hist.year, fuel: hist.fuel, eventId: activeEvent?.id ?? null } : null}
+        history={historyOn && historyData ? { data: historyData, year: hist.year, to: timelineTo, fuel: hist.fuel, eventId: activeEvent?.id ?? null } : null}
         onPickEvent={pickEvent}
         dataVersion={dataVersion}
         vessels={ais.data}
