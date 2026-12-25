@@ -18,6 +18,7 @@ import { companySlug } from '../lib/data';
 import { mapAppLinks, representativePoint } from '../lib/nearby';
 import { dataErrorLink } from '../lib/feedback';
 import RowButton from './RowButton';
+import { productionField } from '../../shared/facilityField.ts';
 import SiteCo2, { SiteCo2Full } from './SiteCo2';
 import { SITE_SOURCE, type Co2, type SiteEmission } from '../../shared/siteEmissionsCore.ts';
 
@@ -307,8 +308,8 @@ function ReportedReserves({ r }: { r: NonNullable<FieldDetail['reportedReserves'
 }
 
 function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: string; index: Props['index']; onPick: Props['onPick'] }) {
-  const parentId = p.belongsToKind === 'FIELD' && p.belongsToNpdid ? `${region}-field-${p.belongsToNpdid}` : null;
-  const parent = parentId ? (index.get(parentId)?.properties as BaseProps | undefined) : undefined;
+  const from = productionField(p, region);
+  const parent = from ? (index.get(from.id)?.properties as BaseProps | undefined) : undefined;
   const [d, setD] = useState<FieldDetail | null>(null);
   useEffect(() => {
     setD(null);
@@ -339,16 +340,19 @@ function FacilityBody({ p, region, index, onPick }: { p: BaseProps; region: stri
         ]}
       />
       {p.fixNote ? <p className="muted small">Corrected by Crude Atlas: {String(p.fixNote)}</p> : null}
-      <SiteCo2 sites={p.co2 as Co2[] | undefined} isField={false} onPick={onPick} />
       {parent ? (
         <>
           <h3>
             Field production: <button type="button" className="row-btn link" onClick={() => onPick(parent.id)}>{parent.name}</button>
           </h3>
           {d ? <ProductionChart series={d.production} height={160} /> : <Skeleton h={160} />}
-          <p className="muted small">Production is reported per field, not per facility.</p>
+          <p className="muted small">
+            {from?.plant ? `Production is reported per field, not per plant. This plant processes everything ${niceName(parent.name)} produces.` : 'Production is reported per field, not per facility.'}
+          </p>
         </>
       ) : null}
+      {/* what it emits comes after what it produces */}
+      <SiteCo2 sites={p.co2 as Co2[] | undefined} isField={false} onPick={onPick} />
     </>
   );
 }
