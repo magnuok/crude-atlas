@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import ListHead from './ListHead';
 import Charts from './Charts';
 import { HC_COLORS } from '../config/colors';
 import { EVENT_KIND_COLORS, EVENT_KIND_LABELS, HISTORY_EVENTS } from '../config/historyEvents';
@@ -133,12 +134,12 @@ export default function History({ data, error, state, event, onChange, onPickEve
         </div>
       </div>
 
-      <h3>Largest producers <span className="muted small">in {figYear}</span></h3>
+      <ListHead title={`Largest producers in ${figYear}`} note="share of the world" />
       {ranked.length ? (
-        <ol className="rank history-rank">
+        <ol className="list bars static">
           {ranked.map((r) => (
-            <li key={r.code} className="static" title={`${r.name} · ${fmtEnergy(r.value, fuel)}${r.approx ? ' (approximate)' : ''}`}>
-              <span className="rank-name">{r.name}{r.approx ? <span className="muted"> ~</span> : null}</span>
+            <li key={r.code} title={`${r.name} · ${fmtEnergy(r.value, fuel)}${r.approx ? ' (approximate)' : ''}`}>
+              <span className="rank-name"><span className="rank-text">{r.name}{r.approx ? <span className="muted"> ~</span> : null}</span></span>
               <span className="rank-bar"><span style={{ width: `${(r.value / ranked[0].value) * 100}%`, background: fuel === 'gas' ? HC_COLORS.GAS : HC_COLORS.OIL }} /></span>
               <span className="rank-v">{Math.round(r.share * 100)} %</span>
             </li>
@@ -147,7 +148,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
       ) : (
         <p className="muted small">No country production recorded for {figYear}.</p>
       )}
-      <div className="small muted right">share of world · {producers} producing countries</div>
+      <div className="small muted right">{producers} producing countries</div>
 
       <p className="muted small">{data.note}</p>
       <p className="source small muted">

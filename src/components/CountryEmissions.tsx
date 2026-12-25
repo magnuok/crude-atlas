@@ -1,3 +1,4 @@
+import ListHead from './ListHead';
 import Charts from './Charts';
 import StackedAreas from './StackedAreas';
 import { EMISSION_COLOR, HC_COLORS } from '../config/colors';
@@ -121,7 +122,7 @@ export function EmissionsBlock({ file, code, fuel, onReport }: { file: CountryEm
   const production = productionEmissions(country);
   return (
     <>
-      <div className="kicker flow-title">Emissions</div>
+      <ListHead title="Emissions" action={onReport && 'Emissions in the country report ›'} onAction={onReport} />
       <dl className="facts">
         <div><dt>{BURNING[fuel]}, {burning.year}</dt><dd>{withUnit(mt(burningSum(burning, fuel)), 'Mt CO₂')}</dd></div>
         {production && (
@@ -132,7 +133,6 @@ export function EmissionsBlock({ file, code, fuel, onReport }: { file: CountryEm
         )}
       </dl>
       <p className="source small muted">Emissions – sources: <SourceLinks sources={file.sources} />.</p>
-      {onReport && <button className="link-btn small more-link" onClick={onReport}>Emissions in the country report ›</button>}
     </>
   );
 }

@@ -70,7 +70,7 @@ export function FlowSection({ trade, fuel, scope: wanted, all, onAll, onMap, dar
   return (
     <section className="trade-flows">
       <div className="trade-head">
-        <div className="kicker">{title}</div>
+        <h3>{title}</h3>
         {arcs.length > shownArcs(arcs, false).length && (
           <div className="seg" role="group" aria-label="How many flows">
             <button className={all ? '' : 'on'} aria-pressed={!all} onClick={() => onAll(false)}>Main flows</button>
@@ -92,7 +92,7 @@ export function FlowSection({ trade, fuel, scope: wanted, all, onAll, onMap, dar
             {groupsOf(scope, shown).filter((g) => g.arcs.length).map((g) => (
               <div key={g.title}>
                 {g.title && <h4 className="trade-group">{g.title}</h4>}
-                <ol className="country-rank">
+                <ol className="list">
                   {g.arcs.map((a) => (
                     <li key={a.id} {...flowProps(light, a.id)} className={`trade-row${flowClass(light, a.id)}`}>
                       <span className="trade-ends">{name(a.from)} → {name(a.to)}</span>

@@ -17,6 +17,7 @@ import { iconDataUrl } from '../map/icons';
 import { companySlug } from '../lib/data';
 import { mapAppLinks, representativePoint } from '../lib/nearby';
 import { dataErrorLink } from '../lib/feedback';
+import ListHead from './ListHead';
 import RowButton from './RowButton';
 import { productionField } from '../../shared/facilityField.ts';
 import RefineryRuns, { type Runs } from './RefineryRuns';
@@ -207,15 +208,15 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
 
       {d?.licensees?.length ? (
         <>
-          <h3>Licensees</h3>
-          <ul className="shares">
+          <ListHead title="Licensees" />
+          <ul className="list bars wrap">
             {d.licensees.map((l) => (
-              <li key={l.company} className="clickable" onClick={() => onPickCompany(companySlug(l.company))}>
-                <RowButton>{l.company}{l.company === p.operator ? <span className="op-badge">OP</span> : null}</RowButton>
+              <li key={l.company} onClick={() => onPickCompany(companySlug(l.company))}>
+                <RowButton className="rank-name"><span className="rank-text">{l.company}</span>{l.company === p.operator ? <span className="op-badge">OP</span> : null}</RowButton>
                 {l.share == null
                   ? <span className="rank-v muted no-share">share not known</span>
                   : <>
-                    <span className="share-bar"><span style={{ width: `${l.share}%` }} /></span>
+                    <span className="rank-bar"><span style={{ width: `${l.share}%`, background: 'var(--accent)' }} /></span>
                     <span className="rank-v">{fmt(l.share, 2)} %</span>
                   </>}
               </li>
@@ -229,21 +230,18 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
 
       {facilities.length ? (
         <>
-          <h3>Facilities <span className="muted small">({facilities.length})</span></h3>
+          <ListHead title="Facilities" note={facilities.length} action={facilities.length > FACILITIES_SHOWN ? (allFacilities ? 'Show fewer' : `Show all ${facilities.length}`) : undefined} onAction={() => setAllFacilities((v) => !v)} />
           {/* part of the panel's own scroll – a list that scrolls by itself inside it hid most of a big field's facilities */}
-          <ul className="links unbounded">
+          <ul className="list wrap">
             {facilities.slice(0, allFacilities ? undefined : FACILITIES_SHOWN).map((f) => (
               <li key={f.id} onClick={() => onPick(f.id)} className={f.active ? '' : 'inactive'}>
-                <img className="list-icon" src={iconDataUrl(String(f.category), Boolean(f.processing))} alt="" />
-                <RowButton>{niceName(f.name)}<span className="muted small"> · {nice(f.type)}</span></RowButton>
+                <RowButton className="rank-name">
+                  <img className="list-icon" src={iconDataUrl(String(f.category), Boolean(f.processing))} alt="" />
+                  <span className="rank-text">{niceName(f.name)}<span className="muted small"> · {nice(f.type)}</span></span>
+                </RowButton>
               </li>
             ))}
           </ul>
-          {facilities.length > FACILITIES_SHOWN && (
-            <button className="link-btn show-all" onClick={() => setAllFacilities((v) => !v)}>
-              {allFacilities ? 'Show fewer' : `Show all ${facilities.length}`}
-            </button>
-          )}
         </>
       ) : null}
 
@@ -397,17 +395,15 @@ function FedBy({ p, index, onPick }: { p: BaseProps; index: Props['index']; onPi
   if (!fields.length) return null;
   return (
     <>
-      <h3>{fields.length === 1 ? 'Field that sends oil or gas here' : <>Fields that send oil or gas here <span className="muted small">({fields.length})</span></>}</h3>
-      <ul className="links unbounded">
+      <ListHead title={fields.length === 1 ? 'Field that sends oil or gas here' : 'Fields that send oil or gas here'} note={fields.length === 1 ? undefined : fields.length}
+        action={fields.length > FACILITIES_SHOWN ? (all ? 'Show fewer' : `Show all ${fields.length}`) : undefined} onAction={() => setAll((v) => !v)} />
+      <ul className="list wrap">
         {fields.slice(0, all ? undefined : FACILITIES_SHOWN).map((f) => (
           <li key={f.id} onClick={() => onPick(f.id)}>
-            <RowButton>{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {fmt(msm3ToKboed(Number(f.oe12), 365), 1)} kboe/d{f.prodYear ? ` in ${f.prodYear}` : ''}</span> : null}</RowButton>
+            <RowButton className="rank-name"><span className="rank-text">{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {fmt(msm3ToKboed(Number(f.oe12), 365), 1)} kboe/d{f.prodYear ? ` in ${f.prodYear}` : ''}</span> : null}</span></RowButton>
           </li>
         ))}
       </ul>
-      {fields.length > FACILITIES_SHOWN && (
-        <button className="link-btn show-all" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${fields.length}`}</button>
-      )}
       <p className="muted small">
         {p.fedWhole ? `All of ${niceName(fields[0].name)}’s gas is processed here.` : null}
         {some && !p.fedWhole ? `Production is reported per field, not per plant. The figures are all that each field produced in ${dated ? 'the latest year known' : 'the last 12 months'}; some of it can go elsewhere.` : null}
@@ -425,17 +421,15 @@ function Pipelines({ ids, index, onPick }: { ids: string[]; index: Props['index'
   if (!pipes.length) return null;
   return (
     <>
-      <h3>Pipelines that start or end here <span className="muted small">({pipes.length})</span></h3>
-      <ul className="links unbounded">
+      <ListHead title="Pipelines that start or end here" note={pipes.length}
+        action={pipes.length > FACILITIES_SHOWN ? (all ? 'Show fewer' : `Show all ${pipes.length}`) : undefined} onAction={() => setAll((v) => !v)} />
+      <ul className="list wrap">
         {pipes.slice(0, all ? undefined : FACILITIES_SHOWN).map((x) => (
           <li key={x.id} onClick={() => onPick(x.id)}>
-            <RowButton>{niceName(x.name)}<span className="muted small"> · {String(x.medium)}{x.from && x.to && !(x.name.includes(String(x.from)) && x.name.includes(String(x.to))) ? `, ${niceName(String(x.from))} – ${niceName(String(x.to))}` : ''}</span></RowButton>
+            <RowButton className="rank-name"><span className="rank-text">{niceName(x.name)}<span className="muted small"> · {String(x.medium)}{x.from && x.to && !(x.name.includes(String(x.from)) && x.name.includes(String(x.to))) ? `, ${niceName(String(x.from))} – ${niceName(String(x.to))}` : ''}</span></span></RowButton>
           </li>
         ))}
       </ul>
-      {pipes.length > FACILITIES_SHOWN && (
-        <button className="link-btn show-all" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all ${pipes.length}`}</button>
-      )}
       <p className="muted small">Pipelines in use whose line on the map ends within 2 km.</p>
     </>
   );
@@ -638,13 +632,13 @@ function SiteBody({ p, index, onPick }: { p: BaseProps; index: Props['index']; o
       <SiteCo2Full site={site} />
       {objects.length > 0 && (
         <>
-          <h3>On the map</h3>
-          <ul className="links unbounded">
+          <ListHead title="On the map" />
+          <ul className="list wrap">
             {objects.map((id) => {
               const o = index.get(id)?.properties as BaseProps | undefined;
               return (
                 <li key={id} onClick={() => onPick(id)}>
-                  <RowButton>{o ? niceName(o.name) : site.name}{o ? <span className="muted small"> · {KIND_LABEL[o.kind]}</span> : null}</RowButton>
+                  <RowButton className="rank-name"><span className="rank-text">{o ? niceName(o.name) : site.name}{o ? <span className="muted small"> · {KIND_LABEL[o.kind]}</span> : null}</span></RowButton>
                 </li>
               );
             })}

@@ -5,6 +5,7 @@ import { COMPANY_COLORS, HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import { fmtCutoff } from '../lib/sourceCredits';
 import type { Company } from '../types';
+import ListHead from './ListHead';
 import RowButton from './RowButton';
 import { Term } from './Hint';
 import { HINTS, hint } from '../lib/glossary.ts';
@@ -85,14 +86,14 @@ export function CompanyList({ ranked, placeName, world, basis, basisKind, metric
         <p className="muted">No company numbers for this place in the data. {basis ? `${basis}.` : ''}</p>
       ) : (
         <>
-          <ol className="rank">
+          <ol className="list bars">
             {list.slice(0, RANK_MAX).map((x) => {
               const v = valueOf(x, metric);
               return (
                 <li key={x.c.id} onClick={() => onPick(x.c.id)} title={x.c.name}>
                   <RowButton className="rank-name">
                     <i style={{ background: color(x.c.id) }} />
-                    {x.c.short}
+                    <span className="rank-text">{x.c.short}</span>
                   </RowButton>
                   <span className="rank-bar">
                     <span style={{ width: `${Math.max(0.8, (v / max) * 100)}%`, background: color(x.c.id) }} />
@@ -259,11 +260,11 @@ export function CompanyDetail({
 
       {wide && countries.length > 0 && (
         <>
-          <h3>Where it produces <span className="muted small">(share of its equity production)</span></h3>
-          <ol className="rank static summary-rank company-countries">
+          <ListHead title="Where it produces" note="share of its equity production" />
+          <ol className="list bars static">
             {countries.slice(0, 12).map((x) => (
               <li key={x.name}>
-                <span className="rank-name">{x.name}</span>
+                <span className="rank-name"><span className="rank-text">{x.name}</span></span>
                 <span className="rank-bar"><span style={{ width: `${(x.v / countries[0].v) * 100}%`, background: color }} /></span>
                 <span className="rank-v">{fmt(x.share * 100, x.share < 0.01 ? 1 : 0)} % <span className="muted">· {x.fields} field{x.fields === 1 ? '' : 's'}</span></span>
               </li>
@@ -273,8 +274,8 @@ export function CompanyDetail({
       )}
       </div>
       <div>
-      <h3>Field portfolio</h3>
-      <ul className="portfolio">
+      <ListHead title="Field portfolio" note={<>share, net <Term k="kboed">kboe/d</Term></>} />
+      <ul className="list portfolio">
         {c.fields.map((f) => {
           const net = f.oe12 * ((f.share ?? 0) / 100);
           return (
@@ -285,9 +286,9 @@ export function CompanyDetail({
                 {f.operator && <span className="op-badge" title="Operator">OP</span>}
               </RowButton>
               {f.share == null
-                ? <span className="muted small no-share">share not known</span>
+                ? <span className="rank-v muted no-share">share not known</span>
                 : <>
-                  <span className="muted small">{fmt(f.share, 1)} %</span>
+                  <span className="rank-v muted">{fmt(f.share, 1)} %</span>
                   <span className="rank-bar"><span style={{ width: `${(net / (maxNet / 100)) * 100}%`, background: color }} /></span>
                 </>}
               <span className="rank-v">{net > 0 ? fmt(msm3ToKboed(net, 365), 1) : '–'}</span>
@@ -295,7 +296,6 @@ export function CompanyDetail({
           );
         })}
       </ul>
-      <div className="small muted right">net kboe/d</div>
       </div>
       </div>
     </div>
