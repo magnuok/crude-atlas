@@ -34,7 +34,7 @@ import { PMTilesWriter } from './pmtiles-writer.mjs';
 import { SOURCES } from './sources.mjs';
 import { basinOf } from './basins.mjs';
 import { fieldParts, partsForTiles } from './overlaps.mjs';
-import { fixFacility } from './facilityFixes.mjs';
+import { fixFeature } from './facilityFixes.mjs';
 import { fitZoom } from './fitZoom.mjs';
 import { bboxOf, fieldHosts } from './hosts.mjs';
 import { browseRecord, buildBrowse } from './browse.mjs';
@@ -366,9 +366,9 @@ async function plantFacts(layerSources, regions) {
   const plants = [], fields = [], estimates = [], pipelines = [];
   for (const region of regions) {
     const lists = await Promise.all([region, ...from('facilities')].map((dir) => (dir === region ? readFeatures(region, 'facilities.geojson') : readFeatures(dir, `${region}.geojson`))));
-    for (const f of lists.flat()) {
-      if (!PLANTS.has(f.properties.category) || f.geometry?.type !== 'Point') continue;
-      const p = fixFacility(f.properties);
+    for (const listed of lists.flat()) {
+      if (!PLANTS.has(listed.properties.category) || listed.geometry?.type !== 'Point') continue;
+      const f = fixFeature(listed), p = f?.properties;
       if (p && p.active !== false) plants.push({ ...p, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
     }
     for (const dir of from('emissions')) {
@@ -448,10 +448,11 @@ export async function build({ ifMissing = false } = {}) {
       for (let f of [...base, ...(extra[layer] ?? [])]) {
         if (!f.geometry) continue;
         let p = { ...f.properties, region };
-        // known errors in OGIM's facilities: wrong unit, listed twice, closed, wrong country (scripts/facilityFixes.mjs)
+        // known errors in OGIM's facilities: wrong unit, listed twice, closed, wrong country or place (scripts/facilityFixes.mjs)
         if (layer === 'facilities' && p.src === 'ogim') {
-          p = fixFacility(p);
-          if (!p) { fixedOut++; continue; }
+          f = fixFeature({ ...f, properties: p });
+          if (!f) { fixedOut++; continue; }
+          p = f.properties;
         }
         if (layer === 'fieldpoints' && hosts.has(p.id)) {
           f = { ...f, geometry: { type: 'Point', coordinates: hosts.get(p.id).coords } };
