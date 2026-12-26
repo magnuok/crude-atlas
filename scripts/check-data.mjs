@@ -19,7 +19,7 @@
  */
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkShares, splitCompanies, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
+import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkParts, checkShares, splitCompanies, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
 import { ISO3 } from '../shared/iso3166.mjs';
 import { missingOverlaps } from './overlaps.mjs';
 import { farFromNamesakes } from './fieldPositions.mjs';
@@ -89,7 +89,10 @@ for (const e of reference) {
   if (o && iso2Of.has(e.code)) officialKboed.set(iso2Of.get(e.code), o.kboed);
 }
 const companyFiles = [];
+const parts = []; // findings per region: a field and its parts are in the same one
 for (const region of index.regions) {
+  const fields = await readJson(path.join(DATA, region, 'fields.geojson')).catch(() => null);
+  if (fields) parts.push(...checkParts(fields.features.map((f) => f.properties)));
   const file = await readJson(path.join(DATA, region, 'companies.json')).catch(() => null);
   if (file) companyFiles.push(...file.companies);
 }
@@ -120,6 +123,7 @@ const findings = [
   ...checkFacilityCaps(facilities),
   ...checkCompanyCountries([...groups.values()], officialKboed, { max: baseline.companyMax, known: new Map(Object.entries(baseline.countries).filter(([iso3]) => iso2Of.has(iso3)).map(([iso3, k]) => [iso2Of.get(iso3), k.why])) }),
   ...checkShares(companyFiles),
+  ...parts,
   ...splitCompanies(companyFiles, new Map(rows.map((r) => [r.id, r.operator])), { apart: baseline.apart }),
   ...(index.feedProblems ?? []).map((text) => ({ level: 'warning', code: 'plant-fields', text: `Fields of a plant: ${text} – review scripts/plantFeedsList.mjs` })),
   // the USA: creeks and towns of one name in many states; the fields there are placed by the states

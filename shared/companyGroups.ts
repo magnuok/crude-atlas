@@ -79,6 +79,7 @@ const NAMED: [id: string, name: string, match: RegExp][] = [
   ['murphy-oil', 'Murphy Oil', /^murphy (oil|expl)/],
   ['mewbourne', 'Mewbourne', /^mewbourne\b/],
   ['hilcorp-energy', 'Hilcorp Energy', /^hilcorp\b/],
+  ['snyder', 'Snyder Associated', /^snyder (brothers|bros|associated)/],
   ['eqt', 'EQT', /^eqt\b|^rice drilling|^olympus energy/],
   ['national-fuel-gas', 'National Fuel Gas (Seneca)', /^national fuel gas|^seneca resources/],
   ['cnx-resources', 'CNX Resources', /^cnx\b|^wcaa upstream/],

@@ -28,6 +28,17 @@ test('an operator unit is never a part of another operator unit', () => {
   assert.ok(out.has('a-asset'));
 });
 
+test('one operator’s unit without brackets is not the whole of the others either', () => {
+  // the 17 kboe/d of Diversified Production once hid 24 Marcellus units with 1.9 Mboe/d
+  const out = subunitIds([
+    pt('div', 'Marcellus - Diversified Production', 1),
+    pt('div-asset', 'Marcellus - Diversified Production Gas Asset', 1),
+    pt('eqt', 'Marcellus - Eqt Prod Oil and Gas Asset', 26),
+  ]);
+  assert.equal(out.has('eqt'), false);
+  assert.equal(out.get('div-asset'), 'div');
+});
+
 test('fields far apart are not parts of each other', () => {
   const out = subunitIds([pt('trend', 'Spraberry Trend', 200), pt('x', 'Spraberry (Trend Area) - Far Away', 10, -95)]);
   assert.equal(out.size, 0);

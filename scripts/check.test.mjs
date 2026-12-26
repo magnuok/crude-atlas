@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, splitCompanies, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, splitCompanies, checkParts, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
 const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
@@ -245,4 +245,14 @@ test('one company under two names: by the name, and by who owns the fields it op
   assert.match(found[0].text, /Zed Drilling.*98 %.*Newco Energy/);
   assert.match(found[1].text, /Newco Energy \(newco-energy, 103 kboe\/d\) and Newco Resources \(newco-resources, 34 kboe\/d\)/);
   assert.deepEqual(splitCompanies(companies, operators, { apart: { 'newco-resources': 'its own company', 'zed-drilling': 'a contractor' } }), [], 'looked at');
+});
+
+test('a field far smaller than the parts left out of the totals for it is reported', () => {
+  const f = (id, name, oe12, partOf) => ({ id, name, oe12, partOf });
+  const fields = [f('w', 'Marcellus - Diversified Production', 1), f('a', 'A', 60, 'w'), f('b', 'B', 50, 'w'), f('ok', 'Whole', 100), f('c', 'C', 120, 'ok'), f('small', 'S', 0.1), f('d', 'D', 0.5, 'small')];
+  const found = checkParts(fields);
+  assert.equal(found.length, 1);
+  assert.match(found[0].text, /Marcellus - Diversified Production \(w, 17 kboe\/d\).*2 parts.*1896 kboe\/d/);
+  assert.deepEqual(checkParts([{ ...fields[0], prodYear: 2025 }, { ...fields[1], prodYear: 2023 }, { ...fields[2], prodYear: 2020 }]), [], 'older estimates than the field’s own');
+  assert.deepEqual(checkParts([f('me-field-khazzan-phase-1', 'Khazzan', 1), f('me-field-khazzan', 'K', 90, 'me-field-khazzan-phase-1')]), [], 'a pair reviewed by hand');
 });

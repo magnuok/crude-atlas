@@ -19,6 +19,9 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
   is published all the same, but the run ends **red** and names the field until someone has added it to
   `scripts/overlaps.mjs` (it is in the project's figure) or to `separate` in `scripts/data-check-baseline.json` (it is
   not) – then run `npm run data:gem-ids`, which a test asks for when it is forgotten.
+  Two kinds are found by name instead (`scripts/basins.mjs`): an operator's unit inside the whole field, and a former
+  operator's old estimate in a US state where GEM has newer figures for the same field (Louisiana, Pennsylvania,
+  Wyoming). The check warns (`parts-over`) when a small field stands in the totals for parts producing far more.
 * **App**: built with `VITE_DATA_URL=<public bucket URL>` it contains no data (~2 MB) and reads
   `<VITE_DATA_URL>/current.json` at start-up. Without `VITE_DATA_URL` (local development, forks) it uses
   `public/data` if there is one (`npm run data:pull`), else the published data of crudeatlas.app.

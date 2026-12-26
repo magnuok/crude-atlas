@@ -8,7 +8,7 @@
  * `of` is the record kept: the one with the operator and owners where the parts overlap each other (a part then
  * counts nowhere), else the one with the newer estimate.
  */
-import { subunitIds } from './basins.mjs';
+import { subunitIds, supersededIds } from './basins.mjs';
 
 /** Several parts of one field, for one reason. */
 const partsOf = (of, why, parts) => parts.map((part) => ({ part, of, why }));
@@ -202,11 +202,15 @@ const byPart = new Map(OVERLAPS.map((o) => [o.part, o]));
 export const overlapOf = (id) => byPart.get(id);
 
 /**
- * The producing fields in `points` ({id, name, oe12, lon, lat}) that are counted inside another field: the
- * name-based sub-units and the curated overlaps (which win). Map part id → id of the field counted.
+ * The producing fields in `points` ({id, name, oe12, lon, lat}, and year, area, country, operator where known) that
+ * are counted inside another field: the name-based sub-units, former operators' old estimates and the curated
+ * overlaps (which win). Map part id → id of the field counted.
  */
 export function fieldParts(points) {
   const out = subunitIds(points);
+  const old = supersededIds(points.filter((p) => !out.has(p.id)));
+  for (const [id, of] of out) if (old.has(of)) out.set(id, old.get(of));
+  for (const [id, of] of old) out.set(id, of);
   const ids = new Set(points.map((p) => p.id));
   for (const o of OVERLAPS) if (ids.has(o.part) && ids.has(o.of)) out.set(o.part, o.of);
   // a field counted for a curated pair is never itself a name-based part of something else

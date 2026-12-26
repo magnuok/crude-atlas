@@ -2,6 +2,7 @@
  * Fields added to a GEM region from other sources (oil sands, state wells, British Columbia), and GEM's sub-units.
  */
 import { areaKm2, compactProduction, feature, labelPoint, round, slug, titleCase } from './lib.mjs';
+import { supersededIds } from './basins.mjs';
 import { fieldParts, overlapOf } from './overlaps.mjs';
 import { operatorName } from './aer.mjs';
 import { operatorName as rrcOperatorName } from './rrc.mjs';
@@ -306,9 +307,11 @@ export function markSubunits(fieldFeatures, fieldInfo, fieldDocs, standalone = n
     .filter((f) => f.properties.oe12 > 0 && !standalone.has(f.properties.id))
     .map((f) => {
       const [lon, lat] = labelPoint(f.geometry);
-      return { id: f.properties.id, name: f.properties.name, oe12: f.properties.oe12, lon, lat };
+      const { id, name, oe12, prodYear, area, country, operator } = f.properties;
+      return { id, name, oe12, lon, lat, year: prodYear, area, country, operator };
     });
   const parentOf = fieldParts(points);
+  const superseded = supersededIds(points);
   const info = new Map(fieldInfo.map((x) => [x.id, x]));
   for (const f of fieldFeatures) {
     const parentId = parentOf.get(f.properties.id);
@@ -322,8 +325,11 @@ export function markSubunits(fieldFeatures, fieldInfo, fieldDocs, standalone = n
     const doc = fieldDocs.find((d) => d.npdid === f.properties.npdid);
     doc.partOf = { id: parentId, name: parent.name };
     const why = overlapOf(f.properties.id)?.why;
+    const old = !why && superseded.get(f.properties.id) === parentId;
     doc.note = why
       ? `${doc.note} GEM lists this production twice: ${why}. Totals on the map count ${parent.name} only.`
+      : old
+      ? `${doc.note} This is an operator's older estimate (${f.properties.prodYear}): GEM has figures from ${parent.prodYear} for the same field by operator, so totals on the map leave it out and count ${parent.name} and the field's other current units.`
       : `${doc.note} This unit is part of ${parent.name}, which GEM also lists with its own estimate – totals on the map count ${parent.name} only.`;
   }
   log(`sub-units: ${parentOf.size} producing units are parts of another field (${round([...parentOf.keys()].reduce((s, id) => s + info.get(id).oe12, 0), 1)} MSm³ o.e./y left out of totals)`);
