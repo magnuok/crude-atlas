@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeText, dateText, dayRows, gasRows, latest, notUpToDate, oilRows, priceIn, rowPrices, usd, usdExact, yearBefore, yearText } from '../src/lib/pricesCore.ts';
+import { changeText, dateText, dayRows, gasRows, dollarTicks, latest, notUpToDate, oilRows, priceIn, rowPrices, usd, usdExact, yearBefore, yearText } from '../src/lib/pricesCore.ts';
 
 /** prices.json with a few years filled in */
 const FROM = 1859, TO = 2026;
@@ -50,7 +50,7 @@ test('the running year is "so far"', () => {
 
 test('dollars: cents only where they matter', () => {
   assert.deepEqual([145.98, 97.63, 19.99, 2.9, 0.14, 0].map(usd), ['$146', '$98', '$19.99', '$2.90', '$0.14', '$0.00']);
-  assert.deepEqual([93.05, 2.7, -36.98].map(usdExact), ['$93.05', '$2.70', '−$36.98']);
+  assert.deepEqual([93.05, 2.7, -36.98, 10.975].map(usdExact), ['$93.05', '$2.70', '−$36.98', '$10.98']);
 });
 
 const NOW = Date.parse('2026-12-26T12:00:00Z');
@@ -107,4 +107,11 @@ test('prices are old when the newest day is more than 14 days ago', () => {
   assert.equal(notUpToDate(live, Date.parse('2027-01-05T23:00:00Z')), false);
   assert.equal(notUpToDate(live, Date.parse('2027-01-06T01:00:00Z')), true);
   assert.equal(notUpToDate({ ...live, daily: { brent: [], wti: [], us: [] } }, NOW), true);
+});
+
+test('the dollar axis has round steps from 0', () => {
+  assert.deepEqual(dollarTicks([1, 166, 157]), [0, 50, 100, 150, 200]);
+  assert.deepEqual(dollarTicks([44.4]), [0, 10, 20, 30, 40, 50]);
+  assert.deepEqual(dollarTicks([18.4, 3]), [0, 5, 10, 15, 20]);
+  assert.deepEqual(dollarTicks([]), [0, 1]);
 });

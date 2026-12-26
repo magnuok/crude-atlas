@@ -53,9 +53,16 @@ export function gasRows(f: PricesFile, inflationOut: boolean): GasRow[] {
 export const yearText = (f: PricesFile, year: number): string => (year === f.to && f.months < 12 ? `${year} so far` : String(year));
 
 /** "$93.05", "−$36.98" */
-export const usdExact = (v: number): string => `${v < 0 ? '−' : ''}$${Math.abs(v).toFixed(2)}`;
+export const usdExact = (v: number): string => `${v < 0 ? '−' : ''}$${(Math.round(Math.abs(v) * 100 + 1e-6) / 100).toFixed(2)}`;
 /** A year's average: "$146", "$2.90". */
 export const usd = (v: number): string => (v >= 20 ? `$${Math.round(v)}` : usdExact(v));
+
+/** The dollar axis: from 0 in round steps, at most five, to just over the highest of `values`. */
+export function dollarTicks(values: number[]): number[] {
+  const max = Math.max(...values, 1);
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((s) => max / s <= 5) ?? Math.ceil(max / 5);
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
+}
 
 export interface DatedPrice { date: string; value: number }
 const dated = (p: PricePoint | undefined): DatedPrice | null => (p ? { date: p[0], value: p[1] } : null);

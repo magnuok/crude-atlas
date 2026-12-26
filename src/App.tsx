@@ -78,6 +78,7 @@ import { LENS_TITLES, TAB_LABELS, type Tab } from './app/tabs';
 import { useLookups } from './app/useLookups';
 import { useBrowseFile, useCompanyFiles, useMapData } from './app/useMapData';
 import { useNearMe } from './app/useNearMe';
+import { usePrices } from './app/usePrices';
 import { useGuide } from './app/useGuide';
 import { useCountryEmissions } from './app/useCountryEmissions';
 import { usePlaceReport } from './app/usePlaceReport';
@@ -222,6 +223,9 @@ export default function App() {
   }, [showSheet]);
   const panelOpen = mobile || panelOpenDesktop;
   /** the panel's width on desktop, dragged by its edge (PanelResizer) */
+  const prices = usePrices(historyOn);
+  /** History was opened to read the prices: it starts at them */
+  const pricesWanted = useRef(false);
   const [panelWanted, setPanelWanted] = useState(() => {
     try { return Number(localStorage.getItem('ogm.panelW')) || PANEL_W; } catch { return PANEL_W; }
   });
@@ -1288,7 +1292,7 @@ export default function App() {
               <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} onGuide={startGuide} />
             </div>
           ) : tab === 'explore' && lens === 'history' ? (
-            <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
+            <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} prices={prices === 'missing' ? null : prices} pricesWanted={pricesWanted} onShowField={(id) => pick(id)} />
           ) : tab === 'mine' ? (
             <>
               <MineSwitch view="mine" count={mine.items.length} onSaved={() => undefined} onNear={onLocate} />
