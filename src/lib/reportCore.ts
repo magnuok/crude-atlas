@@ -120,22 +120,6 @@ export function peakYear(rows: HistoryRow[]): { year: number; twh: number } | nu
   return best;
 }
 
-/**
- * The report's opening sentence. With the country's official production (placeCore officialProduction) that is what it
- * "produces": the fields' sum is an estimate that can be far off (Angola's is twice the official figure).
- */
-export function reportLead(name: string, report: CountryReport, kboed: number, official: OfficialProduction | null = null): string {
-  const made = [official?.oilKbd != null && `${oilText(official.oilKbd)} of oil`, official?.gasBcm != null && `${gasText(official.gasBcm)} of gas`].filter(Boolean).join(' and ');
-  if (!report.producing) return made ? `${name} produces ${made}. The data has no producing fields there.` : `${name} has no producing fields in the data.`;
-  const n = report.producing;
-  const fields = `${n.toLocaleString('en')} producing field${n === 1 ? '' : 's'}`;
-  let s = made ? `${name} produces ${made}. The data has ${fields} there: ${report.fields[0].name} is the largest` : `${name} produces about ${kboe(kboed)} of oil and gas from ${fields} in the data. ${report.fields[0].name} is the largest`;
-  // the main operator, when it runs a real part of it (operators are missing where the data is estimated)
-  const op = report.operators[0];
-  if (op && op.share >= 0.2) s += `, and ${op.name} operates ${Math.round(op.share * 100)} % of the production`;
-  return `${s}.`;
-}
-
 /** Where a company produces: its equity production per country (`countryOf`: field id → code), largest first. */
 export function companyCountries(company: Company, countryOf: Map<string, string>): (ReportShare & { code: string })[] {
   const m = new Map();

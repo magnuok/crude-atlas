@@ -285,6 +285,7 @@ li:has(> .row-btn:focus-visible), .row-btn.link:focus-visible { outline: 2px sol
 .country-fuels, .country-rank-toggle { margin: 8px 0; }
 .seg.country-rank-toggle button { min-width: 0; padding-left: 2px; padding-right: 2px; font-size: var(--fs-tiny); }
 .trade-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.trade-years { margin: 2px 0 10px; }
 .trade-basis { margin: 4px 0 6px; }
 /* the flow diagram: sellers left, buyers right */
 .trade-diagram { margin: 10px 0 14px; }
@@ -1155,7 +1156,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .report-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: var(--fs-name); padding: 8px 12px 10px; cursor: pointer; white-space: nowrap; }
 .report-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
 .report-tabs button:hover { color: var(--text); }
-.report-lead { font-size: var(--fs-title); line-height: 1.45; margin: 22px 0 16px; max-width: 760px; }
 @media (min-width: 801px) { .report-page .tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, 1fr); } }
 .emission-bars { margin: 16px 0 4px; }
 .report-section { margin-top: 26px; }
@@ -1177,7 +1177,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .report-inner { padding: 18px 16px 32px; }
   .report-head { margin: -18px -16px 0; padding: 14px 16px 0; }
   .report-title-row h1 { font-size: var(--fs-big); }
-  .report-lead { font-size: var(--fs-head); }
   .report-columns, .report-records { grid-template-columns: 1fr; }
   .emission-bars { gap: 14px 0; }
 }

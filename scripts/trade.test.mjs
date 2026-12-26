@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ISO3 } from '../shared/iso3166.mjs';
 import {
-  MAIN_FLOWS, TRADE_REGIONS, arcLine, arcMark, arcText, arcsBox, drawnScope, flowParts, onlyLng, regionOf, regionTotals, scopeKey, shareHeadline, shares, shownArcs, toMtoe, topPair, tradeArcs, tradeCrumbs, letGo, unlisted, volumeText,
+  MAIN_FLOWS, TRADE_REGIONS, arcLine, arcMark, arcText, arcsBox, drawnScope, flowParts, onlyLng, regionOf, regionTotals, scopeKey, shareHeadline, shares, shownArcs, toMtoe, topPair, tradeYears, tradeArcs, tradeCrumbs, letGo, unlisted, volumeText,
 } from '../src/lib/tradeCore.ts';
 
 const node = (id, name, lon, lat, code) => ({ id, name, lon, lat, ...(code ? { code } : { aggregate: true }) });
@@ -152,6 +152,13 @@ test('share headline: never a sum, never a crumb, never LNG passed off as all ga
   const lng = buying([flow('NOR', 'eu-eu', 'pipeline', 86), flow('USA', 'ITA', 'lng', 9), flow('QAT', 'ITA', 'lng', 11)]);
   assert.equal(shareHeadline(lng, { code: 'ITA', name: 'Italy' }, 'total'), 'Italy gets 55 % of its LNG imports from Qatar');
   assert.equal(shareHeadline(trade, { code: 'DEU', name: 'Germany' }, 'total'), null);
+});
+
+test('the years of the trade figures, for the fuel chosen', () => {
+  const t = { ...trade, years: { oil: 2024, gas: 2025 } };
+  assert.equal(tradeYears(t, 'total'), 'oil 2024, gas 2025');
+  assert.equal(tradeYears(t, 'oil'), 'oil 2024');
+  assert.equal(tradeYears(t, 'gas'), 'gas 2025');
 });
 
 test('the headline: the pair with the most, oil and gas together', () => {

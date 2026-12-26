@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import ListHead from './ListHead';
-import { fmt, pct } from '../lib/format';
+import { fmt } from '../lib/format';
 import { loadTrade } from '../lib/data';
 import { keepTrying } from '../lib/loadCore.ts';
 import { countryBalance, countryValue, countryYear } from '../lib/energy';
-import { onlyLng, regionOf, regionTotals, shareHeadline, toMtoe, topPair, tradeArcs, tradeRegion, unlisted, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
+import { onlyLng, regionOf, regionTotals, toMtoe, tradeRegion, tradeYears, unlisted, type TradeRegionId, type TradeScope } from '../lib/tradeCore.ts';
 import type { CountriesFile, CountryEmissionsFile, CountryEnergy, TradeFile, WorldFuel, WorldLayers } from '../types';
 import WorldControls from './WorldControls';
 import { FlowSection } from './TradeFlows';
@@ -62,7 +62,6 @@ interface Props {
   onEmissionsReport?: () => void;
 }
 
-const FUEL_WORDS: Record<WorldFuel, string> = { oil: 'oil', gas: 'gas', total: 'oil and gas' };
 /** a region's name in a sentence */
 const inText = (e: { id: string; name: string }) => (/^(r:)?me$/.test(e.id) ? `the ${e.name}` : e.name);
 
@@ -88,9 +87,11 @@ export default function Countries({ data, error, selected, onSelect, region, onR
     <FlowSection trade={trade} fuel={fuel} scope={scope} all={world.allFlows} onAll={(allFlows) => onWorldChange({ allFlows })} onMap={world.flows} dark={dark} light={light} onCountry={onSelect} onRegion={onRegion} />
   );
 
+  const years = trade && <p className="small muted trade-years">Trade figures: {tradeYears(trade, fuel)}</p>;
+
   if (country) return (
     <CountryDetail
-      country={country} fuel={fuel} trade={trade} data={data} fuels={fuels} flows={flows({ kind: 'country', code: country.code })}
+      country={country} fuel={fuel} trade={trade} data={data} years={years} fuels={fuels} flows={flows({ kind: 'country', code: country.code })}
       emissions={emissions} onEmissionsReport={onEmissionsReport}
       backTo={region ? tradeRegion(region).name : 'World'} onBack={onUp} onRegion={onRegion}
     />
@@ -103,6 +104,7 @@ export default function Countries({ data, error, selected, onSelect, region, onR
         <BackRow label="World" onBack={onUp} />
         <div className="kicker">Region</div>
         <h2>{r.name}</h2>
+        {years}
         {fuels}
         {t && (
           <div className="tiles">
@@ -118,11 +120,11 @@ export default function Countries({ data, error, selected, onSelect, region, onR
     );
   }
 
-  const top = trade && topPair(tradeArcs(trade, fuel, { kind: 'world' }));
   return (
     <div className="panel-body">
-      <div className="kicker">Who sells to whom</div>
-      <h2>{top ? `${pct(top.share)} of the ${FUEL_WORDS[fuel]} traded between regions goes from ${inText(top.from)} to ${inText(top.to)}` : 'Who produces, who buys?'}</h2>
+      <div className="kicker">Countries &amp; trade</div>
+      <h2>World</h2>
+      {years}
       {fuels}
       {priceRow}
       {flows({ kind: 'world' })}
@@ -219,13 +221,15 @@ function Sources({ data, trade }: { data: CountriesFile; trade: TradeFile | null
   );
 }
 
-function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, data, fuels, flows, backTo, onBack, onRegion }: {
+function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, data, years, fuels, flows, backTo, onBack, onRegion }: {
   country: CountryEnergy;
   emissions: Props['emissions'];
   onEmissionsReport?: () => void;
   fuel: WorldFuel;
   trade: TradeFile | null;
   data: CountriesFile;
+  /** the years of the trade figures */
+  years: ReactNode;
   /** the oil / gas switch */
   fuels: ReactNode;
   /** its trade flows */
@@ -244,7 +248,8 @@ function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, dat
     <div className="panel-body">
       <BackRow label={backTo} onBack={onBack} />
       <div className="kicker">Country</div>
-      <h2>{(trade && shareHeadline(trade, country, fuel)) ?? country.name}</h2>
+      <h2>{country.name}</h2>
+      {years}
       {net != null && (
         <div className="badges">
           <span className={`badge ${net >= 0 ? 'exporter' : 'importer'}`}>

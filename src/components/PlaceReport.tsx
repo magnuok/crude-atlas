@@ -4,7 +4,7 @@ import { EmissionsTab } from './CountryEmissions';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed, pct } from '../lib/format';
 import type { BrowseRow } from '../../shared/browseCore.ts';
-import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.ts';
+import { countryReport, historyOf, peakYear, type HistoryRow } from '../lib/reportCore.ts';
 import { coverageText, fieldPeriod, gasText, oeRow, oeText as kboe, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
 import type { CountryEmissions, CountryEmissionsFile, HistorySeries } from '../types';
 import ListHead from './ListHead';
@@ -53,7 +53,7 @@ interface Props {
 const twh = (v: number) => `${fmt(v, v < 10 ? 1 : 0)} TWh`;
 const colorOf = (hc: unknown) => HC_COLORS[String(hc).toUpperCase()] ?? HC_FALLBACK;
 
-/** A country's or basin's oil and gas on one page over the map: the lead, its fields and operators, its history and records. */
+/** A country's or basin's oil and gas on one page over the map: its figures, its fields and operators, its history and records. */
 export default function PlaceReport({ kind, name, basis, basisKind, fields, discoveries, history, historySource, official, emissions, emissionsOf, initialTab = 'overview', check = '', basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
   const basin = kind === 'basin';
   const [tab, setTab] = useState<ReportTab>(basin ? 'overview' : initialTab);
@@ -131,7 +131,6 @@ export default function PlaceReport({ kind, name, basis, basisKind, fields, disc
           <p className="muted">Loading…</p>
         ) : tab === 'overview' ? (
           <>
-            <p className="report-lead">{reportLead(name, report, kboed, official)}</p>
             <div className="tiles">
               {official ? (
                 <>

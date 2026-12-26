@@ -24,7 +24,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   desktop, *Tour*, *History* and *Settings* (phones: under *More*). The map buttons (*Fields & infrastructure*, *Countries & trade*, *Emissions*; "lenses" in the code)
   are under the search box; one of them, *Explore* or ✕ leads back from History to today. The panel opens only when there is something to show – a tab, a click on the map, a search
   result – and closes with ✕ or by pressing the same rail button again; the map comes first.
-* **Who sells to whom** (*Countries & trade*): a flow diagram for the world and for a region (sellers left, buyers right,
+* **Trade flows** (*Countries & trade*): a flow diagram for the world and for a region (sellers left, buyers right,
   all flows in one scale; `src/lib/tradeDiagramCore.ts`, `node --test scripts/trade-diagram.test.mjs`), and for a country the share each supplier and
   buyer has of its oil and of its gas. A flow pointed at in the diagram, the list or on the map lights up in all three; a
   click keeps it, the same click or Esc lets go.
@@ -72,7 +72,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Country and basin report**: a full-width page about one country (*Country report* in Explore when the place is a
   country, *Report ›* on the country chip, a saved country; `?report=NO`) or basin (*Basin report* in Explore
   when the place is a basin, *Basin report ›* in the Tour's caption; `?report=b:permian` – its countries by share in
-  place of the history). *Overview*: a lead sentence, production, producing fields and the
+  place of the history). *Overview*: production, producing fields and the
   peak year, production since the first year (oil and gas, TWh, from `history.json`) and the largest fields with their
   share; *Fields & companies*: 15 largest fields, operators and basins by share; *Records*: oldest field still
   producing, newest field, most recent discovery, fields on stream in the last 5 years; *Emissions* (countries only,

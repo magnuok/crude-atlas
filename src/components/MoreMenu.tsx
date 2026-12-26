@@ -34,7 +34,7 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHi
             <button type="button" className="more-feature" onClick={onHistory}>
               <HistoryIcon />
               <b>History</b>
-              <span className="small muted">The oil age, year by year</span>
+              <span className="small muted">Production, prices and events by year</span>
             </button>
           )}
         </div>

@@ -54,15 +54,14 @@ export default function Prices({ live, onBack, onHistory }: Props) {
   return (
     <div className="panel-body prices">
       <BackRow label="World" onBack={onBack} />
-      <div className="kicker">Prices</div>
-      <h2>{brent ? `A barrel of Brent costs ${usdExact(brent.value)}${change ? `, ${change}` : ''}` : 'What oil and gas cost'}</h2>
+      <h2>Oil and gas prices</h2>
       <p className="small muted">The latest official prices, with their day or month. <LiveLink /></p>
       {notUpToDate(live) && <p className="small trade-note">These prices are not up to date: the source has published nothing new for more than two weeks.</p>}
       <div className="cols">
         <div>
           <ListHead title="Oil" note={<span {...hint('brent')}>$ a barrel</span>} action={`Since ${OIL_GRAPH_FROM} ›`} onAction={() => onHistory('oil')} />
           <div className="tiles">
-            {brent && <Tile big text={usdExact(brent.value)} label={<>Brent, the world’s main oil price<Day of={brent} /></>} />}
+            {brent && <Tile big text={usdExact(brent.value)} label={<>Brent, the world’s main oil price<Day of={brent} /></>} note={change} />}
             {wti && <Tile text={usdExact(wti.value)} label={<>WTI, US crude<Day of={wti} /></>} />}
           </div>
           <YearOfOil live={live} />

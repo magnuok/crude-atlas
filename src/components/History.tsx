@@ -59,7 +59,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
 
   return (
     <div className="panel-body history-panel">
-      <div className="kicker">The oil age, year by year</div>
+      <div className="kicker">History</div>
       <h2 className="history-year">{year}</h2>
       <p className="muted small">
         Drag the timeline or press play to follow the industry from the first wells to today. Country bubbles show production; markers tell the story.

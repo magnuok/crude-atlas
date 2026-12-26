@@ -98,6 +98,10 @@ export function tradeArcs(trade: TradeFile, fuel: WorldFuel, scope: TradeScope):
   return [...arcs.values()].sort((x, y) => y.mtoe - x.mtoe);
 }
 
+/** The years the trade figures are from: "oil 2024, gas 2025". */
+export const tradeYears = (trade: TradeFile, fuel: WorldFuel): string =>
+  (['oil', 'gas'] as const).filter((g) => fuel === 'total' || fuel === g).map((g) => `${g} ${trade.years[g]}`).join(', ');
+
 /** So many lines tell the story of a step; the rest is one click away ("All"). */
 export const MAIN_FLOWS = 12;
 export const shownArcs = <T,>(arcs: T[], all: boolean): T[] => (all ? arcs : arcs.slice(0, MAIN_FLOWS));
