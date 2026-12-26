@@ -17,9 +17,9 @@ import Tile from './Tile';
 type RankBy = 'production' | 'consumption' | 'exporters' | 'importers';
 
 const FUELS: { id: WorldFuel; label: string }[] = [
+  { id: 'total', label: 'Oil + gas' },
   { id: 'oil', label: 'Oil' },
   { id: 'gas', label: 'Gas' },
-  { id: 'total', label: 'Oil + gas' },
 ];
 const FUEL_LABEL: Record<WorldFuel, string> = { oil: 'Oil', gas: 'Gas', total: 'Oil + gas' };
 const RANKS: { id: RankBy; label: string }[] = [

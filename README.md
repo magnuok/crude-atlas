@@ -146,9 +146,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * Map filters for minimum field production and minimum field-polygon area,
   useful when viewing several regions or the whole world.
 * **Prices**: a row under the fuel switch of *Countries & trade* has the latest price (Brent, US and European gas) with its
-  date, and opens the *Prices* page (`?lens=energy&prices=1`, also found by searching "oil price"): Brent and WTI over the last
-  twelve months, and gas in the US, Europe and Japan. *History* has the price of each year since 1859 in dollars of today and
-  of the time: a tile, and graphs of oil and of gas below *World production*. The prices are official ones, fetched daily;
+  date, and opens the *Prices* page (`?lens=energy&prices=1`, also found by searching "oil price"): Brent and WTI, and gas in the
+  US, Europe and Japan, over the last twelve months. *History* has the price of each year since 1859, at the time and in
+  dollars of today: a tile, and graphs of oil and of gas below *World production*. The prices are official ones, fetched daily;
   they are not live, and a link leads to a site that has live ones.
 * **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. It opens in 1973, a
   year with figures for every large producer; drag the year slider, or press play for the story from the start; country bubbles grow and shrink with annual oil/gas production, a curated storyline of

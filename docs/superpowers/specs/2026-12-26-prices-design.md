@@ -94,6 +94,13 @@ violet), one set per theme, checked for colour blindness. "At the time" and WTI 
 - The links to History stand beside the headings of the Prices page ("Since 1861 ›", "Since 1960 ›"), one for each fuel.
 - The page compares the three gas markets within one month, the newest that all of them have.
 
+## Changed after the user had seen it (26 December 2026)
+- The price at the time is the main one: first tile, the green line, the tile at the top of History, and what the gas graph
+  opens with. The price with inflation taken out comes second, grey and dashed.
+- "Oil + gas" stands first in the filter of both views, and History opens with it.
+- Facts, not explanations, about gas: the heading is "Gas" instead of "Gas has no world price", and a graph of the three
+  prices over twelve months stands in place of the text.
+
 ## Not included
 Live prices, coal and other goods, fuel prices at the pump, prices in other currencies, forecasts, the value of trade
 flows in dollars, prices on country pages.
