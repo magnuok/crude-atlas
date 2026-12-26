@@ -43,7 +43,7 @@ export async function build() {
   }, now);
   await mkdir(path.dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify(file));
-  for (const [kind, series] of Object.entries(file)) if (kind !== 'generatedAt') log(kind, Object.entries(series).map(([id, p]) => `${id} ${p.at(-1)?.join(' ') ?? '–'}`).join(', '));
+  for (const kind of ['daily', 'monthly']) log(kind, Object.entries(file[kind]).map(([id, p]) => `${id} ${p.at(-1)?.join(' ') ?? '–'}`).join(', '));
   problems.push(...livePriceProblems(file, now));
   if (problems.length) throw new Error(`some prices are not up to date:\n  ${problems.join('\n  ')}`);
 }

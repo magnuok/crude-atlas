@@ -14,7 +14,10 @@ export const DAILY_OLD_DAYS = 14, MONTHLY_OLD_DAYS = 70;
 export const FRED_URL = (id, from) => `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}${from ? `&cosd=${from}` : ''}`;
 export const WORLD_BANK_PAGE = 'https://www.worldbank.org/en/research/commodity-markets';
 
-/** A series of the Federal Reserve Bank of St. Louis → [day, value][]; days without a value ("." or empty) are left out. */
+/**
+ * A series of the Federal Reserve Bank of St. Louis → [day, value][]; days without a value ("." or empty) are left out.
+ * @param {string} csv @returns {[string, number][]}
+ */
 export function parseFred(csv) {
   const [head, ...rows] = parseCsv(csv);
   if (head?.[0]?.trim() !== 'observation_date') throw new Error('not a FRED file (no observation_date column)');
@@ -44,7 +47,10 @@ export function monthlyFileUrl(html) {
   return url;
 }
 
-/** `points` when they are all prices that can be; else an error that says which is not. */
+/**
+ * `points` when they are all prices that can be; else an error that says which is not.
+ * @param {string} name @param {[string, number][]} points @param {number[]} range
+ */
 export function checked(name, points, [min, max]) {
   if (!points.length) throw new Error(`${name}: no prices`);
   const bad = points.find(([, v]) => !(v >= min && v <= max));
@@ -71,7 +77,7 @@ export function buildYearly({ usOil, cpiOld, cpi, pink }) {
   const brent = byYear(pink.brent), index = byYear(cpi);
   const from = usOil.from, to = Math.max(...brent.keys());
   const years = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const baseYear = years.findLast((y) => brent.get(y)?.last === '12' && index.get(y)?.last === '12');
+  const baseYear = years.filter((y) => brent.get(y)?.last === '12' && index.get(y)?.last === '12').at(-1);
   const scale = index.get(1913).mean / cpiOld.values[1913 - cpiOld.from];
   const series = (m) => years.map((y) => (m.has(y) ? round(m.get(y).mean, 3) : null));
   const oil = { us: years.map((y) => (y < 1960 ? usOil.values[y - usOil.from] ?? null : null)), brent: series(brent) };
@@ -115,7 +121,7 @@ export function mergeLive(prev, fresh, now) {
 /** What in the live file has not moved for too long: its source has stopped, or moved. */
 export function livePriceProblems(file, now) {
   const out = [];
-  for (const [kind, limit] of [['daily', DAILY_OLD_DAYS], ['monthly', MONTHLY_OLD_DAYS]]) {
+  for (const [kind, limit] of Object.entries({ daily: DAILY_OLD_DAYS, monthly: MONTHLY_OLD_DAYS })) {
     for (const [id, points] of Object.entries(file[kind])) {
       const last = newest(points);
       if (!last) continue;
