@@ -5,16 +5,11 @@
   1.5
  ],
  "minMboed": 0.1,
- "aboutWorld": "The fields add up to less than EIA's world: GEM lacks estimates in the countries below (UAE, Turkmenistan, Malaysia …) and most small US fields. 0.10 held only while projects and their own fields were both counted",
+ "aboutWorld": "The fields add up to less than EIA's world: GEM lacks estimates in the countries below (Turkmenistan, Malaysia …) and most small US fields. 0.10 held only while projects and their own fields were both counted",
  "world": 0.13,
  "staleYear": 2019,
  "duplicateErrorKboed": 100,
  "countries": {
-  "ARE": {
-   "min": 0.41,
-   "max": 0.69,
-   "why": "Bu Hasa and other ADNOC onshore fields missing in GEM; Lower Zakum estimate far too low"
-  },
   "CMR": {
    "min": 0,
    "max": 0.06,
