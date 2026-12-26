@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useState, type MutableRefObject, type RefObject } from 'react';
 import ByInput from './ByInput';
 import ChartTable from './ChartTable';
 import Charts from './Charts';
@@ -6,19 +6,33 @@ import Tile from './Tile';
 import { HC_COLORS } from '../config/colors';
 import { hint } from '../lib/glossary.ts';
 import { BRENT_FROM, GAS_FROM, OIL_GRAPH_FROM, dollarTicks, gasRows, oilRows, priceIn, usd, usdExact, yearText } from '../lib/pricesCore.ts';
-import { GAS_MARKETS } from './priceMarkets';
+import { GAS_MARKETS, MMBTU } from './priceMarkets';
 import type { HistoryFuel, PricesFile } from '../types';
 
 const TICK = { fontSize: 11, fill: 'var(--muted)' };
 const TOOLTIP = { background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 };
 const HEIGHT = 170;
 
-/** The year's price at the top of History: oil's, or US gas's. */
-export function PriceTile({ prices, fuel, year }: { prices: PricesFile; fuel: HistoryFuel; year: number }) {
-  const gas = fuel === 'gas';
-  const p = priceIn(prices, gas ? 'gasUs' : 'oil', year);
-  if (!p) return <Tile text="–" label={`no ${gas ? 'gas' : 'oil'} price known for ${year}`} />;
-  return <Tile text={(gas ? usdExact : usd)(p.then)} label={`${gas ? 'per MMBtu of US gas' : 'a barrel of oil'} in ${yearText(prices, year)}`} />;
+interface PriceTileProps { prices: PricesFile; fuel: HistoryFuel; year: number; onOpen: () => void }
+
+/** The year's prices at the top of History: oil's, US gas's or both. It leads to the graphs further down. */
+export function PriceTile({ prices, fuel, year, onOpen }: PriceTileProps) {
+  const oil = fuel === 'gas' ? null : priceIn(prices, 'oil', year), gas = fuel === 'oil' ? null : priceIn(prices, 'gasUs', year);
+  const go = <span className="tile-go">Price graphs ›</span>;
+  const when = `in ${yearText(prices, year)}`;
+  if (oil) return <Tile onClick={onOpen} text={usd(oil.then)} label={`a barrel of oil ${when}`} note={<>{gas && <><b>{usdExact(gas.then)}</b> per MMBtu of US gas<br /></>}{go}</>} />;
+  if (gas) return <Tile onClick={onOpen} text={usdExact(gas.then)} label={`per MMBtu of US gas ${when}`} note={go} />;
+  return <Tile onClick={onOpen} text="–" label={`no ${fuel === 'gas' ? 'gas' : 'oil'} price known for ${year}`} note={go} />;
+}
+
+/** Only the panel moves: scrollIntoView would move the phone's sheet as well. */
+export function scrollToPrices(top: HTMLElement | null) {
+  const panel = top?.closest('.panel-scroll');
+  if (!top || !panel) return;
+  // the finger that tapped is over a graph now, and would open the box of a year nobody asked for
+  top.style.pointerEvents = 'none';
+  window.setTimeout(() => { top.style.pointerEvents = ''; }, 400);
+  panel.scrollTop += top.getBoundingClientRect().top - panel.getBoundingClientRect().top;
 }
 
 interface Props {
@@ -26,19 +40,19 @@ interface Props {
   fuel: HistoryFuel;
   year: number;
   onYear: (year: number) => void;
-  /** opened to read the prices ("Through history" on the Prices page): they come into view, once */
+  /** the block itself, for the tile that leads to it */
+  top: RefObject<HTMLDivElement>;
+  /** opened to read the prices ("Since 1861" on the Prices page): they come into view at the newest year, once */
   wanted: MutableRefObject<boolean>;
 }
 
 /** What oil and gas cost through history: the price at the time first, then with inflation taken out. */
-export default function HistoryPrices({ prices, fuel, year, onYear, wanted }: Props) {
-  const top = useRef<HTMLDivElement>(null);
+export default function HistoryPrices({ prices, fuel, year, onYear, top, wanted }: Props) {
   useEffect(() => {
     if (!wanted.current) return;
     wanted.current = false;
-    // only the panel: scrollIntoView would move the phone's sheet as well
-    const panel = top.current?.closest('.panel-scroll');
-    if (panel) panel.scrollTop += top.current!.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    scrollToPrices(top.current);
+    onYear(prices.to);
   });
   /** a click on a graph goes to its year */
   const onClick = (e: unknown) => {
@@ -186,6 +200,7 @@ function GasPrice({ prices, year, onClick }: PartProps) {
           {GAS_MARKETS.map((m) => <span key={m.id}><i style={{ background: m.color }} />{m.name}</span>)}
           <span className="muted" {...hint('mmbtu')}>$ per MMBtu</span>
         </div>
+        <p className="small muted">{MMBTU}</p>
       </div>
     </>
   );

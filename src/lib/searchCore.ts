@@ -55,9 +55,14 @@ export function mergeNearby<T extends { kind: string; name: string; sub: string 
 }
 
 const PRICE_WORDS = ['price', 'prices', 'oil price', 'oil prices', 'gas price', 'gas prices', 'lng price', 'lng prices', 'brent price', 'wti price', 'crude price', 'price of oil', 'price of gas', 'henry hub'];
+/** Asked for whole only: "gas co…" is the start of a hundred companies. TTF is the gas price of Europe. */
+const PRICE_ALSO = ['ttf', 'oil cost', 'oil costs', 'gas cost', 'gas costs', 'cost of oil', 'cost of gas', 'cost of a barrel', 'barrel price', 'price of a barrel'];
+const PRICE_HISTORY = ['inflation', 'price history', 'oil price history', 'gas price history', 'historic oil price', 'historic oil prices', 'historical oil prices', 'inflation adjusted oil price'];
+/** How well a search asks for the prices through history, as matchRank. */
+export const priceHistoryMatch = (s: string): number => (PRICE_HISTORY.includes(s) ? 0 : s.length >= 4 && 'inflation'.startsWith(s) ? 10 : -1);
 /** How well a search asks for the prices, as matchRank. Brent is a field too, and "gas" is in a thousand names: only the whole word, or the start of "gas price". */
 export function pricesMatch(s: string): number {
-  if (s === 'brent' || s === 'wti' || PRICE_WORDS.includes(s)) return 0;
+  if (s === 'brent' || s === 'wti' || PRICE_WORDS.includes(s) || PRICE_ALSO.includes(s)) return 0;
   const begun = s.length >= 4 && (/ \S/.test(s) || 'prices'.startsWith(s) || 'henry hub'.startsWith(s));
   return begun && PRICE_WORDS.some((w) => w.startsWith(s)) ? 10 : -1;
 }

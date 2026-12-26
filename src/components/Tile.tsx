@@ -11,17 +11,23 @@ interface Props {
   big?: boolean;
   /** oil or gas, in the map's colours */
   color?: string;
+  /** a tile that leads somewhere is a button, and says where to */
+  onClick?: () => void;
 }
 
 /** One headline number, the same on every page: the number, then its unit and what it is. They stand in `.tiles`. */
-export default function Tile({ text, label, note, big, color }: Props) {
+export default function Tile({ text, label, note, big, color, onClick }: Props) {
   const gap = text.indexOf(' ');
   const [value, unit] = gap < 0 || text.endsWith(' %') ? [text, ''] : [text.slice(0, gap), text.slice(gap + 1)];
-  return (
-    <div className={big ? 'tile big' : 'tile'}>
-      <div className="tile-v" style={color ? { color } : undefined}>{value}</div>
-      <div className="tile-l">{unit && `${unit} `}{label}</div>
-      {note && <div className="tile-l">{note}</div>}
-    </div>
+  const name = big ? 'tile big' : 'tile';
+  // a button holds no blocks
+  const Line = onClick ? 'span' : 'div';
+  const lines = (
+    <>
+      <Line className="tile-v" style={color ? { color } : undefined}>{value}</Line>
+      <Line className="tile-l">{unit && `${unit} `}{label}</Line>
+      {note && <Line className="tile-l">{note}</Line>}
+    </>
   );
+  return onClick ? <button type="button" className={name} onClick={onClick}>{lines}</button> : <div className={name}>{lines}</div>;
 }
