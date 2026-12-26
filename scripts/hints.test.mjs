@@ -35,7 +35,7 @@ test('on a screen narrower than the card it starts at the left edge', () => {
 test('everything the menus offer is explained', () => {
   const keys = [
     ...LENSES.map((l) => `view-${l.id}`),
-    ...['explore', 'companies', 'mine', 'nearby', 'more', 'settings', 'tour'].map((t) => `menu-${t}`),
+    ...['explore', 'companies', 'mine', 'nearby', 'more', 'settings', 'tour', 'insights'].map((t) => `menu-${t}`),
     ...TOGGLES.map((t) => `layer-${t}`),
     ...metricsFor('c:NO', [{ region: 'no' }]),
     'kboed', 'msm3', 'condensate', 'processing',

@@ -10,6 +10,7 @@ import PlaceSummary from './components/PlaceSummary';
 import Overview from './components/Overview';
 import FeatureDetail from './components/FeatureDetail';
 import Countries from './components/Countries';
+import Insights from './components/Insights';
 import Prices, { PriceRow } from './components/Prices';
 import History from './components/History';
 import TimelineBar from './components/TimelineBar';
@@ -47,6 +48,7 @@ import Guide from './components/Guide';
 import { GUIDE_STEPS } from './lib/guideCore.ts';
 import Shortcuts from './components/Shortcuts';
 import PlaceReport, { type ReportTab } from './components/PlaceReport';
+import type { InsightLink } from './lib/insightsCore.ts';
 import { companyCountries, iso2Of, iso3Of, parseReportKey } from './lib/reportCore.ts';
 import { savedEntry } from './lib/mineCore.ts';
 import StatusLine from './components/StatusLine';
@@ -87,6 +89,7 @@ import { usePlaceReport } from './app/usePlaceReport';
 import { SITE_SOURCE } from '../shared/siteEmissionsCore.ts';
 import { reportsEmissions } from './lib/countryEmissions.ts';
 import { useSearchIndex } from './app/useSearchIndex';
+import { useInsights } from './app/useInsights';
 import { useTimeline } from './app/useTimeline';
 import { useTour } from './app/useTour';
 import { useUrlState } from './app/useUrlState';
@@ -121,7 +124,7 @@ export default function App() {
   const setLayerOn = useCallback((t: Toggle, on: boolean) => setLayers((l) => (isOn(l.lens, l.extra, t) === on ? l : { ...l, extra: setToggle(l.lens, l.extra, t, on) })), []);
   const { dataVersion, refresh, extraSources, summaries, tileIndex, tileProblem, basins, countryData, countryDataError } = useMapData();
   const deepLink = !!(params.get('id') || params.get('company') || params.get('country') || params.get('trade') || params.get('year') || params.get('tab') || params.get('lens') || params.get('browse') || params.get('where') || params.get('stats'));
-  const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' || params.get('tab') === 'mine' ? (params.get('tab') as Tab) : 'explore');
+  const [tab, setTab] = useState<Tab>(params.get('company') || params.get('tab') === 'companies' ? 'companies' : params.get('tab') === 'nearby' || params.get('tab') === 'more' || params.get('tab') === 'mine' || params.get('tab') === 'insights' ? (params.get('tab') as Tab) : 'explore');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** the app menu (theme, feedback, about the data) – ?tab=settings is the old link to the Settings panel */
   const [menuOpen, setMenuOpen] = useState(params.get('tab') === 'settings');
@@ -168,6 +171,8 @@ export default function App() {
   /** fields saved in this visit before the field numbers were in: they get their figure once it is (fillSnaps) */
   const snapsWaiting = useRef(new Set<string>());
   const [snapWanted, setSnapWanted] = useState(false);
+  /** the country Insights is about (ISO3); null: the world */
+  const [insightsOf, setInsightsOf] = useState<string | null>(() => (tab === 'insights' && /^[A-Z]{3}$/.test(params.get('of') ?? '') ? params.get('of') : null));
   /** country in focus on the map – the place, when it is a country: its infrastructure in colour, the rest dimmed */
   const focusCountry = place.where.startsWith('c:') ? place.where.slice(2) : null;
   const [selectedId, setSelectedId] = useState<string | null>(() => params.get('id'));
@@ -175,7 +180,7 @@ export default function App() {
   const historyOn = lens === 'history';
   const { historyData, historyError, reloadHistory, hist, setHist, patchHist, activeEvent, timelineFrom, timelineTo } = useTimeline({
     historyOn,
-    wanted: historyOn || reportKey?.kind === 'country',
+    wanted: historyOn || reportKey?.kind === 'country' || tab === 'insights',
     startYear: Number(params.get('year')),
     setFlyTo,
     onPlay: () => setSelectedId(null),
@@ -235,7 +240,7 @@ export default function App() {
   const panelOpen = mobile || panelOpenDesktop;
   /** the panel's width on desktop, dragged by its edge (PanelResizer) */
   const prices = usePrices(historyOn);
-  const livePrices = useLivePrices(lens === 'energy' && tab === 'explore');
+  const livePrices = useLivePrices((lens === 'energy' && tab === 'explore') || tab === 'insights');
   /** History was opened to read the prices: it starts at them */
   const pricesWanted = useRef(false);
   const [panelWanted, setPanelWanted] = useState(() => {
@@ -257,7 +262,7 @@ export default function App() {
   const mapNarrow = !mobile && !touring && isNarrowMap(safeLeft + winW - leftInset);
   /** the panel as a full page over the map (?full=1) – what is about one thing, a list or the companies */
   const [fullWanted, setFull] = useState(params.get('full') === '1');
-  const canFull = !mobile && panelOpenDesktop && !touring && (!!selectedId || tab === 'companies' || (tab === 'explore' && lens !== 'history'));
+  const canFull = !mobile && panelOpenDesktop && !touring && (!!selectedId || tab === 'companies' || tab === 'insights' || (tab === 'explore' && lens !== 'history'));
   const full = fullWanted && canFull;
   useEffect(() => { if (fullWanted && !canFull) setFull(false); }, [fullWanted, canFull]);
   const wide = !mobile && (full || isWidePanel(panelW));
@@ -297,11 +302,11 @@ export default function App() {
   // the summary needs it for any place; Companies for a place that is not the world (equity of the fields in it)
   // the status line counts the panel's own rows: what the tiles hold depends on the zoom, and never adds up to quite the same
   const statusWantsRows = !!view && !historyOn && !touring && !(worldInView && (viewOfficial || !countryData && !countryDataError));
-  const browseWanted = statusWantsRows || full || !!browseList || !!report || snapWanted || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world');
+  const browseWanted = statusWantsRows || full || !!browseList || !!report || snapWanted || (tab === 'mine' && minesHas('feature')) || (tab === 'explore' && lens === 'oilgas' && panelOpen && (!mobile || sheet.snap !== 'peek')) || (tab === 'companies' && place.where !== 'world') || (tab === 'insights' && !!insightsOf);
   const browseFile = useBrowseFile(tileIndex, browseWanted);
 
   // company files (equity per field) are only needed for the Companies tab
-  const companiesWanted = tab === 'companies' || !!companyId || browseList?.what === 'companies' || (tab === 'mine' && minesHas('company'));
+  const companiesWanted = tab === 'companies' || tab === 'insights' || !!companyId || browseList?.what === 'companies' || (tab === 'mine' && minesHas('company'));
   const companyFiles = useCompanyFiles(companiesWanted, dataVersion);
   const allCompanies = useMemo(() => (companyFiles ? mergeCompanies(Object.values(companyFiles)) : null), [companyFiles]);
 
@@ -347,7 +352,7 @@ export default function App() {
 
   const navState: NavState = {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
-    focus: null, country: countryCode, trade: tradeRegionId, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full, prices: pricesOpen,
+    focus: null, country: countryCode, trade: tradeRegionId, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full, prices: pricesOpen, of: insightsOf,
   };
   const { goBack, goBackTo, replaceNext, lastPickFromMap, forward, behind, namePage } = useUrlState(navState, (s) => {
     setTab(s.tab);
@@ -362,6 +367,7 @@ export default function App() {
     setPricesOpen(!!s.prices);
     setOverviewRegion(s.stats ?? null);
     setReport(s.report ?? null);
+    setInsightsOf(s.of ?? null);
     setFull(!!s.full);
     if (s.year != null) setHist((h) => ({ ...h, year: s.year as number, playing: false }));
     if (s.id || s.company || s.browse || s.stats || s.tab !== 'explore') setPanelOpenDesktop(true);
@@ -447,7 +453,7 @@ export default function App() {
   }, [lens, historyData, setHist, countryCode, tradeRegionId, pricesOpen]);
   /** History shows in the Explore panel but has its own button in the rail; on phones it is under More. */
   const historyShown = historyOn && tab === 'explore';
-  const tabShown = (t: Tab) => (historyShown ? mobile && t === 'more' : tab === t || (t === 'mine' && tab === 'nearby'));
+  const tabShown = (t: Tab) => (historyShown ? mobile && t === 'more' : tab === t || (t === 'mine' && tab === 'nearby') || (mobile && t === 'more' && tab === 'insights'));
   /** History in the rail (phones: More): opens the timeline, or closes its panel when it is already showing. */
   const openHistory = () => {
     setLayersOpenDesktop(false);
@@ -856,8 +862,13 @@ export default function App() {
   }, [countryData, place.where, iso2ByIso3]);
   /** emissions from oil and gas per country: for a country report, the country page and the fact box of a basin that has reported figures beside it */
   const emissions = useCountryEmissions(
-    reportKey?.kind === 'country' || (tab === 'explore' && lens === 'energy' && !!countryCode) || (selected?.kind === 'emission' && !!selected.basin && reportsEmissions(String(selected.country))),
+    reportKey?.kind === 'country' || tab === 'insights' || (tab === 'explore' && lens === 'energy' && !!countryCode) || (selected?.kind === 'emission' && !!selected.basin && reportsEmissions(String(selected.country))),
   );
+  const insights = useInsights({
+    wanted: tab === 'insights', code: insightsOf, history: historyData, historyError, countries: countryData, countriesError: countryDataError, live: livePrices, emissions,
+    // a share of what only some regions produce would be wrong: they are asked for until all are there
+    companies: companyFiles && ALL_REGION_IDS.every((r) => companyFiles[r]) ? allCompanies : null, fields: browseFile === 'missing' ? 'missing' : allFieldRows, iso2: insightsOf ? iso2ByIso3.get(insightsOf) : undefined,
+  });
   /** the country open in Energy & trade, as reports name it */
   const countryIso2 = countryCode ? iso2Of(countryCode) : undefined;
   const reportIso3 = reportKey?.kind === 'country' ? iso3Of(reportKey.id) : undefined;
@@ -951,6 +962,40 @@ export default function App() {
     setReport(key);
   }, []);
   const closeReport = useCallback(() => goBack(() => setReport(null)), [goBack]);
+  const openInsights = (code: string | null) => {
+    setInsightsOf(code);
+    openTab('insights');
+    sheet.scrollRef.current?.scrollTo({ top: 0 });
+  };
+  /** From a takeaway to the page with its figures. */
+  const openInsightLink = (to: InsightLink) => {
+    if (to.to === 'report') {
+      const iso2 = iso2Of(to.country);
+      if (iso2) openReport(iso2, to.tab);
+    } else if (to.to === 'history') {
+      patchHist({ year: to.year, fuel: to.fuel, eventId: null, playing: false, opening: false });
+      setLens('history');
+      setPanelOpen(true);
+    } else if (to.to === 'trade') {
+      setTradeRegionId(null);
+      setWorld({ fuel: to.fuel });
+      pickCountry(to.country ?? null, true);
+    } else if (to.to === 'prices') openPrices();
+    else {
+      const iso2 = insightsOf ? iso2ByIso3.get(insightsOf) : undefined;
+      setPlace(to.to === 'companies' && iso2 ? `c:${iso2}` : 'world');
+      setCompanyId(null);
+      setBrowse(null);
+      if (to.to === 'explore' && lens !== 'oilgas') setLens('oilgas');
+      openTab(to.to);
+    }
+    sheet.scrollRef.current?.scrollTo({ top: 0 });
+  };
+  /** …and to the event that is its background, or came after it. */
+  const openInsightEvent = (id: string) => {
+    setLens('history');
+    pickEvent(id);
+  };
   // a map area from a link: the map's bounds once the map has reported them
   useEffect(() => {
     if (place.where === 'view' && !place.viewBox && view) setPlaceState(viewPlace(view.bounds, filteredRef.current));
@@ -1099,6 +1144,8 @@ export default function App() {
     : tab === 'companies' && company ? () => setCompanyId(null)
     : tab === 'explore' && lens === 'oilgas' && overviewRegion ? () => setOverviewRegion(null)
     : tab === 'explore' && lens === 'oilgas' && browse ? () => setBrowse(null)
+    : tab === 'insights' && insightsOf ? () => setInsightsOf(null)
+    : tab === 'insights' && mobile ? () => setTab('more')
     : null;
   const tradeUp = tab === 'explore' && !selected && tradeOpen ? () => panelUp() : null;
   /** phones: what the lowered sheet says about the open object */
@@ -1123,7 +1170,7 @@ export default function App() {
     onBack: tradeUp ?? (panelParent ? () => goBack(panelParent) : null),
     onForward: forward ? forward.go : null,
   });
-  const backName = tradeUp ? (countryCode && tradeRegionId ? tradeRegion(tradeRegionId).name : 'World') : behindName ?? (selected ? listName : openCompany ? 'Companies' : 'Explore');
+  const backName = tradeUp ? (countryCode && tradeRegionId ? tradeRegion(tradeRegionId).name : 'World') : behindName ?? (selected ? listName : openCompany ? 'Companies' : tab === 'insights' ? (insightsOf ? 'Insights' : 'More') : 'Explore');
   /** Explore's start page on a phone: the ⓘ of the place bar opens the note on the figures there, elsewhere About data */
   const figuresNote = mobile && tab === 'explore' && lens === 'oilgas' && !overviewRegion && !browseList;
   const figuresOpen = figuresNote && figuresFor === place.where;
@@ -1350,8 +1397,10 @@ export default function App() {
             <FeatureDetail wide={wide} onShow={hasPosition(marked?.box) ? showSelected : undefined} emissions={emissions} star={<span className="head-actions">{featureStar(selected)}{fullButton}</span>} props={selected} region={selectedRegion} index={index.current} onPick={pick} onPickCompany={pickCompany} onClose={() => goBack(() => setSelectedId(null))} backLabel={openedFromName} />
           ) : tab === 'more' ? (
             <div className="panel-body more-tab">
-              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} onGuide={startGuide} />
+              <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} onInsights={() => openInsights(null)} onGuide={startGuide} />
             </div>
+          ) : tab === 'insights' ? (
+            <Insights {...insights} countries={countryData} code={insightsOf} onCountry={openInsights} onSee={openInsightLink} onEvent={openInsightEvent} />
           ) : tab === 'explore' && lens === 'history' ? (
             <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} prices={prices === 'missing' ? null : prices} pricesWanted={pricesWanted} onShowField={(id) => pick(id)} />
           ) : tab === 'mine' ? (
@@ -1397,6 +1446,7 @@ export default function App() {
               onShowWorld={() => { if (full) closeFull(); showWorld(); }}
               emissions={emissions}
               priceRow={livePrices && livePrices !== 'missing' && <PriceRow live={livePrices} fuel={mapLayers.world.fuel} onOpen={openPrices} />}
+              onInsights={openInsights}
               onEmissionsReport={countryIso2 ? () => openReport(countryIso2, 'emissions') : undefined}
             />
           ) : tab === 'explore' && lens === 'emissions' ? (

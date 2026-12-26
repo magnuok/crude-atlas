@@ -7,7 +7,7 @@ import { normalizeLens } from '../../shared/lensCore.ts';
 import { isTradeRegion } from './tradeCore.ts';
 import type { BrowseQuery } from '../../shared/browseCore.ts';
 
-export type NavTab = 'explore' | 'companies' | 'mine' | 'nearby' | 'more';
+export type NavTab = 'explore' | 'companies' | 'mine' | 'nearby' | 'insights' | 'more';
 
 /** The panel as the URL describes it. */
 export interface NavState {
@@ -30,6 +30,8 @@ export interface NavState {
   stats?: string | null;
   /** the report open over the map: a country (ISO2) or a basin (b:<id>), or null */
   report?: string | null;
+  /** the country Insights is about (ISO3); null: the world */
+  of?: string | null;
   /** the panel fills the window */
   full?: boolean;
 }
@@ -53,7 +55,7 @@ export function pageKey(s: NavState): string {
   const list = browse ? `${browse.what}:${browse.type ?? ''}` : s.stats && s.tab === 'explore' ? `stats:${s.stats}` : 'start';
   const country = s.lens === 'energy' ? s.country ?? s.trade ?? (onPrices(s) ? 'prices' : '') : '';
   // Saved and Near me are the two halves of Mine: switching between them is not a new page
-  return [s.tab === 'nearby' ? 'mine' : s.tab, s.lens, list, country, s.id ?? '', s.company ?? '', s.about ? 'about' : '', s.report ? `report:${s.report}` : '', s.full ? 'full' : ''].join('|');
+  return [s.tab === 'nearby' ? 'mine' : s.tab === 'insights' ? `insights:${s.of ?? ''}` : s.tab, s.lens, list, country, s.id ?? '', s.company ?? '', s.about ? 'about' : '', s.report ? `report:${s.report}` : '', s.full ? 'full' : ''].join('|');
 }
 
 /** A new page → push; the same page changed (sort, filter, place, camera) → replace. A map click from one feature to the next replaces too. */
@@ -89,6 +91,7 @@ export function paramsFromState(s: NavState): Record<string, string> {
   if (s.full) p.full = '1';
   if (s.about) p.tab = 'data';
   else if (s.tab !== 'explore') p.tab = s.tab;
+  if (!s.about && s.tab === 'insights' && s.of) p.of = s.of;
   return p;
 }
 
@@ -99,7 +102,7 @@ export function stateFromParams(params: URLSearchParams, fallback: NavState): Na
     : params.get('year') || params.get('tab') === 'history' ? 'history'
     : 'oilgas';
   const t = params.get('tab');
-  const tab = params.get('company') || t === 'companies' ? 'companies' : t === 'nearby' || t === 'more' || t === 'mine' ? t : 'explore';
+  const tab = params.get('company') || t === 'companies' ? 'companies' : t === 'nearby' || t === 'more' || t === 'mine' || t === 'insights' ? t : 'explore';
   const w = params.get('where') ?? 'world';
   const year = params.get('year');
   const country = params.get('country');
@@ -120,6 +123,7 @@ export function stateFromParams(params: URLSearchParams, fallback: NavState): Na
     year: year ? Number(year) : null,
     stats: /^[a-z]+$/.test(params.get('stats') ?? '') ? params.get('stats') : null,
     report: /^([A-Z]{2}|b:[a-z0-9-]+)$/.test(params.get('report') ?? '') ? params.get('report') : null,
+    of: tab === 'insights' && /^[A-Z]{3}$/.test(params.get('of') ?? '') ? params.get('of') : null,
     full: params.get('full') === '1',
   };
 }

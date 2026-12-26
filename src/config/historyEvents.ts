@@ -259,6 +259,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     lon: -92.20, lat: 19.40, zoom: 6,
     text: 'Fisherman Rudesindo Cantarell complained for years about oil slicks fouling his nets; Pemex drills in 1976 and finds a supergiant. Cantarell peaks at 2.1 million barrels a day in 2004 with the help of nitrogen injection, then declines steeply.',
     url: `${W}Cantarell_Field`,
+    explains: { what: ['MEX:oil:peak'], until: 2030 },
   },
   {
     id: 'iran-1979', year: 1979, kind: 'market', title: 'Iranian Revolution: the second oil shock', place: 'Tehran, Iran',
@@ -301,12 +302,14 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     lon: -43.00, lat: -25.40, zoom: 5,
     text: 'Petrobras drills through 2 000 m of salt in 2 000 m of water and finds the Tupi field, later renamed Lula, with 5–8 billion barrels. Pre-salt fields make Brazil one of the world\'s fastest-growing producers.',
     url: `${W}Lula_oil_field`, fieldId: 'sa-field-tupi',
+    explains: { what: ['BRA:oil:up'], until: 2030 },
   },
   {
     id: 'shale-2008', year: 2008, kind: 'technology', title: '$147 oil and the shale revolution', place: 'Bakken, North Dakota, USA',
     lon: -102.10, lat: 47.95, zoom: 5,
     text: 'Oil peaks at $147 a barrel in July 2008. Horizontal drilling and hydraulic fracturing, proven in the Barnett gas shale and the Bakken, unlock tight oil: US production rises from 5 million barrels a day in 2008 to 13 million by 2019.',
     url: `${W}Shale_oil_extraction`,
+    explains: { what: ['USA:oil:up', 'USA:gas:up'], until: 2030 },
   },
   {
     id: 'macondo-2010', year: 2010, kind: 'disaster', title: 'Deepwater Horizon', place: 'Macondo prospect, Gulf of Mexico, USA',
@@ -319,6 +322,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     lon: 2.55, lat: 58.85, zoom: 6,
     text: 'Lundin\'s Avaldsnes discovery in 2010 and Statoil\'s Aldous Major South in 2011 prove to be one field holding some 2.7 billion barrels – in an area explored for 40 years. On stream in 2019, powered from shore, it produces a third of Norway\'s oil.',
     url: `${W}Johan_Sverdrup_oil_field`, fieldId: 'no-field-26376286',
+    explains: { what: ['NOR:oil:up'], until: 2030 },
   },
   {
     id: 'opec-2014', year: 2014, kind: 'market', title: 'OPEC lets the price fall', place: 'Vienna, Austria',
@@ -351,6 +355,8 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     lon: 56.40, lat: 26.55, zoom: 5,
     text: 'War with Iran begins on 28 February 2026 and tanker traffic through the strait, which carried about 20 million barrels a day, falls to a trickle. The IEA countries agree their largest ever emergency release, 400 million barrels. Gulf producers shut in up to 10.9 million barrels a day in May. Brent averages about $96 in 2026 (EIA estimate), against $69 in 2025. As of December 2026 flows are still constrained.',
     url: `${W}2026_Iran_war_fuel_crisis`,
+    explains: { what: ['brent:up', 'world:oil:drop', 'SAU:oil:drop', 'IRQ:oil:drop', 'KWT:oil:drop', 'QAT:oil:drop', 'ARE:oil:drop', 'IRN:oil:drop'], until: 2026 },
+    shifts: { production: ['me'], trade: ['me', 'ap'] },
   },
 ];
 
