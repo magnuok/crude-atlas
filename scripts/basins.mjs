@@ -11,6 +11,8 @@
  * Mediterranean no box follows the borders, and Saudi Zuluf was in "Iran (Zagros)". Where one basin lies on both sides of
  * a border (Eastern Venezuela and Trinidad, the Amu Darya) leave it out. Check the build log ("basins: … of world production assigned") after editing.
  */
+import { groupOf } from '../shared/companyGroups.ts';
+
 export const BASINS = [
   // --- North America ---------------------------------------------------------------------------------------
   { id: 'gom', name: 'Gulf of America', region: 'gom' },
@@ -87,7 +89,8 @@ export function basinOf(region, lon, lat, country) {
  * both counts that production twice. A unit is taken for a part of a field when its name says asset or phase
  * and a producing field nearby carries the same name stem – those are left out of the basin totals. Texas-style
  * operator units without "asset" in the name ("Spraberry (Trend Area) - Oxyrock Operating") are parts too, but
- * only of a whole field with the same stem, never of another operator's unit.
+ * only of a whole field with the same stem, never of another operator's unit. Nor is one operator's unit ("Marcellus -
+ * Diversified Production") the whole of another's.
  */
 const SUBUNIT = /\b(asset|phase)$|\(phase\b/i;
 // Texas Railroad Commission style operator units, "Spraberry (Trend Area) - Oxyrock Operating": one operator's
@@ -117,7 +120,7 @@ export function subunitIds(points) {
     const lower = p.name.toLowerCase();
     // an operator unit sits only inside the whole field, never inside another operator's unit
     const opUnit = !SUBUNIT.test(p.name);
-    const own = (parents.get(stem(p.name)) ?? []).filter((q) => q !== p && near(p, q) && !(opUnit && OPERATOR_UNIT.test(q.name)));
+    const own = (parents.get(stem(p.name)) ?? []).filter((q) => q !== p && near(p, q) && !(opUnit && OPERATOR_UNIT.test(q.name)) && !(/\s-\s/.test(q.name) && !lower.startsWith(q.name.toLowerCase())));
     if (opUnit) {
       if (own.length) out.set(p.id, own.reduce((a, b) => (d2(p, b) < d2(p, a) ? b : a)).id);
       continue;
@@ -144,6 +147,37 @@ export function subunitIds(points) {
     const already = points.filter((x) => out.get(x.id) === q.id).reduce((s, x) => s + (x.oe12 ?? 0), 0);
     const total = already + parts.reduce((s, x) => s + (x.oe12 ?? 0), 0);
     if (total <= 1.3 * (q.oe12 ?? 0)) for (const x of parts) out.set(x.id, q.id);
+  }
+  return out;
+}
+
+/** What a unit's figure must be older by to count as left over: the newest year is still incomplete, a year's lag is normal. */
+export const OLDER_YEARS = 2;
+
+/**
+ * Former operators' estimates: where Global Energy Monitor lists a field per operator ("Grogan - Indigo Minerals Gas
+ * Asset"), a new release adds today's operators with their new figures and keeps the units of those who have sold,
+ * with the last figure they had. In Louisiana the 2025 units alone come to the state's production; the older ones doubled
+ * it. `points` ({id, name, oe12, year, area, country, operator}): Map old unit → the unit counted, the same company's newest if
+ * it has one in the field, else the field's largest. Without a year or a state (`area`) nothing is compared.
+ */
+export function supersededIds(points) {
+  const fields = new Map();
+  for (const p of points) {
+    const i = p.name.lastIndexOf(' - ');
+    if (i < 0 || !p.year || !p.area) continue;
+    const key = [p.country, p.area, p.name.slice(0, i).toLowerCase()].join('|');
+    fields.set(key, [...(fields.get(key) ?? []), p]);
+  }
+  const out = new Map();
+  for (const units of fields.values()) {
+    const newest = Math.max(...units.map((p) => p.year));
+    const today = units.filter((p) => p.year === newest).sort((a, b) => b.oe12 - a.oe12);
+    for (const p of units) {
+      if (newest - p.year < OLDER_YEARS) continue;
+      const company = p.operator && groupOf(p.operator).id;
+      out.set(p.id, (today.find((q) => company && q.operator && groupOf(q.operator).id === company) ?? today[0]).id);
+    }
   }
   return out;
 }

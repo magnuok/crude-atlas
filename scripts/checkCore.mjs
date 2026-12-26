@@ -7,6 +7,8 @@
  * Findings: { level: 'error' | 'review' | 'warning' | 'known', code, country?, text }.
  */
 import { distinctive, groupOf } from '../shared/companyGroups.ts';
+import { OLDER_YEARS } from './basins.mjs';
+import { overlapOf } from './overlaps.mjs';
 import { iso3Of } from '../shared/iso3166.mjs';
 
 const SM3_TO_BBL = 6.2898;
@@ -213,6 +215,22 @@ export function splitCompanies(companies, operators, { apart = {}, operatorKboed
     else byWord.set(word, g);
   }
   return out;
+}
+
+/**
+ * Fields that stand in the totals for parts producing far more than they do (`times`, and `minKboed` more): then a rule
+ * took one of the parts for the whole. Left aside: pairs in overlaps.mjs (looked at) and parts whose estimate is years older
+ * than the field's (left out for that). `fields`: {id, name, oe12, prodYear, partOf}.
+ */
+export function checkParts(fields, { times = 2, minKboed = 30 } = {}) {
+  const kboed = (oe) => mboed(oe) * 1000;
+  const parts = new Map();
+  for (const f of fields) if (f.partOf && f.oe12 > 0 && !overlapOf(f.id)) parts.set(f.partOf, [...(parts.get(f.partOf) ?? []), f]);
+  return fields.filter((f) => parts.has(f.id)).flatMap((f) => {
+    const own = kboed(f.oe12 ?? 0), of = parts.get(f.id).filter((x) => !(f.prodYear - x.prodYear >= OLDER_YEARS)), sum = kboed(of.reduce((s, x) => s + x.oe12, 0));
+    if (sum < times * own || sum - own < minKboed) return [];
+    return [{ level: 'warning', code: 'parts-over', text: `${f.name} (${f.id}, ${Math.round(own)} kboe/d) stands in the totals for ${of.length} parts with ${Math.round(sum)} kboe/d: is it the whole field? The rules are in scripts/basins.mjs and scripts/overlaps.mjs` }];
+  });
 }
 
 const WORDS = /\b(oil and gas|gas and condensate|oil|gas|condensate|asset|field|fields|project|concession|complex|development|area|block|unit|lng)\b/g;

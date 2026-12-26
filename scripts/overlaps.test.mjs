@@ -64,3 +64,30 @@ test('a project, block or company-wide entry counts once, not again as its field
     assert.deepEqual([...parts].sort(), fields.map((f) => [f, of]).sort(), of);
   }
 });
+
+const unit = (id, name, oe12, year, area = 'Louisiana', operator = null) => ({ ...pt(id, name, oe12, -93.5, 32), year, area, country: 'US', operator });
+
+test('a former operator’s old estimate is left out where the field has newer figures', () => {
+  const parts = fieldParts([
+    unit('swn', 'Grogan - SWN Production (Louisiana), LLC Gas Asset', 2.5, 2023, 'Louisiana', 'Swn Production (Louisiana)'),
+    unit('indigo', 'Grogan - Indigo Minerals Gas Asset', 1.9, 2020, 'Louisiana', 'Indigo Minerals'),
+    unit('other', 'Grogan - Tellurian Operating Gas Asset', 1, 2023, 'Louisiana', 'Tellurian Operating'),
+    unit('expand', 'Grogan - Expand Operating Gas Asset', 4.2, 2025, 'Louisiana', 'Expand Operating'),
+    unit('aethon', 'Grogan - Aethon Energy Gas Asset', 6, 2025, 'Louisiana', 'Aethon Energy Operating'),
+    unit('lag', 'Grogan - Bpx Operating Gas Asset', 1, 2024, 'Louisiana', 'Bpx Operating'), // a year behind is no sign of anything
+  ]);
+  // counted by the same company's newer unit if it has one, else by the field's largest
+  assert.deepEqual(Object.fromEntries(parts), { swn: 'expand', indigo: 'expand', other: 'aethon' });
+});
+
+test('old estimates stay where nothing newer covers the same field in the same state', () => {
+  assert.equal(fieldParts([
+    unit('a', 'Wildcat - Converse County - Chesapeake Oil and Gas Asset', 2, 2020, 'Wyoming'),
+    unit('b', 'Wildcat - Campbell County - Eog Resources Oil and Gas Asset', 5, 2024, 'Wyoming'),
+    unit('c', 'Holly - Indigo Minerals Gas Asset', 1, 2020),
+    unit('d', 'Holly - Someone Gas Asset', 1, 2025, 'Colorado'),
+  ]).has('c'), false);
+  assert.equal(fieldParts([unit('a', 'Wildcat - Converse County - Chesapeake Oil and Gas Asset', 2, 2020, 'Wyoming'), unit('b', 'Wildcat - Campbell County - Eog Resources Oil and Gas Asset', 5, 2024, 'Wyoming')]).size, 0);
+  // no years given (the map tiles): nothing to compare
+  assert.equal(fieldParts([pt('x', 'Grogan - Indigo Minerals Gas Asset', 2), pt('y', 'Grogan - Expand Operating Gas Asset', 4)]).size, 0);
+});
