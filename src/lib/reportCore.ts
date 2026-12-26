@@ -4,10 +4,8 @@
  */
 
 import { ISO3 } from '../../shared/iso3166.mjs';
-import { gasText, oeText as kboe, oilText } from '../../shared/placeCore.ts';
 import type { Company } from '../types';
 import type { BrowseRow } from '../../shared/browseCore.ts';
-import type { OfficialProduction } from '../../shared/placeCore.ts';
 
 export type ReportField = BrowseRow & { share: number };
 

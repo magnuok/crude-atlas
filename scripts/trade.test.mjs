@@ -135,22 +135,27 @@ test('shares: how the purchases of a country are divided, per fuel', () => {
 
 test('share headline: the largest partner that is a country, in its main direction', () => {
   const same = buying([flow('me-other', 'CHN', 'crude', 40), flow('RUS', 'CHN', 'crude', 35), flow('SAU', 'CHN', 'crude', 25), flow('RUS', 'CHN', 'pipeline', 30), flow('QAT', 'CHN', 'lng', 20)]);
-  assert.equal(shareHeadline(same, china, 'total'), 'China gets 35 % of its oil imports and 60 % of its gas imports from Russia');
-  assert.equal(shareHeadline(same, china, 'oil'), 'China gets 35 % of its oil imports from Russia');
+  assert.equal(shareHeadline(same, china, 'total').text, 'China got 35 % of its oil imports and 60 % of its gas imports from Russia');
+  assert.equal(shareHeadline(same, china, 'oil').text, 'China got 35 % of its oil imports from Russia');
   const two = buying([flow('ARE', 'JPN', 'crude', 36), flow('SAU', 'JPN', 'crude', 34), flow('USA', 'JPN', 'lng', 5)]);
-  assert.equal(shareHeadline(two, { code: 'JPN', name: 'Japan' }, 'total'), 'Japan gets 51 % of its oil imports from the United Arab Emirates and all of its LNG imports from the United States');
+  assert.equal(shareHeadline(two, { code: 'JPN', name: 'Japan' }, 'total').text, 'Japan got 51 % of its oil imports from the United Arab Emirates and all of its LNG imports from the United States');
   // a seller: where its exports go, not the little it buys
   const seller = buying([flow('SAU', 'CHN', 'crude', 60), flow('SAU', 'JPN', 'crude', 40), flow('ARE', 'SAU', 'products', 2)]);
-  assert.equal(shareHeadline(seller, { code: 'SAU', name: 'Saudi Arabia' }, 'total'), 'Saudi Arabia sends 60 % of its oil exports to China');
+  assert.equal(shareHeadline(seller, { code: 'SAU', name: 'Saudi Arabia' }, 'total').text, 'Saudi Arabia sent 60 % of its oil exports to China');
   const both = buying([flow('CAN', 'USA', 'crude', 90), flow('SAU', 'USA', 'crude', 10), flow('USA', 'JPN', 'lng', 50), flow('USA', 'CHN', 'lng', 50.1)]);
-  assert.equal(shareHeadline(both, { code: 'USA', name: 'United States' }, 'total'), 'The United States gets 90 % of its oil imports from Canada and sends 50 % of its gas exports to China');
+  assert.equal(shareHeadline(both, { code: 'USA', name: 'United States' }, 'total').text, 'The United States got 90 % of its oil imports from Canada and sent 50 % of its gas exports to China');
+});
+
+test('share headline: what it rests on', () => {
+  const s = shareHeadline(buying([flow('RUS', 'CHN', 'crude', 35), flow('SAU', 'CHN', 'crude', 25)]), china, 'total');
+  assert.deepEqual(s.parts.map((p) => [p.group, p.side, p.partner.id, p.shares.rows.length]), [['oil', 'buys', 'RUS', 2]]);
 });
 
 test('share headline: never a sum, never a crumb, never LNG passed off as all gas', () => {
   const sum = buying([flow('me-other', 'CHN', 'crude', 95), flow('RUS', 'CHN', 'crude', 5)]);
   assert.equal(shareHeadline(sum, china, 'oil'), null);
   const lng = buying([flow('NOR', 'eu-eu', 'pipeline', 86), flow('USA', 'ITA', 'lng', 9), flow('QAT', 'ITA', 'lng', 11)]);
-  assert.equal(shareHeadline(lng, { code: 'ITA', name: 'Italy' }, 'total'), 'Italy gets 55 % of its LNG imports from Qatar');
+  assert.equal(shareHeadline(lng, { code: 'ITA', name: 'Italy' }, 'total').text, 'Italy got 55 % of its LNG imports from Qatar');
   assert.equal(shareHeadline(trade, { code: 'DEU', name: 'Germany' }, 'total'), null);
 });
 

@@ -350,6 +350,13 @@ export interface HistoryEvent {
   fieldId?: string;
   /** map zoom when flying to the event (default 4.5) */
   zoom?: number;
+  /**
+   * Insights: the developments its text gives the background to ("USA:oil:up", "brent:up"), and the last year of figures
+   * it still explains – after that the link would outlive its reason.
+   */
+  explains?: { what: string[]; until: number };
+  /** Insights: the trade regions where it changed production or trade so much that older figures no longer show how things are. */
+  shifts?: { production?: string[]; trade?: string[] };
 }
 
 export type HistoryFuel = 'oil' | 'gas' | 'total';
