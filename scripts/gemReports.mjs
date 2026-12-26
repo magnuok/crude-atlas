@@ -2,6 +2,7 @@
  * Production reported to national and state regulators, put in place of GEM's estimates: one function per source, each
  * null when the source cannot be read (GEM's estimates are kept), with the note its fields get.
  */
+import { isIdle } from './idleFields.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { dataDir, labelPoint, round, titleCase } from './lib.mjs';
@@ -138,7 +139,7 @@ export function senerNote(r) {
 /** Trinidad and Tobago: what the MEEI's production per company changes in GEM's units (meeiFields) – null without the bulletins. */
 export async function trinidadProduction(units) {
   const tt = units.filter((f) => splitCountries(f.properties.CountriesOrAreas).includes('Trinidad and Tobago')).map((f) => f.properties);
-  const views = tt.map((p) => ({ p, name: fieldName(p.PipelineName), operator: p.Operator || p.Parent || '', hc: p.FuelType || '', oil: Number(p.ProdOil) || 0, gas: Number(p.ProdGas) || 0 }));
+  const views = tt.map((p) => ({ p, name: fieldName(p.PipelineName), operator: p.Operator || p.Parent || '', hc: p.FuelType || '', oil: Number(p.ProdOil) || 0, gas: Number(p.ProdGas) || 0, idle: isIdle(p.Status) }));
   let plan;
   try {
     const prod = await meeiProduction({ log });
@@ -147,7 +148,7 @@ export async function trinidadProduction(units) {
     log(`WARNING MEEI production not read (${why(e)}) – Trinidad and Tobago keeps GEM's estimates`);
     return null;
   }
-  plan.reported = new Map([...plan.reported].map(([v, r]) => [v.p, r]));
+  plan.reported = new Map([...plan.reported].map(([v, r]) => [v.p, v.idle ? { ...r, idle: v.p.Status } : r]));
   const rep = [...plan.reported.values()];
   const kbd = (msm3) => Math.round((msm3 * 1e6 * BBL_PER_SM3) / 365 / 1000);
   log(`MEEI: ${rep.filter((r) => r.last12 > 0).length} of ${tt.length} units of Trinidad and Tobago get production (${plan.files.join(', ')}; ${plan.months} months to ${plan.to}): ${kbd(rep.reduce((t, r) => t + r.oil12, 0))} kb/d oil and condensate, ${round(rep.reduce((t, r) => t + r.gas12, 0), 1)} bcm/y gas`);
@@ -158,7 +159,7 @@ export async function trinidadProduction(units) {
 
 export function meeiNote(r) {
   const scaled = r.months < 12 ? ` The annual figures scale the ${r.months} months published so far to a year.` : '';
-  if (!r.companies.length) return `The Ministry of Energy and Energy Industries reports production per company, monthly to ${r.to}; none of it is attributed to this unit (no company reporting production operates it). Global Energy Monitor's estimate is not used, so the country's production is not counted twice.`;
+  if (!r.companies.length) return `The Ministry of Energy and Energy Industries reports production per company, monthly to ${r.to}; none of it is attributed to this unit (${r.idle ? `Global Energy Monitor lists it as ${r.idle}` : 'no company reporting production operates it'}). Global Energy Monitor's estimate is not used, so the country's production is not counted twice.`;
   const pct = (v) => `${Math.round(v * 100)} %`;
   const parts = r.companies.map((c) => `${c.company}: ${[c.oilShare > 0 ? `${pct(c.oilShare)} of its oil` : '', c.gasShare > 0 ? `${pct(c.gasShare)} of its gas` : ''].filter(Boolean).join(', ')}`);
   return `Production is reported monthly per company to the Ministry of Energy and Energy Industries of Trinidad and Tobago (Consolidated Monthly Bulletins, to ${r.to}), not per field. This unit is given a share of its operator's reported volumes (${parts.join('; ')}), in proportion to Global Energy Monitor's estimates for the operator's fields (a field without one counts as the operator's average field) – the operator's total is the reported one, the split between its fields is an approximation.${scaled} Source: Ministry of Energy and Energy Industries, Trinidad and Tobago.`;

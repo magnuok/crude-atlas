@@ -28,7 +28,8 @@ import SwipeLabel from './components/SwipeLabel';
 import { paramsFromState, type NavState } from './lib/navCore.ts';
 import TradeCrumbs from './components/TradeCrumbs';
 import { areaCountries, companiesInPlace, countryRatios, dataBasis, deviatingCountries, deviationText, isWorldView, metricsFor, oeText, officialProduction, placeLabel, placeRows, viewPlace, viewTotals, type Place } from '../shared/placeCore.ts';
-import { PANEL_W, RAIL_W, clampPanelWidth, isWidePanel } from './lib/panelCore.ts';
+import { PANEL_W, RAIL_W, clampPanelWidth, isNarrowMap, isWidePanel } from './lib/panelCore.ts';
+import { safeAreas } from './lib/safeArea.ts';
 import FullButton from './components/FullButton';
 import PanelResizer from './components/PanelResizer';
 import Nearby from './components/Nearby';
@@ -103,6 +104,12 @@ const TOUR_CAPTION_H = 200;
 const ISO3_EXCEPTIONS: Record<string, string> = { GBR: 'UK', CIV: 'CI', COG: 'CG', MMR: 'MM', TUR: 'TR', BIH: 'BA', TTO: 'TT' };
 /** What a saved feature is, in Mine */
 const KIND_NAMES: Record<string, string> = { field: 'Field', discovery: 'Discovery', facility: 'Facility', pipeline: 'Pipeline', wellbore: 'Wellbore', licence: 'Licence', flare: 'Gas flaring site', emission: 'Emission site', storage: 'CO₂ storage' };
+/** the window's width without the safe areas at its sides (an iPhone Duo's or a turned phone's camera) */
+const windowSize = () => {
+  const safe = safeAreas();
+  return { winW: window.innerWidth - safe.left - safe.right, safeLeft: safe.left };
+};
+
 export default function App() {
   const params = new URLSearchParams(location.search);
   const [initialBounds] = useState(() => startBounds(params));
@@ -234,9 +241,9 @@ export default function App() {
   const [panelWanted, setPanelWanted] = useState(() => {
     try { return Number(localStorage.getItem('ogm.panelW')) || PANEL_W; } catch { return PANEL_W; }
   });
-  const [winW, setWinW] = useState(() => window.innerWidth);
+  const [{ winW, safeLeft }, setWin] = useState(windowSize);
   useEffect(() => {
-    const onResize = () => setWinW(window.innerWidth);
+    const onResize = () => setWin(windowSize());
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -245,7 +252,9 @@ export default function App() {
     setPanelWanted(w);
     try { localStorage.setItem('ogm.panelW', String(w)); } catch { /* ignore */ }
   }, []);
-  const leftInset = mobile || touring ? 0 : RAIL_W + (panelOpen ? panelW + 12 : 0);
+  const leftInset = mobile || touring ? 0 : safeLeft + RAIL_W + (panelOpen ? panelW + 12 : 0);
+  /** little map beside the panel (an iPad held upright, an open iPhone Duo): what lies on it is laid out as on a phone */
+  const mapNarrow = !mobile && !touring && isNarrowMap(safeLeft + winW - leftInset);
   /** the panel as a full page over the map (?full=1) – what is about one thing, a list or the companies */
   const [fullWanted, setFull] = useState(params.get('full') === '1');
   const canFull = !mobile && panelOpenDesktop && !touring && (!!selectedId || tab === 'companies' || (tab === 'explore' && lens !== 'history'));
@@ -1049,6 +1058,29 @@ export default function App() {
       setSelectedId(null);
     }
   }, [mobile, menuOpen]);
+  // An iPhone Duo opened or closed, an iPad turned: the other layout goes on with what was open in this one
+  const layoutWas = useRef(mobile);
+  useEffect(() => {
+    if (layoutWas.current === mobile) return;
+    layoutWas.current = mobile;
+    if (mobile) {
+      if (layersOpenDesktop) setOverlay('layers');
+      setLayersOpenDesktop(false);
+      if (!panelOpenDesktop && !menuOpen) setSheet('peek');
+      else if (sheetSnap.current === 'peek') setSheet('half');
+      return;
+    }
+    if (overlay === 'layers') setLayersOpenDesktop(true);
+    setOverlay(null);
+    // More is a tab on phones only: here it is the menu of the gear
+    const more = tab === 'more' && !selectedId;
+    if (more) {
+      replaceNext.current = true;
+      setTab('explore');
+      setMenuOpen(sheetSnap.current !== 'peek');
+    }
+    setPanelOpenDesktop(!more && (sheetSnap.current !== 'peek' || !!selectedId));
+  }, [mobile, overlay, tab, selectedId, layersOpenDesktop, panelOpenDesktop, menuOpen, setSheet, replaceNext]);
   const overview = !!basins?.basins.length && !historyOn && mapLayers.mode !== 'world' && mapLayers.visible.bubbles && clusteredView(mapLayers, !!focus);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   /** the guide waits while something covers the map */
@@ -1077,19 +1109,21 @@ export default function App() {
     : { ...featureText(selected), name: markedName };
   /** the list, lens or tab an object is opened from */
   const listName = tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
-  /** what "←" on an object leads to: the page before it, else where it would have been opened from */
-  const openedFromName = behind ?? listName;
   const openCompany = tab === 'companies' && company ? company.short : null;
   const tradeName = tradeUp ? (pricesOpen ? 'Prices' : countryCode ? tradeCountryName ?? countryCode : tradeRegionId ? tradeRegion(tradeRegionId).name : null) : null;
   const pageName = report ? 'Report' : aboutOpen ? 'About the data' : selected ? lowered?.name ?? niceName(selected.name) : openCompany ?? tradeName ?? (tab === 'explore' && lens === 'oilgas' && overviewRegion ? 'Official statistics' : listName);
   useEffect(() => namePage(pageName));
-  // Phones: a swipe to the right is "←", one to the left goes forward to the page just gone back from
+  /** the page before this one; from a full page that is the same one beside the map */
+  const behindName = full && behind === pageName ? 'Map' : behind;
+  /** what "←" on an object leads to: the page before it, else where it would have been opened from */
+  const openedFromName = behindName ?? listName;
+  // A swipe to the right on the panel is "←", one to the left goes forward to the page just gone back from
   usePageSwipe(sheet.scrollRef, {
-    enabled: mobile && sheet.snap !== 'peek' && !overlay,
+    enabled: mobile ? sheet.snap !== 'peek' && !overlay : panelOpen,
     onBack: tradeUp ?? (panelParent ? () => goBack(panelParent) : null),
     onForward: forward ? forward.go : null,
   });
-  const backName = tradeUp ? (countryCode && tradeRegionId ? tradeRegion(tradeRegionId).name : 'World') : behind ?? (selected ? listName : openCompany ? 'Companies' : 'Explore');
+  const backName = tradeUp ? (countryCode && tradeRegionId ? tradeRegion(tradeRegionId).name : 'World') : behindName ?? (selected ? listName : openCompany ? 'Companies' : 'Explore');
   /** Explore's start page on a phone: the ⓘ of the place bar opens the note on the figures there, elsewhere About data */
   const figuresNote = mobile && tab === 'explore' && lens === 'oilgas' && !overviewRegion && !browseList;
   const figuresOpen = figuresNote && figuresFor === place.where;
@@ -1155,7 +1189,7 @@ export default function App() {
     <div
       ref={sheet.rootRef}
       data-guide={guideShown ? GUIDE_STEPS[guide.step].id : undefined}
-      className={`app theme-${layers.basemap}${touring ? ' touring' : ''}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${full ? ' panel-full' : ''}${wide ? ' panel-wide' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
+      className={`app theme-${layers.basemap}${touring ? ' touring' : ''}${historyOn ? ' has-timeline' : ''}${mobile ? ` is-mobile sheet-${sheet.snap}` : ''}${!mobile && panelOpen ? ' panel-open' : ''}${full ? ' panel-full' : ''}${wide ? ' panel-wide' : ''}${mapNarrow ? ' map-narrow' : ''}${!mobile && layersOpenDesktop ? ' layers-open' : ''}`}
       style={(mobile ? { '--sheet-h': `${sheet.height}px` } : { '--map-left': `${leftInset}px`, '--panel-w': `${panelW}px` }) as unknown as React.CSSProperties}
     >
       <MapView
@@ -1239,7 +1273,7 @@ export default function App() {
           hiddenSources={disabledSources}
           countryFilter={layers.countries}
           onPick={(p) => (p.type === 'prices' ? openPrices() : onSearchPick(p))}
-          placeholder={mobile ? 'Fields, companies, countries…' : undefined}
+          placeholder={mobile || mapNarrow ? 'Fields, companies, countries…' : undefined}
           jumps={jumps}
           onJump={(j) => { setBrowse(null); setPlace(`b:${j.id}`); }}
           onFocus={() => {
@@ -1449,8 +1483,8 @@ export default function App() {
             </>
           ) : null}
         </div>
-        {mobile && <SwipeLabel back={backName} forward={forward?.name ?? ''} />}
-        {!mobile && panelOpen && !full && <PanelResizer width={panelW} rootRef={sheet.rootRef} onWidth={setPanelW} onFull={() => { if (canFull) openFull(); }} />}
+        <SwipeLabel back={backName} forward={forward?.name ?? ''} />
+        {!mobile && panelOpen && !full && <PanelResizer width={panelW} win={winW} left={safeLeft} rootRef={sheet.rootRef} onWidth={setPanelW} onFull={() => { if (canFull) openFull(); }} />}
       </aside>
 
       {reportKey && (
@@ -1494,7 +1528,7 @@ export default function App() {
       {!tileProblem && <MapLegend company={!!company} layers={mapLayers} zoom={view?.zoom ?? null} overview={overview} history={historyOn} />}
       {!tileProblem && !touring && !historyOn && view && !(mobile && sheet.snap === 'full') && (
         <StatusLine
-          compact={mobile || winW - leftInset < 760}
+          compact={mobile || safeLeft + winW - leftInset < 760}
           producing={inView ? inView.producing : null}
           kboed={inView ? msm3ToKboed(inView.oe12, 365) : 0}
           official={viewOfficial}

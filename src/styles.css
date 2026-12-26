@@ -1,5 +1,7 @@
 :root {
-  --rail-w: 72px;
+  /* what the camera, rounded corners or Safari's bars take of the screen: not the same at both sides on an iPhone Duo */
+  --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px);
+  --rail-w: calc(72px + var(--safe-l));
   --panel-w: 400px;
   --font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* Brand constants (see docs/BRAND.md) */
@@ -91,7 +93,7 @@ a:hover { text-decoration: underline; }
   background: var(--panel-solid);
   border-right: 1px solid var(--border);
   box-shadow: 6px 0 24px rgba(0, 0, 0, 0.18);
-  display: flex; flex-direction: column; overflow: hidden; z-index: 2;
+  display: flex; flex-direction: column; overflow: hidden; z-index: 2; padding-top: var(--safe-t);
   transition: transform 0.25s ease, visibility 0.25s;
 }
 .sidebar.closed { transform: translateX(-100%); visibility: hidden; }
@@ -101,7 +103,7 @@ select, input[type='search'] {
   border-radius: var(--r-control); padding: 9px 11px; font: inherit; font-size: var(--fs-body); outline: none;
 }
 select:focus, input[type='search']:focus { border-color: var(--accent); }
-.panel-scroll { overflow-y: auto; flex: 1; }
+.panel-scroll { overflow-y: auto; flex: 1; padding-bottom: var(--safe-b); }
 .panel-body { padding: 16px; }
 
 .search { position: relative; width: min(580px, 100%); }
@@ -348,7 +350,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 @keyframes sk { to { background-position: -200% 0; } }
 
 /* ---------------- Layers panel ---------------- */
-.layers { position: absolute; top: 12px; right: 12px; z-index: 2; width: 250px; }
+.layers { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); z-index: 2; width: 250px; }
 /* open, it is wider: room for a hint and a count beside each layer */
 .layers.open { width: 290px; }
 .layers-close { margin-left: auto; color: var(--muted); font-size: var(--fs-small); }
@@ -470,7 +472,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .story-nav { font-variant-numeric: tabular-nums; }
 
 .timeline {
-  position: absolute; z-index: 2; left: calc(var(--map-left, 72px) + 12px); right: 64px; bottom: 12px; height: 64px;
+  position: absolute; z-index: 2; left: calc(var(--map-left, 72px) + 12px); right: calc(64px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); height: 64px;
   display: flex; align-items: center; gap: 10px; padding: 8px 12px;
   background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: var(--r-card);
   box-shadow: 0 10px 40px rgba(0,0,0,.35);
@@ -491,7 +493,8 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .tl-follow { display: flex; align-items: center; gap: 5px; color: var(--muted); white-space: nowrap; flex: none; cursor: pointer; }
 .tl-follow input { accent-color: var(--accent); margin: 0; }
 .tl-close { background: var(--hover); border: 0; color: var(--text); border-radius: 50%; width: 24px; height: 24px; cursor: pointer; flex: none; }
-.has-timeline .maplibregl-ctrl-bottom-right { bottom: 84px; }
+.maplibregl-ctrl-bottom-right { right: var(--safe-r); bottom: var(--safe-b); }
+.has-timeline .maplibregl-ctrl-bottom-right { bottom: calc(84px + var(--safe-b)); }
 
 /* ================================================================
    Phones (iPhone first): draggable bottom sheet, safe areas, touch
@@ -505,7 +508,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
   /* --- the sheet --- */
   .sidebar {
-    top: auto; left: 0; right: 0; bottom: 0; width: auto;
+    top: auto; left: 0; right: 0; bottom: 0; width: auto; padding: 0 var(--safe-r) 0 var(--safe-l);
     height: var(--sheet-h, 50%);
     border-radius: var(--r-panel) var(--r-panel) 0 0; border-bottom: 0;
     box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35);
@@ -535,15 +538,6 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .toolbar { padding: 0 14px 0; gap: 10px; border-bottom: 1px solid var(--border); }
   .sheet-peek .toolbar { border-bottom-color: transparent; }
   .sheet-peek:not(.sheet-dragging) .panel-scroll { visibility: hidden; }
-  /* a sideways swipe: where it leads, at the side the page moves away from; coloured once letting go turns the page */
-  .swipe-label {
-    position: absolute; z-index: 5; top: 50%; max-width: 60%; padding: 9px 14px; border-radius: var(--r-pill); background: var(--card); border: 1px solid var(--border); color: var(--text);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, .25); font-size: var(--fs-name); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; visibility: hidden; opacity: var(--swipe, 0);
-  }
-  .swipe-label.to-back { left: 10px; }
-  .swipe-label.to-forward { right: 10px; }
-  .sidebar[data-swiping='back'] .swipe-label.to-back, .sidebar[data-swiping='forward'] .swipe-label.to-forward { visibility: visible; }
-  .sidebar[data-turns] .swipe-label { background: var(--accent); border-color: transparent; color: var(--on-accent); }
   .panel-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: env(safe-area-inset-bottom); }
   .panel-body { padding: 14px 14px 24px; }
   .search-results { max-height: 50vh; max-height: 50dvh; }
@@ -570,7 +564,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .hover-tip { display: none; }
 
   /* --- layers: round button top-right, panel drops down full width --- */
-  .layers { width: auto; top: calc(env(safe-area-inset-top) + 10px); right: 10px; z-index: 4; }
+  .layers { width: auto; top: calc(env(safe-area-inset-top) + 10px); right: calc(10px + var(--safe-r)); z-index: 4; }
   .layers.open { left: 10px; width: auto; }
   .layers-toggle { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: var(--r-card); box-shadow: 0 4px 16px rgba(0,0,0,.3); }
   .layers-toggle svg { width: 20px; height: 20px; }
@@ -601,7 +595,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
   /* --- history timeline floats above the sheet --- */
   .timeline {
-    left: 8px; right: 8px; bottom: calc(var(--sheet-h, 0px) + 8px); height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 8px;
+    left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); bottom: calc(var(--sheet-h, 0px) + 8px); height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 8px;
     transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
   }
   .sheet-full .timeline { visibility: hidden; }
@@ -774,7 +768,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 /* --- app menu (gear / ☰) and "About the data" --- */
 .menu-backdrop { position: fixed; inset: 0; z-index: 40; }
 .app-menu {
-  position: fixed; z-index: 41; left: calc(var(--rail-w, 72px) + 8px); bottom: 12px; width: 280px;
+  position: fixed; z-index: 41; left: calc(var(--rail-w, 72px) + 8px); bottom: calc(12px + var(--safe-b)); width: 280px;
   background: var(--panel-solid); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 12px;
   box-shadow: 0 12px 36px rgba(0,0,0,.28); display: grid; gap: 8px;
 }
@@ -811,7 +805,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .is-mobile .app-menu { left: 8px; right: 8px; width: auto; bottom: auto; top: calc(env(safe-area-inset-top) + 64px); }
 .is-mobile .app-menu-items a, .is-mobile .app-menu-items button { padding: 12px 8px; font-size: var(--fs-head); }
 .is-mobile .modal-backdrop { padding: 0; align-items: stretch; }
-.is-mobile .modal { border-radius: 0; max-height: none; height: 100%; width: 100%; border: 0; padding-top: env(safe-area-inset-top); }
+.is-mobile .modal { border-radius: 0; max-height: none; height: 100%; width: 100%; border: 0; padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }
 
 @media (max-width: 800px) {
   /* five tabs, icon over label, no sideways scrolling */
@@ -879,7 +873,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
    ================================================================ */
 .rail {
   position: absolute; z-index: 3; top: 0; left: 0; bottom: 0; width: var(--rail-w);
-  display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 6px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: calc(10px + var(--safe-t)) 6px calc(10px + var(--safe-b)) calc(6px + var(--safe-l)); overflow-y: auto; scrollbar-width: none;
   background: var(--panel-solid); border-right: 1px solid var(--border);
 }
 .rail-logo { display: grid; place-items: center; height: 48px; margin-bottom: 8px; background: none; border: 0; cursor: pointer; border-radius: var(--r-card); }
@@ -896,7 +890,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .rail-bottom { margin-top: auto; }
 
 .topbar {
-  position: absolute; z-index: 3; top: 12px; left: var(--map-left, var(--rail-w)); right: 0;
+  position: absolute; z-index: 3; top: calc(12px + var(--safe-t)); left: var(--map-left, var(--rail-w)); right: var(--safe-r);
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 0 136px 0 16px; pointer-events: none; transition: left 0.25s ease;
 }
@@ -916,7 +910,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .scope-seg button:disabled { opacity: .5; cursor: default; }
 
 @media (max-width: 800px) {
-  .topbar { top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 64px; padding: 0; align-items: stretch; gap: 8px; }
+  .topbar { top: calc(env(safe-area-inset-top) + 10px); left: calc(10px + var(--safe-l)); right: calc(64px + var(--safe-r)); padding: 0; align-items: stretch; gap: 8px; }
   .search { width: 100%; }
   .search-box { height: 46px; border-radius: var(--r-panel); padding-left: 10px; }
   .search.open .search-box { border-radius: var(--r-panel) var(--r-panel) 0 0; }
@@ -936,7 +930,6 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
   .sidebar { left: 0; width: auto; border-right: 0; background: var(--panel); backdrop-filter: blur(12px); }
   .sidebar.closed { transform: none; visibility: visible; }
   .toolbar { padding: 0 6px; }
-  .timeline { left: 8px; }
 }
 /* live tankers (AIS) */
 .tanker-cats { margin: 2px 0 4px; }
@@ -964,7 +957,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .layers-sheet {
   position: fixed; z-index: 35; left: 0; right: 0; bottom: 0; max-height: 64vh; max-height: 64dvh;
   display: flex; flex-direction: column; background: var(--panel-solid); border-top: 1px solid var(--border);
-  border-radius: var(--r-panel) var(--r-panel) 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.35); padding-bottom: env(safe-area-inset-bottom);
+  border-radius: var(--r-panel) var(--r-panel) 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.35); padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
 }
 .layers-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 6px 16px; border-bottom: 1px solid var(--border); }
 .layers-sheet-head h2 { margin: 0; font-size: var(--fs-title); }
@@ -974,11 +967,11 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
 /* --- the legend on the map ---------------------------------------------------- */
 .map-legend {
-  position: absolute; z-index: 2; left: calc(var(--map-left, 72px) + 12px); bottom: 28px; max-width: 280px;
+  position: absolute; z-index: 2; left: calc(var(--map-left, 72px) + 12px); bottom: calc(28px + var(--safe-b)); max-width: 280px;
   background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: var(--r-card);
   box-shadow: 0 4px 16px rgba(0,0,0,.25); font-size: var(--fs-small);
 }
-.has-timeline .map-legend { bottom: 96px; }
+.has-timeline .map-legend { bottom: calc(96px + var(--safe-b)); }
 .map-legend-toggle { display: flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--text); font: inherit; font-weight: 600; font-size: var(--fs-body); padding: 7px 11px; cursor: pointer; }
 .map-legend-body { max-height: 46vh; overflow-y: auto; padding: 0 11px 10px; }
 .map-legend-group + .map-legend-group { margin-top: 8px; }
@@ -1003,7 +996,7 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
 @media (max-width: 800px) {
   /* next to the globe / locate buttons, above the sheet */
-  .map-legend { left: auto; right: 64px; bottom: calc(var(--sheet-h, 0px) + 44px); max-width: calc(100vw - 84px); transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .map-legend { left: auto; right: calc(64px + var(--safe-r)); bottom: calc(var(--sheet-h, 0px) + 44px); max-width: calc(100vw - 84px); transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
   .has-timeline .map-legend { bottom: calc(var(--sheet-h, 0px) + 120px); }
   .lens-chips .quick-chip { padding: 8px 11px; font-size: var(--fs-body); }
   .sheet-full .map-legend { visibility: hidden; }
@@ -1146,7 +1139,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 @media (max-width: 800px) { .search-jump-chips .chip { font-size: var(--fs-body); padding: 7px 12px; } }
 
 /* --- Country report: a full-width page over the map ------------------------- */
-.report-page { position: fixed; z-index: 30; top: 0; bottom: 0; right: 0; left: var(--rail-w, 72px); overflow-y: auto; background: var(--panel-solid); color: var(--text); overscroll-behavior: contain; }
+.report-page { position: fixed; z-index: 30; top: 0; bottom: 0; right: 0; left: var(--rail-w, 72px); padding: var(--safe-t) var(--safe-r) var(--safe-b) 0; overflow-y: auto; background: var(--panel-solid); color: var(--text); overscroll-behavior: contain; }
 .report-inner { max-width: 1040px; margin: 0 auto; padding: 28px 32px 40px; }
 .report-head { position: sticky; top: 0; z-index: 1; background: var(--panel-solid); margin: -28px -32px 0; padding: 22px 32px 0; border-bottom: 1px solid var(--border); }
 .report-kicker { font-size: var(--fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
@@ -1175,7 +1168,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .report-foot { margin-top: 30px; }
 .report-link { margin-top: 14px; }
 @media (max-width: 800px) {
-  .report-page { left: 0; z-index: 46; padding-top: env(safe-area-inset-top); }
+  .report-page { left: 0; z-index: 46; padding-left: var(--safe-l); }
   .report-inner { padding: 18px 16px 32px; }
   .report-head { margin: -18px -16px 0; padding: 14px 16px 0; }
   .report-title-row h1 { font-size: var(--fs-big); }
@@ -1187,7 +1180,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 /* --- Quick guide: a card at the foot of the map; what the step is about is outlined --------------- */
 /* under the search box and its results (3), over the legend and the status line (2) */
 .guide {
-  position: absolute; z-index: 2; bottom: 72px; left: calc((100vw + var(--map-left, 72px)) / 2); transform: translateX(-50%);
+  position: absolute; z-index: 2; bottom: calc(72px + var(--safe-b)); left: calc((100vw + var(--map-left, 72px)) / 2); transform: translateX(-50%);
   width: min(340px, calc(100vw - var(--map-left, 72px) - 24px)); padding: 12px 16px 14px;
   background: var(--panel-solid); border: 1px solid var(--border); border-radius: var(--r-panel); box-shadow: 0 12px 40px rgba(0,0,0,.3);
 }
@@ -1207,14 +1200,14 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 [data-guide='panels'] :is([data-hint='menu-explore'], [data-hint='menu-companies'], [data-hint='menu-mine']) .tab-icon { outline: 2.5px solid var(--accent); }
 [data-guide='panels'] .tabs .tab-icon { border-radius: var(--r-control); outline-offset: 2px; }
 @media (max-width: 800px) {
-  .guide { left: 10px; right: 10px; width: auto; transform: none; bottom: calc(var(--sheet-h, 0px) + 12px); }
+  .guide { left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); width: auto; transform: none; bottom: calc(var(--sheet-h, 0px) + 12px); }
   .guide-x { width: 40px; height: 40px; margin: -8px -12px -8px 0; }
   .guide p { font-size: var(--fs-name); }
   .guide-actions .btn { padding: 11px clamp(10px, 4vw, 16px); font-size: var(--fs-name); }
 }
 
 /* --- Status line: what is in view, at the foot of the map ------------------- */
-.status-line { position: absolute; z-index: 2; bottom: 28px; left: calc((100vw + var(--map-left, 72px)) / 2); transform: translateX(-50%); max-width: max(220px, calc(100vw - var(--map-left, 72px) - 420px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 7px; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: var(--r-pill); box-shadow: 0 4px 16px rgba(0,0,0,.2); color: var(--text); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; padding: 6px 13px; cursor: pointer; }
+.status-line { position: absolute; z-index: 2; bottom: calc(28px + var(--safe-b)); left: calc((100vw + var(--map-left, 72px)) / 2); transform: translateX(-50%); max-width: max(220px, calc(100vw - var(--map-left, 72px) - 420px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 7px; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: var(--r-pill); box-shadow: 0 4px 16px rgba(0,0,0,.2); color: var(--text); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; padding: 6px 13px; cursor: pointer; }
 .status-line:hover { border-color: var(--accent); }
 .status-live { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex: none; box-shadow: 0 0 0 3px rgba(34,197,94,.22); }
 @media (prefers-reduced-motion: no-preference) { .status-live { animation: status-pulse 2.4s ease-in-out infinite; } }
@@ -1230,7 +1223,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .layer-count { flex: none; margin-left: auto; padding-left: 8px; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 800px) {
   /* the status line: left, just above the sheet (the legend and scale sit on the right) */
-  .status-line { left: 10px; transform: none; bottom: calc(var(--sheet-h, 0px) + 10px); max-width: calc(100vw - 150px); font-size: var(--fs-small); padding: 5px 11px; transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .status-line { left: calc(10px + var(--safe-l)); transform: none; bottom: calc(var(--sheet-h, 0px) + 10px); max-width: calc(100vw - 150px); font-size: var(--fs-small); padding: 5px 11px; transition: bottom 0.32s cubic-bezier(0.2, 0.9, 0.25, 1); }
 }
 
 /* --- Share: 🔗 next to ☆ Save ------------------------------------------------------------------------ */
@@ -1261,7 +1254,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 .panel-wide .cols > div:last-child > :first-child { margin-top: 0; }
 .panel-wide .prices .cols { margin-top: 24px; }
 .panel-wide .prices .cols > div > :first-child { margin-top: 0; }
-.panel-full .sidebar { z-index: 30; width: auto; right: 0; border-right: 0; box-shadow: none; transition: none; }
+.panel-full .sidebar { z-index: 30; width: auto; right: 0; padding-right: var(--safe-r); border-right: 0; box-shadow: none; transition: none; }
 .panel-full .panel-scroll > .panel-body, .panel-full .place-bar > * { width: 100%; max-width: 1104px; margin-inline: auto; }
 .panel-full .panel-body { padding: 24px 32px 48px; }
 .panel-full .detail-head { margin-inline: -32px; padding-inline: 32px; }
@@ -1277,8 +1270,13 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 }
 .panel-full .facts > div { grid-template-columns: 200px 1fr; }
 
-/* --- Phones: every button answers to a finger, 44px high ------------------------------------------------ */
-@media (max-width: 800px) {
+/* --- Phones and tablets: every button answers to a finger, 44px high ------------------------------------ */
+@media (max-width: 800px), (pointer: coarse) {
+  /* Safari zooms into fields with smaller text */
+  select, input[type='search'] { font-size: var(--fs-head); }
+  .layers-toggle, .switch-row, .app-menu-items a, .app-menu-items button { min-height: 44px; }
+  .modal-close { width: 44px; height: 44px; }
+  .guide-x { width: 40px; height: 40px; margin: -8px -12px -8px 0; }
   .seg button, .btn, .quick-chip, .switch-row { min-height: 44px; }
   .chip-select select, .show-more, .report-tabs button { min-height: 44px; }
   .quick-chip { justify-content: center; }
@@ -1301,4 +1299,50 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .panel-close::before { content: ''; position: absolute; inset: -7px; }
   .near-prompt-x::before { content: ''; position: absolute; inset: -11px -8px; }
   .info-btn::before { content: ''; position: absolute; inset: -9px -14px -15px; }
+}
+
+/* --- Swiping between the panel's pages ------------------------------------------------------------------ */
+/* a sideways swipe: where it leads, at the side the page moves away from; coloured once letting go turns the page */
+.swipe-label {
+  position: absolute; z-index: 5; top: 50%; max-width: 60%; padding: 9px 14px; border-radius: var(--r-pill); background: var(--card); border: 1px solid var(--border); color: var(--text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .25); font-size: var(--fs-name); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; visibility: hidden; opacity: var(--swipe, 0);
+}
+.swipe-label.to-back { left: 10px; }
+.swipe-label.to-forward { right: 10px; }
+.sidebar[data-swiping='back'] .swipe-label.to-back, .sidebar[data-swiping='forward'] .swipe-label.to-forward { visibility: visible; }
+.sidebar[data-turns] .swipe-label { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+
+/* --- Tablets, an open iPhone Duo ------------------------------------------------------------------------- */
+@media (min-width: 801px) and (pointer: coarse) {
+  .quick-filters.lens-chips { padding: 5px 2px; }
+  .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  /* as wide as the panel's own margin: nothing to read or press lies under it */
+  .panel-resizer { width: 16px; }
+}
+/* little map beside the panel (App: isNarrowMap): what lies on it as on a phone */
+.map-narrow .topbar { padding-right: 72px; }
+.map-narrow .layers-toggle { width: 44px; height: 44px; padding: 0; justify-content: center; position: relative; }
+.map-narrow .layers:not(.open) .layers-label { display: none; }
+.map-narrow .layers-badge { position: absolute; top: -5px; right: -5px; }
+.map-narrow .chip-more, .map-narrow .tl-speed, .map-narrow .tl-follow { display: none; }
+.map-narrow .tl-decade:nth-child(even) { visibility: hidden; }
+.map-narrow .timeline { right: calc(12px + var(--safe-r)); }
+/* a page's buttons stay in one row with "←" */
+.map-narrow .detail-head { flex-wrap: nowrap; }
+.map-narrow .detail-head .full-btn span { display: none; }
+/* the open list of layers has the map for itself */
+.map-narrow.layers-open .topbar { visibility: hidden; }
+.map-narrow .layers.open { z-index: 4; max-width: calc(100vw - var(--map-left, 72px) - 24px); }
+.map-narrow .layers.open .layers-toggle { width: 100%; padding: 0 14px; justify-content: flex-start; }
+.map-narrow .layers.open .layers-badge { position: static; }
+.map-narrow .layers-body { max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px - var(--safe-t) - var(--safe-b)); }
+/* a low screen (a closed iPhone Duo on its side): between the search box and half a sheet there is only map */
+@media (max-width: 800px) and (max-height: 480px) {
+  .sheet-half .map-legend, .sheet-half .status-line, .sheet-half .maplibregl-ctrl-bottom-right { visibility: hidden; }
+}
+/* a phone on its side: all of the rail in view */
+@media (min-width: 801px) and (max-height: 470px) {
+  .rail-logo, .rail-sep { display: none; }
+  .rail-btn { gap: 1px; padding: 4px 2px; }
+  .rail-btn .tab-icon { padding-block: 1px; }
 }

@@ -3,6 +3,9 @@ import { PANEL_W, RAIL_W, clampPanelWidth, dropEdge, maxPanelWidth } from '../li
 
 interface Props {
   width: number;
+  /** the window's width without the safe areas at its sides, and the one to the left */
+  win: number;
+  left: number;
   /** the app's root: its CSS variables follow the pointer, React only hears where it was let go */
   rootRef: RefObject<HTMLElement>;
   onWidth: (w: number) => void;
@@ -11,17 +14,17 @@ interface Props {
 }
 
 /** The panel's right edge: drag it to make the panel wider or narrower; arrow keys and a double click work too. */
-export default function PanelResizer({ width, rootRef, onWidth, onFull }: Props) {
+export default function PanelResizer({ width, win, left, rootRef, onWidth, onFull }: Props) {
   const dragging = useRef(false);
   const show = (w: number) => {
     rootRef.current?.style.setProperty('--panel-w', `${w}px`);
-    rootRef.current?.style.setProperty('--map-left', `${RAIL_W + w + 12}px`);
+    rootRef.current?.style.setProperty('--map-left', `${left + RAIL_W + w + 12}px`);
   };
   const end = (x: number | null) => {
     if (!dragging.current) return;
     dragging.current = false;
     rootRef.current?.classList.remove('panel-dragging', 'panel-to-full');
-    const drop = x == null ? { width, full: false } : dropEdge(x, window.innerWidth);
+    const drop = x == null ? { width, full: false } : dropEdge(x - left, win);
     // a full page comes back to the width the panel had before
     const w = drop.full ? width : drop.width;
     show(w);
@@ -35,8 +38,8 @@ export default function PanelResizer({ width, rootRef, onWidth, onFull }: Props)
       aria-orientation="vertical"
       aria-label="Panel width"
       aria-valuenow={width}
-      aria-valuemin={clampPanelWidth(1, window.innerWidth)}
-      aria-valuemax={maxPanelWidth(window.innerWidth)}
+      aria-valuemin={clampPanelWidth(1, win)}
+      aria-valuemax={maxPanelWidth(win)}
       tabIndex={0}
       title="Drag to resize · all the way right for a full page · double-click to reset"
       onPointerDown={(e) => {
@@ -48,7 +51,7 @@ export default function PanelResizer({ width, rootRef, onWidth, onFull }: Props)
       }}
       onPointerMove={(e) => {
         if (!dragging.current) return;
-        const d = dropEdge(e.clientX, window.innerWidth);
+        const d = dropEdge(e.clientX - left, win);
         show(d.width);
         rootRef.current?.classList.toggle('panel-to-full', d.full);
       }}
@@ -59,7 +62,7 @@ export default function PanelResizer({ width, rootRef, onWidth, onFull }: Props)
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         e.stopPropagation();
-        onWidth(clampPanelWidth(width + (e.key === 'ArrowRight' ? 40 : -40), window.innerWidth));
+        onWidth(clampPanelWidth(width + (e.key === 'ArrowRight' ? 40 : -40), win));
       }}
     />
   );

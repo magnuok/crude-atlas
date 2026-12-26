@@ -208,7 +208,8 @@ const KIND = { oil: /oil/i, gas: /gas/i };
 
 /**
  * What the bulletins do to GEM's units of Trinidad and Tobago (`units`: GEM feature properties with `name`, `operator`,
- * `hc` and GEM's estimates `oil` / `gas` (MSm³ / GSm³ a year), compared by identity):
+ * `hc`, GEM's estimates `oil` / `gas` (MSm³ / GSm³ a year) and `idle` for a field that has not started or has stopped –
+ * it gets nothing –, compared by identity):
  *   reported  unit → { monthly, oil12, gas12, last12, months, to, companies: [{ company, oilShare, gasShare }] } – every unit
  *   unmatched companies without a GEM unit, with bbl/d and MMcf/d over the same months
  */
@@ -224,7 +225,7 @@ export function meeiFields({ oil, gas }, units) {
   // units a rule names directly (Soldado) are not also an operator's
   const named = new Set(units.filter((u) => COMPANIES.some((c) => c.unit?.test(u.name))));
   const shares = (rule, kind) => {
-    const mine = units.filter((u) => (rule.unit ? rule.unit.test(u.name) : !named.has(u) && rule.gem.test(u.operator ?? '')));
+    const mine = units.filter((u) => !u.idle && (rule.unit ? rule.unit.test(u.name) : !named.has(u) && rule.gem.test(u.operator ?? '')));
     const ofKind = mine.filter((u) => KIND[kind].test(u.hc ?? ''));
     const list = ofKind.length ? ofKind : mine;
     // GEM's estimate where it has one; a unit without one counts as the operator's average field

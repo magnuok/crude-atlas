@@ -22,6 +22,11 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
   Two kinds are found by name instead (`scripts/basins.mjs`): an operator's unit inside the whole field, and a former
   operator's old estimate in a US state where GEM has newer figures for the same field (Louisiana, Pennsylvania,
   Wyoming). The check warns (`parts-over`) when a small field stands in the totals for parts producing far more.
+  **Fields that do not produce.** GEM keeps a last figure for fields it lists as mothballed, abandoned or not started; they
+  are shown and left out of the totals (`scripts/idleFields.mjs`). The check lists large recent ones nobody has looked up
+  (`idle-field`): add them to `PRODUCES` or `IDLE_REVIEWED` there.
+  **Large fields without an estimate.** `scripts/fieldFigures.mjs` holds published production capacities for them, each with
+  its source; GEM's own figure is used again once it is as new.
 * **App**: built with `VITE_DATA_URL=<public bucket URL>` it contains no data (~2 MB) and reads
   `<VITE_DATA_URL>/current.json` at start-up. Without `VITE_DATA_URL` (local development, forks) it uses
   `public/data` if there is one (`npm run data:pull`), else the published data of crudeatlas.app.
@@ -192,7 +197,7 @@ get the page untouched. It reads the published data (`DATA_URL` as a Pages envir
 `npx wrangler pages dev dist` after `npm run build`. GitHub Pages has no functions: there links get the generic card.
 
 The picture of a preview is `functions/share-image.js` (`/share-image?id=…&v=<data version>`): a 1200 × 630 PNG
-of the place on the map – CARTO's vector background map (the app's), our fields, pipelines, platforms and bubbles,
+of the place on the map – CARTO's vector background map (the app's, in the dark colours of Ink), our fields, pipelines, platforms and bubbles,
 the shared thing highlighted – with a card that names it (drawing in `shared/ogCore.mjs`, made into a PNG by
 resvg/WebAssembly, font Inter from `public/share/`). Each picture is cached a week per place and
 data version (`cacheKey` in `shared/previewCore.mjs`; other parameters in the address change nothing). Anything that cannot be drawn redirects to the generic `/og.png`. **A picture takes ~0.2–0.3 s of CPU.** On

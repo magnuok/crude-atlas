@@ -3,7 +3,7 @@
  * the 1200 × 630 PNG of a link preview – a map cutout of the shared field, platform, pipeline, company, country,
  * basin or tanker with a card that names it. functions/index.js puts its address into og:image.
  *
- *  - background: CARTO's vector tiles – the app's background map (Positron) – drawn here: water, borders, main
+ *  - background: CARTO's vector tiles – the app's background map, in the colours of Dark Matter – drawn here: water, borders, main
  *    roads and place names (the raster tiles want an API key; attribution in the picture)
  *  - on top: our own vector tiles (tiles/atlas.pmtiles of the current data version, read with range requests):
  *    fields, pipelines, production bubbles and platforms, the shared feature highlighted
@@ -216,7 +216,8 @@ export async function onRequestGet(context) {
   const cache = caches.default;
   // the version the data has now, not the one the address claims (a made-up one would draw the picture again)
   const version = await versionOf(target, { dataUrl: env.DATA_URL, getText }).catch(() => url.searchParams.get('v'));
-  const key = new Request(cacheKey(url.origin, 'share-image/1', target, version));
+  // the number: a new look never shows a picture an older one cached
+  const key = new Request(cacheKey(url.origin, 'share-image/2', target, version));
   try {
     const hit = await cache.match(key);
     if (hit) return hit;

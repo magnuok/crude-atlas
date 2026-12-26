@@ -8,6 +8,7 @@
  */
 import { distinctive, groupOf } from '../shared/companyGroups.ts';
 import { OLDER_YEARS } from './basins.mjs';
+import { IDLE_REVIEWED } from './idleFields.mjs';
 import { overlapOf } from './overlaps.mjs';
 import { iso3Of } from '../shared/iso3166.mjs';
 
@@ -160,6 +161,16 @@ export function checkShares(companies, { max = 101.5, fractions = 20 } = {}) {
   const ones = [...by].filter(([, t]) => t.share > 0.99 && t.share < 1.01);
   const wrong = ones.length >= fractions ? [{ level: 'error', code: 'shares-fraction', text: `${ones.length} fields whose owners’ shares add up to 1 % (${ones.slice(0, 3).map(([id]) => id).join(', ')} …): given as 0–1 instead of percent` }] : [];
   return wrong.concat([...by].filter(([, t]) => t.share > max).map(([id, t]) => ({ level: 'warning', code: 'shares-over', text: `${t.name} (${id}): its owners’ shares add up to ${Math.round(t.share)} %` })));
+}
+
+/**
+ * Recent estimates left out because the source does not list the field as operating (idleFields.mjs), from `minKboed` on and
+ * looked up by nobody yet: a field may be marked wrongly, or be back. Not the US, which GEM lists per operator: an idle entry
+ * there is an operator that has left, and the wells stand in the next one's. `fields`: {partOf} and {id, name, rawStatus, idleOe, idleYear}.
+ */
+export function checkIdle(fields, thisYear = new Date().getUTCFullYear(), { minKboed = 5, years = 3 } = {}) {
+  return fields.filter((f) => f.idleOe && !f.partOf && !f.id.startsWith('us-') && mboed(f.idleOe) * 1000 >= minKboed && thisYear - f.idleYear <= years && !(f.id in IDLE_REVIEWED))
+    .map((f) => ({ level: 'warning', code: 'idle-field', text: `${f.name} (${f.id}) is ${f.rawStatus} at the source, so its estimate of ${Math.round(mboed(f.idleOe) * 1000)} kboe/d (${f.idleYear}) is left out: does it produce? Add it to PRODUCES or IDLE_REVIEWED in scripts/idleFields.mjs` }));
 }
 
 const kboedOf = (c) => Math.max(mboed(c.equity12 ?? 0), mboed(c.operated12 ?? 0)) * 1000;

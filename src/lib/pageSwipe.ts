@@ -19,7 +19,7 @@ function scrollsSideways(from: Element | null, root: HTMLElement): boolean {
 }
 
 /**
- * Phones: a finger dragged to the right across the panel goes back a page, to the left forward to the one just left
+ * A finger dragged to the right across the panel goes back a page, to the left forward to the one just left
  * (null: no such page, the touch is not taken). The page follows the finger and slides out – not with reduced motion.
  * Its parent gets `data-swiping` (back | forward), `data-turns` once letting go turns the page, and `--swipe` (0–1),
  * for the label that says where to (SwipeLabel). Touch events, like the sheet's own pull: pointer events are cancelled

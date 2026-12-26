@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawBasemap, placeLabels, project, fitZoom, viewOf, toImage, tilesFor, countryBbox, drawFeatures, composeSvg, fitText, bubbleRadius, W, H, BAND, SCALE } from '../shared/ogCore.mjs';
+import { drawBasemap, placeLabels, project, fitZoom, viewOf, toImage, tilesFor, countryBbox, drawFeatures, composeSvg, dotColor, fitText, bubbleRadius, BASE, W, H, BAND, SCALE } from '../shared/ogCore.mjs';
 import { targetQuery, previewTarget } from '../shared/previewCore.mjs';
 
 test('project: Web Mercator at zoom 0', () => {
@@ -74,8 +74,8 @@ test('drawFeatures highlights the shared feature and draws it last', () => {
   ];
   const { base, top, found } = drawFeatures(feats, 9, 'a');
   assert.ok(found);
-  assert.match(top, /stroke="#fff" stroke-width="7"/);
-  assert.doesNotMatch(base, /stroke-width="7"/);
+  assert.match(top, /stroke="#fff" stroke-width="3"/);
+  assert.doesNotMatch(base, /stroke="#fff" stroke-width="3"/);
   assert.match(base, /#ef4444/);
   assert.match(base + top, /<circle cx="150" cy="150" r="\d+/);
   assert.equal(drawFeatures(feats, 9, 'zzz').found, false);
@@ -92,6 +92,18 @@ test('composeSvg escapes the card and fits long names', () => {
   assert.equal(fitText('665 kboe/d · operator Equinor Energy AS · on stream 2019', 24, 500), '665 kboe/d · operator Equinor Energy AS');
 });
 
+test('names and tanker marks can be read on the dark map, the words on the dark card', async () => {
+  const { COLORS } = await import('../shared/ogCore.mjs');
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const c of [COLORS.text, COLORS.muted, COLORS.accent]) assert.ok(contrast(c, COLORS.card) >= 4.5, c);
+  for (const c of [BASE.label, BASE.country]) for (const on of [BASE.land, BASE.water]) assert.ok(contrast(c, on) >= 4.5, `${c} on ${on}`);
+  for (const c of Object.keys(COLORS.vessel)) assert.ok(contrast(dotColor({ vessel: { c } }), BASE.water) >= 2, c);
+});
+
 test('targetQuery is the inverse of previewTarget', () => {
   for (const q of ['id=no-field-26376286', 'id=ais-257123000', 'company=equinor', 'report=NO', 'report=b:permian', 'where=c:NO']) {
     assert.equal(targetQuery(previewTarget(new URLSearchParams(q))), q);
@@ -106,7 +118,7 @@ test('drawBasemap and placeLabels', () => {
     { layer: 'boundaries', type: 2, parts: [[[0, 0], [20, 20]]], props: { kind_detail: 4 } },
     { layer: 'roads', type: 2, parts: [[[0, 0], [30, 30]]], props: { kind_detail: 'motorway' } },
   ], 8);
-  assert.match(svg, /fill="#d4dadc"/);
+  assert.match(svg, /fill="#2c353c"/);
   assert.match(svg, /M0 0L10 10/);
   assert.doesNotMatch(svg, /M0 0L20 20/);
   assert.match(svg, /M0 0L30 30/);

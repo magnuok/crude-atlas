@@ -1,7 +1,7 @@
 /**
  * The picture of a link preview (functions/share-image.js): a 1200 × 630 map cutout of the shared field, platform,
- * pipeline, company, country, basin or tanker, the way the map shows it – CARTO Positron underneath (the app's
- * background map), our fields, pipelines, platforms and production bubbles on top, the shared thing highlighted –
+ * pipeline, company, country, basin or tanker, the way the map shows it in Ink, the app's default theme – CARTO Dark
+ * Matter underneath, our fields, pipelines, platforms and production bubbles on top, the shared thing highlighted –
  * with a card that names it. This file only does the arithmetic and writes the SVG; fetching and turning the SVG
  * into a PNG is the function's job. No DOM, so node --test can run it (scripts/og.test.mjs).
  *
@@ -137,11 +137,16 @@ export const COLORS = {
   storage: '#0d9488',
   pipeFallback: '#94a3b8',
   facility: { fixed: '#38bdf8', ship: '#f472b6', floater: '#c084fc', subsea: '#a3a3a3', onshore: '#facc15', landfall: '#fde68a', loading: '#2dd4bf', wind: '#5eead4', refinery: '#fb923c', lng: '#818cf8', gasplant: '#f87171', terminal: '#a3e635', compressor: '#94a3b8', other: '#cbd5e1' },
-  vessel: { shuttle: '#0ea5e9', crude: '#1e293b', lng: '#6366f1', lpg: '#8b5cf6', product: '#0f766e' },
-  paper: '#f8f3e8',
-  ink: '#1c1917',
-  muted: '#78716c',
-  accent: '#b45309',
+  /** VESSEL_COLORS of src/lib/ais.ts */
+  vessel: { shuttle: '#e11d48', crude: '#d97706', lng: '#2563eb', lpg: '#0891b2', product: '#78716c' },
+  /** the card: the panels of the app's Ink theme (.theme-dark in src/styles.css) */
+  card: '#171921',
+  rule: '#34353a',
+  text: '#f1ebdd',
+  muted: '#a39c8d',
+  accent: '#f0a73a',
+  /** around names and marks, as on the app's dark map (src/map/layers.ts) */
+  halo: '#0b1020',
 };
 
 /** The colour of the shared thing: the dot on the card, and its marker when the tiles do not have it. */
@@ -149,13 +154,13 @@ export function dotColor(geo) {
   if (geo.hc) return COLORS.hc[String(geo.hc).toUpperCase()] ?? COLORS.hcFallback;
   if (geo.category) return COLORS.facility[geo.category] ?? COLORS.facility.other;
   if (geo.medium) return COLORS.pipe[geo.medium] ?? COLORS.pipeFallback;
-  if (geo.vessel) return COLORS.vessel[geo.vessel.c] ?? COLORS.ink;
+  if (geo.vessel) return COLORS.vessel[geo.vessel.c] ?? COLORS.accent;
   return geo.kind === 'storage' ? COLORS.storage : COLORS.accent;
 }
 
-// --- the background map: CARTO's vector tiles (Protomaps schema), drawn like Positron ---------------------
+// --- the background map: CARTO's vector tiles (Protomaps schema), drawn like Dark Matter -------------------
 
-export const BASE = { land: '#fafaf8', water: '#d4dadc', border: '#c2c9ce', road: '#ffffff', roadCase: '#e2e2e2', label: '#697b89', country: '#9aa5ad' };
+export const BASE = { land: '#0e0e0e', water: '#2c353c', border: '#666666', road: '#414758', roadCase: '#1a1a1a', label: '#aebfcf', country: '#9eb6bd' };
 
 /** Water, borders and main roads of one tile (image px features from the layers water, boundaries, roads). */
 export function drawBasemap(features, zoom) {
@@ -201,10 +206,10 @@ export function placeLabels(places, zoom, avoid = [], max = 10) {
     if (box[0] < 4 || box[2] > W - 4 || box[1] < 4 || box[3] > H - BAND - 26) continue;
     if (taken.some((b) => b[0] < box[2] && box[0] < b[2] && b[1] < box[3] && box[1] < b[3])) continue;
     taken.push(box);
-    const halo = `stroke="#fff" stroke-width="5" stroke-opacity="0.85" paint-order="stroke" stroke-linejoin="round"`;
+    const halo = `stroke="${COLORS.halo}" stroke-width="5" stroke-opacity="0.85" paint-order="stroke" stroke-linejoin="round"`;
     out.push(country
       ? `<text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" font-family="Inter" font-weight="700" font-size="${size}" letter-spacing="3" fill="${BASE.country}" ${halo}>${esc(text)}</text>`
-      : `<circle cx="${r1(x)}" cy="${r1(y - size * 0.25)}" r="4.5" fill="${BASE.label}" stroke="#fff" stroke-width="2"/><text x="${r1(tx)}" y="${r1(y)}" font-family="Inter" font-size="${size}" fill="${BASE.label}" ${halo}>${esc(text)}</text>`);
+      : `<circle cx="${r1(x)}" cy="${r1(y - size * 0.25)}" r="4.5" fill="${BASE.label}" stroke="${COLORS.halo}" stroke-width="2"/><text x="${r1(tx)}" y="${r1(y)}" font-family="Inter" font-size="${size}" fill="${BASE.label}" ${halo}>${esc(text)}</text>`);
   }
   return out.join('');
 }
@@ -247,12 +252,12 @@ export function drawFeatures(features, zoom, selectedId) {
       if (f.type !== 3 || f.layer === 'licences') continue;
       const c = COLORS.hc[String(p.hc).toUpperCase()] ?? COLORS.hcFallback;
       const d = pathOf(f.parts, true);
-      if (isSel) sel.push(`<path d="${d}" fill="${c}" fill-opacity="0.55" stroke="#fff" stroke-width="7" stroke-linejoin="round" paint-order="stroke"/><path d="${d}" fill="none" stroke="${COLORS.ink}" stroke-width="2.5" stroke-linejoin="round"/>`);
+      if (isSel) sel.push(`<path d="${d}" fill="${c}" fill-opacity="0.55" stroke="${COLORS.halo}" stroke-width="8" stroke-linejoin="round" paint-order="stroke"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`);
       else fields.push(`<path d="${d}" fill="${c}" fill-opacity="${f.layer === 'discoveries' ? 0.18 : 0.3}" stroke="${c}" stroke-opacity="0.8" stroke-width="1.5"${f.layer === 'discoveries' ? ' stroke-dasharray="5 4"' : ''}/>`);
     } else if (f.layer === 'pipelines' && f.type === 2) {
       const c = COLORS.pipe[p.medium] ?? COLORS.pipeFallback;
       const d = pathOf(f.parts, false);
-      if (isSel) sel.push(`<path d="${d}" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${COLORS.ink}" stroke-width="1.5" stroke-opacity="0.6"/>`);
+      if (isSel) sel.push(`<path d="${d}" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
       else pipes.push(`<path d="${d}" fill="none" stroke="${c}" stroke-opacity="0.85" stroke-width="${Number(p.dimension) >= 24 ? 3 : 2}" stroke-linecap="round" stroke-linejoin="round"/>`);
     } else if (f.layer === 'storage' && f.type === 3) {
       // CO₂ storage: only the area that was shared
@@ -271,7 +276,7 @@ export function drawFeatures(features, zoom, selectedId) {
           const c = f.layer === 'facilities' ? COLORS.facility[p.category] ?? COLORS.facility.other : f.layer === 'flares' ? '#f59e0b' : '#64748b';
           if (isSel) sel.push(marker(x, y, c));
           // platforms when zoomed in; flaring and emission sites only when they are what was shared
-          else if (f.layer === 'facilities' && zoom >= 7 && p.category !== 'subsea') dots.push(`<circle cx="${r1(x)}" cy="${r1(y)}" r="${zoom >= 9 ? 6 : 4.5}" fill="${c}" stroke="#fff" stroke-width="1.5"/>`);
+          else if (f.layer === 'facilities' && zoom >= 7 && p.category !== 'subsea') dots.push(`<circle cx="${r1(x)}" cy="${r1(y)}" r="${zoom >= 9 ? 6 : 4.5}" fill="${c}" stroke="${COLORS.halo}" stroke-width="1.5"/>`);
         }
       }
     }
@@ -291,7 +296,7 @@ export function companyBubbles(view, fields, zoom) {
     const r = Math.min(60, Math.max(6, Math.sqrt(f.eq) * 9 * 2 ** ((zoom - 4) / 3)));
     if (x < -r || x > W + r || y < -r || y > H - BAND + r) continue;
     const c = COLORS.hc[String(f.hc).toUpperCase()] ?? COLORS.hcFallback;
-    out.push(`<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="${c}" fill-opacity="0.75" stroke="#fff" stroke-width="2.5"/>`);
+    out.push(`<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="${c}" fill-opacity="0.75" stroke="${COLORS.halo}" stroke-width="2.5"/>`);
   }
   return out.join('');
 }
@@ -339,14 +344,14 @@ export function composeSvg({ tiles = [], overlay = '', kicker = '', title = '', 
     + `<rect width="${W}" height="${H}" fill="${BASE.land}"/>`
     + img
     + `<g>${overlay}</g>`
-    + `<text x="${W - 14}" y="${top - 12}" text-anchor="end" font-family="Inter" font-size="15" fill="#57534e" stroke="#fff" stroke-width="4" stroke-opacity="0.8" paint-order="stroke">${esc(attribution)}</text>`
-    + `<rect x="0" y="${top}" width="${W}" height="${BAND}" fill="${COLORS.paper}"/>`
-    + `<rect x="0" y="${top}" width="${W}" height="2" fill="#e7dfcd"/>`
+    + `<text x="${W - 14}" y="${top - 12}" text-anchor="end" font-family="Inter" font-size="15" fill="${COLORS.muted}" stroke="${COLORS.halo}" stroke-width="4" stroke-opacity="0.8" paint-order="stroke">${esc(attribution)}</text>`
+    + `<rect x="0" y="${top}" width="${W}" height="${BAND}" fill="${COLORS.card}"/>`
+    + `<rect x="0" y="${top}" width="${W}" height="2" fill="${COLORS.rule}"/>`
     + `<circle cx="58" cy="${top + 42}" r="8" fill="${dot}"/>`
     + `<text x="76" y="${top + 50}" font-family="Inter" font-weight="700" font-size="22" letter-spacing="1.5" fill="${COLORS.muted}">${esc(fitText(kicker.toUpperCase(), 22, 760, true))}</text>`
-    + `<text x="48" y="${top + 104}" font-family="Inter" font-weight="700" font-size="${titleSize}" fill="${COLORS.ink}">${esc(fitText(title, titleSize, 860, true))}</text>`
+    + `<text x="48" y="${top + 104}" font-family="Inter" font-weight="700" font-size="${titleSize}" fill="${COLORS.text}">${esc(fitText(title, titleSize, 860, true))}</text>`
     + `<text x="48" y="${top + 136}" font-family="Inter" font-size="24" fill="${COLORS.muted}">${esc(fitText(line, 24, 900))}</text>`
-    + `<text x="${W - 48}" y="${top + 62}" text-anchor="end" font-family="Inter" font-weight="700" font-size="30" fill="${COLORS.ink}">Crude Atlas</text>`
+    + `<text x="${W - 48}" y="${top + 62}" text-anchor="end" font-family="Inter" font-weight="700" font-size="30" fill="${COLORS.text}">Crude Atlas</text>`
     + `<text x="${W - 48}" y="${top + 94}" text-anchor="end" font-family="Inter" font-size="20" fill="${COLORS.accent}">crudeatlas.app</text>`
     + `</svg>`;
 }

@@ -167,6 +167,8 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   aware for the notch and home indicator, 16px inputs so iOS does not zoom, buttons 44px high,
   pinch-zoom without accidental rotation/tilt, a full-width Layers panel, a one-row History
   timeline above the sheet, and *Add to Home Screen* support (manifest + icons, standalone mode).
+* **iPad and iPhone Duo**: up to 800 px wide the phone layout, wider the side panel – with the same swipes and 44px
+  buttons. Folding, unfolding or turning the screen keeps what is open and what is in the middle of the map.
 
 ## Regions
 | Region | Source | Production | Infrastructure |
