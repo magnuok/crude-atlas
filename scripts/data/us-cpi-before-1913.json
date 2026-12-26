@@ -1,0 +1,10 @@
+{
+ "source": "Federal Reserve Bank of Minneapolis, Consumer Price Index 1800– (1967 = 100). Estimates before 1913: E. D. Hoover (1851–1890), A. Rees (1890–1912)",
+ "url": "https://www.minneapolisfed.org/about-us/monetary-policy/inflation-calculator/consumer-price-index-1800-",
+ "from": 1859,
+ "values": [
+  27, 27, 27, 30, 37, 47, 46, 44, 42, 40, 40, 38, 36, 36, 36, 34, 33, 32, 32, 29,
+  28, 29, 29, 29, 28, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 26, 25, 25, 25, 25,
+  25, 25, 25, 26, 27, 27, 27, 27, 28, 27, 27, 28, 28, 29, 29.7
+ ]
+}
