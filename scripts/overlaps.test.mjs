@@ -45,6 +45,12 @@ test('a project and its fields, and two listings of one field, count once', () =
   assert.deepEqual(pts.filter((p) => !parts.has(p.id)).map((p) => p.id), ['au-field-aplng', 'us-field-kern-river-chevron-u-s-a-oil-and-gas-asset']);
 });
 
+test('Algeria: Hassi Messaoud and the Berkine plant count once', () => {
+  const parts = fieldParts([pt('af-field-hassi-messaoud', 'Hassi Messaoud', 27, 6.05, 31.6), pt('af-field-hassi-messaoud-nord', 'Hassi Messaoud Nord', 41, 8.11, 31.13),
+    pt('af-field-hassi-berkine', 'Hassi Berkine', 16, 8.25, 31.05), pt('af-field-hassi-berkine-sud', 'Hassi Berkine Sud', 14, 8.1, 31)]);
+  assert.deepEqual([...parts], [['af-field-hassi-messaoud-nord', 'af-field-hassi-messaoud'], ['af-field-hassi-berkine', 'af-field-hassi-berkine-sud']]);
+});
+
 test('no field is a part twice', () => {
   assert.equal(new Set(OVERLAPS.map((o) => o.part)).size, OVERLAPS.length);
 });

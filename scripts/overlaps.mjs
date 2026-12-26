@@ -26,6 +26,9 @@ export const OVERLAPS = [
   // Iran – Ahvaz: the Asmari and Bangestan reservoirs of one field
   { part: 'me-field-ahvaz-asmari', of: 'me-field-ahvaz', why: 'Asmari is a reservoir of the Ahvaz field, which GEM also lists whole' },
   { part: 'me-field-ahvaz-bangestan', of: 'me-field-ahvaz', why: 'Bangestan is a reservoir of the Ahvaz field, which GEM also lists whole' },
+  // Algeria – 285 000 barrels a day is what the plant at Hassi Berkine Sud, shared by the fields of Block 404a, was planned for
+  { part: 'af-field-hassi-messaoud-nord', of: 'af-field-hassi-messaoud', why: 'the northern half of the Hassi Messaoud field, which GEM also lists whole; its estimate is from 2009' },
+  { part: 'af-field-hassi-berkine', of: 'af-field-hassi-berkine-sud', why: 'the fields of Block 404a share the plant at Hassi Berkine Sud, and this estimate is what that plant was planned for' },
   // Russia – Priobskoye: the field and its northern (Rosneft) and southern (Gazprom Neft) licence areas
   { part: 'cis-field-severo-priobskoye-oil-asset', of: 'cis-field-priobskoye', why: 'the northern licence area of Priobskoye, which GEM also lists whole' },
   { part: 'cis-field-yuzhno-priobskoye-oil-asset', of: 'cis-field-priobskoye', why: 'the southern licence area of Priobskoye, which GEM also lists whole' },

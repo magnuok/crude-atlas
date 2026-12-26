@@ -9,6 +9,8 @@ export const EIA_CALIBRATED = {
   Libya: { iso3: 'LBY', staleBefore: 2021, why: 'from before the end of Libya\'s outages of 2011–2020' },
   'South Sudan': { iso3: 'SSD', staleBefore: 2024, why: 'from before the 2013 war or the rupture of the export pipeline through Sudan in 2024' },
   Yemen: { iso3: 'YEM', staleBefore: 2015, why: 'from before the war that has stopped most of Yemen\'s production since 2015' },
+  // 1.44 million b/d without what GEM lists twice, against 1.14; Ourhoud's is its peak
+  Algeria: { iso3: 'DZA', why: 'probably a capacity or an older figure rather than today\'s production' },
   // without South Pars they come to 4.8 million b/d; the EIA puts all of Iran's crude oil capacity at 3.8 (Country Analysis Brief, October 2024)
   Iran: { iso3: 'IRN', why: 'probably a capacity or an older peak rather than today\'s production' },
 };

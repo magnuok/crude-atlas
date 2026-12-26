@@ -24,6 +24,12 @@ test('Abu Al Bukhoosh is at its platforms, north-east of Das Island', () => {
   assert.match(note, /platforms/);
 });
 
+test('Hassi Messaoud Nord is in the north of Hassi Messaoud, not among the Berkine fields', () => {
+  const { geometry, note } = placeField('af-field-hassi-messaoud-nord', { type: 'Point', coordinates: [8.11, 31.13] });
+  assert.deepEqual(geometry, { type: 'Point', coordinates: [6.05, 31.63] });
+  assert.match(note, /northern part of the Hassi Messaoud field.*places it 20\d km away/);
+});
+
 test('every other field stays where it is', () => {
   const g = { type: 'Point', coordinates: [1, 2] };
   assert.deepEqual(placeField('asia-field-daqing', g), { geometry: g, accuracy: null, note: '' });
