@@ -100,6 +100,9 @@ violet), one set per theme, checked for colour blindness. "At the time" and WTI 
 - "Oil + gas" stands first in the filter of both views, and History opens with it.
 - Facts, not explanations, about gas: the heading is "Gas" instead of "Gas has no world price", and a graph of the three
   prices over twelve months stands in place of the text.
+- After a review for ease of use: the price tile in History leads to the graphs and has the US gas price too when both fuels
+  are chosen; "Since 1861 ›" opens at the newest year; oil and gas together are counted in barrels of oil equivalent a day,
+  as the graph does, not in TWh; MMBtu is spelled out under the gas graphs; "inflation", "TTF" and "oil cost" are found.
 
 ## Not included
 Live prices, coal and other goods, fuel prices at the pump, prices in other currencies, forecasts, the value of trade

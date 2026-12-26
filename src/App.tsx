@@ -1272,7 +1272,7 @@ export default function App() {
           countries={countryData?.countries ?? []}
           hiddenSources={disabledSources}
           countryFilter={layers.countries}
-          onPick={(p) => (p.type === 'prices' ? openPrices() : onSearchPick(p))}
+          onPick={(p) => (p.type === 'prices' ? (p.history ? openPriceHistory('total') : openPrices()) : onSearchPick(p))}
           placeholder={mobile || mapNarrow ? 'Fields, companies, countries…' : undefined}
           jumps={jumps}
           onJump={(j) => { setBrowse(null); setPlace(`b:${j.id}`); }}

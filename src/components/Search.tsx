@@ -3,7 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { REGIONS } from '../config/regions';
 import { countryName } from '../lib/countryNames';
 import { norm, type SearchEntry } from '../lib/search';
-import { byScore, matchEntry, matchRank, mergeNearby, pricesMatch } from '../lib/searchCore.ts';
+import { byScore, matchEntry, matchRank, mergeNearby, priceHistoryMatch, pricesMatch } from '../lib/searchCore.ts';
 import { SITE_SOURCE } from '../../shared/siteEmissionsCore.ts';
 import type { BaseProps } from '../types';
 
@@ -13,7 +13,7 @@ export type SearchPick =
   | { type: 'company'; entry: SearchEntry }
   | { type: 'country'; code: string; name: string }
   | { type: 'region'; id: string }
-  | { type: 'prices' }
+  | { type: 'prices'; history?: boolean }
   | { type: 'well'; id: string };
 
 const ORDER: Record<string, number> = { country: 0, region: 1, company: 2, field: 3, prices: 3.5, facility: 4, discovery: 5, pipeline: 6, licence: 7, storage: 7, flare: 8, emission: 8, wellbore: 9 };
@@ -113,6 +113,8 @@ export default function Search({ entries, loadingMore, wells, countries, hiddenS
     }
     const asked = pricesMatch(s);
     if (asked >= 0) out.push({ key: 'prices', kind: 'prices', name: 'Oil and gas prices', sub: 'Brent, WTI and gas in three markets', score: asked + ORDER.prices, pick: { type: 'prices' } });
+    const past = priceHistoryMatch(s);
+    if (past >= 0) out.push({ key: 'price-history', kind: 'prices', name: 'Oil and gas prices through history', sub: 'At the time and with inflation taken out', score: past + ORDER.prices, pick: { type: 'prices', history: true } });
     const hidden = new Set(hiddenSources);
     const countrySet = new Set(countryFilter);
     for (const e of entries) {

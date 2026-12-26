@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byScore, matchEntry, matchRank, mergeNearby, pricesMatch } from '../src/lib/searchCore.ts';
+import { byScore, matchEntry, matchRank, mergeNearby, priceHistoryMatch, pricesMatch } from '../src/lib/searchCore.ts';
 
 test('matchRank: exact, start, word start, anywhere', () => {
   assert.equal(matchRank('troll', 'troll'), 0);
@@ -43,8 +43,14 @@ test('mergeNearby stays fast with as many matches as two letters give', () => {
 });
 
 test('the prices are found by what people call them', () => {
-  for (const q of ['oil price', 'oil prices', 'gas price', 'lng price', 'price', 'prices', 'brent', 'wti', 'henry hub', 'price of oil', 'brent price']) assert.equal(pricesMatch(q), 0, q);
+  for (const q of ['oil price', 'oil prices', 'gas price', 'lng price', 'price', 'prices', 'brent', 'wti', 'henry hub', 'price of oil', 'brent price', 'ttf', 'oil cost', 'cost of gas']) assert.equal(pricesMatch(q), 0, q);
   for (const q of ['oil pr', 'gas pric', 'pric', 'henry']) assert.equal(pricesMatch(q), 10, q);
   // these are looked for in fields, plants and companies
-  for (const q of ['', 'oil', 'oil ', 'gas', 'br', 'bren', 'lng', 'p', 'brent alpha', 'cost']) assert.equal(pricesMatch(q), -1, q);
+  for (const q of ['', 'oil', 'oil ', 'gas', 'br', 'bren', 'lng', 'p', 'brent alpha', 'cost', 'gas co', 'tt', 'inflation']) assert.equal(pricesMatch(q), -1, q);
+});
+
+test('inflation leads to the prices through history', () => {
+  for (const q of ['inflation', 'oil price history']) assert.equal(priceHistoryMatch(q), 0, q);
+  assert.equal(priceHistoryMatch('infl'), 10);
+  for (const q of ['', 'inf', 'oil price', 'inflation rate']) assert.equal(priceHistoryMatch(q), -1, q);
 });

@@ -49,18 +49,15 @@ export function rankProducers(h: HistoryFile, fuel: HistoryFuel, year: number, l
   return rows.sort((a, b) => b.value - a.value).slice(0, limit);
 }
 
-/** Human-readable production: barrels per day for oil, bcm for gas, TWh when both are mixed. */
+/** Human-readable production: barrels per day for oil, bcm for gas, barrels of oil equivalent per day when both are mixed. */
 export function fmtEnergy(twh: number | null | undefined, fuel: HistoryFuel): string {
   if (twh == null) return '–';
-  if (fuel === 'oil') {
-    const mbd = twhToMbd(twh);
-    return mbd >= 1 ? `≈ ${mbd.toFixed(mbd < 10 ? 1 : 0)} Mb/d` : `≈ ${Math.round(mbd * 1000).toLocaleString('en')} kb/d`;
-  }
   if (fuel === 'gas') {
     const bcm = twhToBcm(twh);
     return `≈ ${bcm >= 100 ? Math.round(bcm).toLocaleString('en') : bcm.toFixed(1)} bcm/yr`;
   }
-  return `${Math.round(twh).toLocaleString('en')} TWh/yr`;
+  const mbd = twhToMbd(twh), unit = fuel === 'oil' ? 'b/d' : 'boe/d';
+  return mbd >= 1 ? `≈ ${mbd.toFixed(mbd < 10 ? 1 : 0)} M${unit}` : `≈ ${Math.round(mbd * 1000).toLocaleString('en')} k${unit}`;
 }
 
 export const FUEL_LABELS: Record<HistoryFuel, string> = { oil: 'Oil', gas: 'Gas', total: 'Oil + gas' };

@@ -152,7 +152,10 @@ select:focus, input[type='search']:focus { border-color: var(--accent); }
 .tile-v { font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .tile.big .tile-v { font-size: var(--fs-big); color: var(--accent); }
 .tile-l { font-size: var(--fs-small); color: var(--muted); margin-top: 2px; line-height: 1.25; overflow-wrap: break-word; }
+button.tile { display: flex; flex-direction: column; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+button.tile:hover { border-color: var(--accent); }
 .tile-l b { color: var(--text); font-weight: 600; }
+.tile-go { color: var(--accent); }
 @media (max-width: 360px) { .tile { padding: 8px; } .tile-l { font-size: var(--fs-tiny); } .report-actions .btn { padding-inline: 9px; } }
 
 .split-bar { display: flex; height: 8px; border-radius: var(--r-pill); overflow: hidden; gap: 2px; }
@@ -1287,6 +1290,9 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .link-btn.place-show { padding: 0; margin: -7px 0; }
   .back { margin: -4px 0; }
   .story-actions .link-btn, .story-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  .live-link { position: relative; }
+  .live-link::before { content: ''; position: absolute; inset: -15px -8px; }
 
   /* these keep their size and answer around it: over the map, in the timeline's one row, in a line of text */
   .lens-chips .quick-chip { min-height: 0; position: relative; }

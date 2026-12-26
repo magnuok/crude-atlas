@@ -4,7 +4,7 @@ import ChartTable from './ChartTable';
 import Charts from './Charts';
 import ListHead from './ListHead';
 import Tile from './Tile';
-import { GAS_MARKETS } from './priceMarkets';
+import { GAS_MARKETS, MMBTU } from './priceMarkets';
 import { HC_COLORS } from '../config/colors';
 import { hint } from '../lib/glossary.ts';
 import { GAS_FROM, OIL_GRAPH_FROM, changeText, dateText, dayRows, dollarTicks, gasMonths, latest, notUpToDate, rowPrices, usGas, usdExact, yearBefore } from '../lib/pricesCore.ts';
@@ -76,6 +76,7 @@ export default function Prices({ live, onBack, onHistory }: Props) {
             })}
           </div>
           <YearOfGas live={live} />
+          <p className="small muted">{MMBTU}</p>
         </div>
       </div>
       <p className="source small muted">
@@ -88,7 +89,7 @@ export default function Prices({ live, onBack, onHistory }: Props) {
 
 /** A tile's price is from this day or month, on a line of its own. */
 const Day = ({ of }: { of: { date: string } | null | undefined }) => (of ? <span className="price-day">{dateText(of.date)}</span> : null);
-const LiveLink = () => <a href={LIVE_URL} target="_blank" rel="noreferrer">Live prices ↗</a>;
+const LiveLink = () => <a className="live-link" href={LIVE_URL} target="_blank" rel="noreferrer">Live prices ↗</a>;
 
 /** Brent and WTI, day by day over twelve months. */
 function YearOfOil({ live }: { live: LivePrices }) {
