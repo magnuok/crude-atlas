@@ -21,7 +21,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * **Chips under the search box**: Oil / Gas / Producing filters and the most used layers (fields – outlines and
   production bubbles together –, platforms, pipelines, gas flaring, wells) one tap away; everything else is under **Layers** (top right).
 * **Rail on the left** (desktop) or **tabs in the bottom sheet** (phones): *Explore*, *Companies*, *Saved* and, on
-  desktop, *Tour*, *History* and *Settings* (phones: under *More*). The map buttons (*Fields & infrastructure*, *Countries & trade*, *Emissions*; "lenses" in the code)
+  desktop, *Tour*, *History*, *Insights* and *Settings* (phones: under *More*). The map buttons (*Fields & infrastructure*, *Countries & trade*, *Emissions*; "lenses" in the code)
   are under the search box; one of them, *Explore* or ✕ leads back from History to today. The panel opens only when there is something to show – a tab, a click on the map, a search
   result – and closes with ✕ or by pressing the same rail button again; the map comes first.
 * **Trade flows** (*Countries & trade*): a flow diagram for the world and for a region (sellers left, buyers right,
@@ -157,6 +157,11 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   and pipelines only appear once they existed. Per-year world totals and largest producers.
   After the last year with production figures the timeline runs on to its latest event, with that year's figures, fainter and
   labelled as such.
+* **Insights** (in the rail under *History*; phones: *More*; `?tab=insights&of=NOR`): key takeaways for the world or a country. No sentence is
+  written by hand: the rules in `src/lib/insightsCore.ts` (`node --test scripts/insights.test.mjs`) look at the published figures and give one
+  only when they hold it, in the past tense, with its period, a chart and a link to the figures. A curated event names what it explains
+  (`explains`) and which older figures it has overtaken (`shifts`) in `src/config/historyEvents.ts`; causes are never stated. The other
+  pages are titled by what they are and keep to figures.
 * Companies: ranked for the whole world or for the data regions in view.
 * Shareable URLs (`?id=uk-field-buzzard`, `?company=aker-bp-asa`, `?country=RUS`, `?year=1973`,
   `#map=zoom/lat/lng`). Old `?region=uk,eu` links still work: the map starts framed on those regions.

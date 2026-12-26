@@ -26,6 +26,8 @@ test('the world’s production: who gained most, how much three countries make',
   assert.equal(share.period, '2014–2024');
   assert.deepEqual(share.see, { to: 'history', year: 2024, fuel: 'oil' });
   assert.equal(by(list, 'world-top-oil').title, 'Three countries produced 100 % of the world’s oil: Saudi Arabia, Norway and the United States');
+  assert.equal(share.chart.unit, '%');
+  assert.ok(Math.abs(share.chart.rows[0].v - 48) < 1e-9);
   // 100 in 2014 and in 2024, no gas: the newest year is not below any other
   assert.equal(by(list, 'world-record')?.period, '2024');
   assert.equal(by(list, 'world-top-gas'), undefined);

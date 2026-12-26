@@ -51,7 +51,7 @@ export function useUrlState(navState: NavState, restore: (s: ReturnType<typeof s
     replaceNext.current = false;
     lastPickFromMap.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navState.id, navState.company, navState.where, navState.country, navState.trade, navState.prices, navState.tab, navState.lens, navState.year, navState.about, navState.browse, navState.stats, navState.report, navState.full]);
+  }, [navState.id, navState.company, navState.where, navState.country, navState.trade, navState.prices, navState.tab, navState.lens, navState.year, navState.about, navState.browse, navState.stats, navState.report, navState.of, navState.full]);
   /** What the page is called, for the label of a swipe back or forward to it. In an effect: the one above may have opened a new entry for it. */
   const namePage = useCallback((name: string) => { names.current[depthNow()] = name; }, []);
   // the browser's back and forward: the page the URL names (the map stays where it is)

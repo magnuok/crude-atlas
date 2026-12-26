@@ -989,8 +989,8 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 
 /* --- phones: More tab ------------------------------------------------------- */
 .more-tab .app-menu-items { margin-top: 12px; }
-/* Tour and History: ways to see the map, not settings – above the rest of the tab */
-.more-features { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
+/* Tour, History and Insights: ways to see the map and the data, not settings – above the rest of the tab */
+.more-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 .more-feature {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: 4px 8px; padding: 12px;
   background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card); color: var(--text); font: inherit; text-align: left; cursor: pointer;
@@ -998,6 +998,8 @@ details p { line-height: 1.55; color: var(--text); opacity: 0.9; }
 .more-feature .tab-icon { color: var(--accent); }
 .more-feature b { font-size: var(--fs-head); }
 .more-feature > span { grid-column: 1 / -1; line-height: 1.35; }
+/* the odd one has a row of its own */
+.more-feature:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .more-feature:active { background: var(--hover); }
 
 @media (max-width: 800px) {
@@ -1353,3 +1355,25 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
   .rail-btn { gap: 1px; padding: 4px 2px; }
   .rail-btn .tab-icon { padding-block: 1px; }
 }
+
+/* --- Insights ---------------------------------------------------------------- */
+.insights .place-pick h2 { margin: 0; }
+.insights > p { margin: 6px 0 0; }
+.insight-cards { display: grid; gap: 12px; }
+.panel-wide .insight-cards { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.insight { min-width: 0; padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card); }
+.insight h4 { margin: 0; font-size: var(--fs-head); font-weight: 700; line-height: 1.35; text-wrap: pretty; }
+.insight > p { margin: 4px 0 0; }
+.insight figure { margin: 12px 0 0; }
+.insight figcaption { margin-bottom: 6px; }
+.insight-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(48px, 1fr) auto; gap: 6px 10px; font-size: var(--fs-body); }
+.insight-bars li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+/* the rows the sentence is about, against the others */
+.insight-bars li:not(.on) .rank-bar span { opacity: .35; }
+.insight-bars li:not(.on) :is(.rank-text, .rank-v) { color: var(--muted); font-weight: 400; }
+.insight-since { padding-left: 10px; border-left: 3px solid var(--accent); }
+.insight > .insight-since { margin-top: 12px; }
+.insight-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
+.insight-links .link-btn { padding: 0; text-align: left; }
+/* beside the map the panel's head says it */
+@media (min-width: 801px) { .insights-kicker { display: none; } }

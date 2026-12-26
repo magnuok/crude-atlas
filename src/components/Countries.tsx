@@ -58,6 +58,8 @@ interface Props {
   emissions: CountryEmissionsFile | null | 'missing';
   /** the latest prices, on the world page */
   priceRow?: ReactNode;
+  /** the open country's takeaways */
+  onInsights: (code: string) => void;
   /** opens them in the open country's report; absent when it has none */
   onEmissionsReport?: () => void;
 }
@@ -66,7 +68,7 @@ interface Props {
 const inText = (e: { id: string; name: string }) => (/^(r:)?me$/.test(e.id) ? `the ${e.name}` : e.name);
 
 /** The page of the step that is open: a country, a region, or the world. */
-export default function Countries({ data, error, selected, onSelect, region, onRegion, onUp, world, onWorldChange, onShowWorld, dark, light, emissions, priceRow, onEmissionsReport }: Props) {
+export default function Countries({ data, error, selected, onSelect, region, onRegion, onUp, world, onWorldChange, onShowWorld, dark, light, emissions, priceRow, onInsights, onEmissionsReport }: Props) {
   const fuel = world.fuel;
   const [trade, setTrade] = useState<TradeFile | null>(null);
   useEffect(() => keepTrying(loadTrade, { done: setTrade, failed: (e) => console.error('Unable to load trade flows', e) }), []);
@@ -92,7 +94,7 @@ export default function Countries({ data, error, selected, onSelect, region, onR
   if (country) return (
     <CountryDetail
       country={country} fuel={fuel} trade={trade} data={data} years={years} fuels={fuels} flows={flows({ kind: 'country', code: country.code })}
-      emissions={emissions} onEmissionsReport={onEmissionsReport}
+      emissions={emissions} onEmissionsReport={onEmissionsReport} onInsights={() => onInsights(country.code)}
       backTo={region ? tradeRegion(region).name : 'World'} onBack={onUp} onRegion={onRegion}
     />
   );
@@ -221,10 +223,11 @@ function Sources({ data, trade }: { data: CountriesFile; trade: TradeFile | null
   );
 }
 
-function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, data, years, fuels, flows, backTo, onBack, onRegion }: {
+function CountryDetail({ country, emissions, onEmissionsReport, onInsights, fuel, trade, data, years, fuels, flows, backTo, onBack, onRegion }: {
   country: CountryEnergy;
   emissions: Props['emissions'];
   onEmissionsReport?: () => void;
+  onInsights: () => void;
   fuel: WorldFuel;
   trade: TradeFile | null;
   data: CountriesFile;
@@ -289,6 +292,7 @@ function CountryDetail({ country, emissions, onEmissionsReport, fuel, trade, dat
       {flows}
 
       <EmissionsBlock file={emissions} code={country.code} fuel={fuel} onReport={onEmissionsReport} />
+      <button className="official-link" onClick={onInsights}>Insights: {country.name} <span aria-hidden>›</span></button>
       <Sources data={data} trade={trade} />
     </div>
   );

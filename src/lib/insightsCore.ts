@@ -7,7 +7,7 @@ import { capital, named, regionOf, shareHeadline, toMtoe, topPair, tradeArcs, tr
 import { countryValue } from './energy.ts';
 import { rankProducers, seriesValue, twhToBcm, twhToMbd, worldValue, type RankedProducer } from './history.ts';
 import { burningRows, burningSum, latestBurning, mt } from './countryEmissions.ts';
-import { dateText, dayRows, gasMonths, latest, usdExact, yearBefore } from './pricesCore.ts';
+import { dateText, dayRows, gasMonths, latest, yearBefore } from './pricesCore.ts';
 import { fmt, pct } from './format.ts';
 import type { CountriesFile, CountryEmissionsFile, CountryEnergy, HistoryEvent, HistoryFile, LivePrices, TradeFile, WorldFuel } from '../types';
 
@@ -25,7 +25,7 @@ export type InsightHue = 'oil' | 'gas' | 'both' | 'co2' | 'us' | 'europe';
 export interface InsightBar { name: string; value: number; text: string; /** the row the sentence is about, among others */ on?: boolean }
 export type InsightChart =
   | { kind: 'bars'; caption: string; hue: InsightHue; rows: InsightBar[] }
-  | { kind: 'lines'; caption: string; /** `t` is a year, or a day (ms) */ time: 'year' | 'day'; lines: { key: string; name: string; hue: InsightHue }[]; rows: ({ t: number } & Record<string, number | null>)[]; text: (v: number) => string };
+  | { kind: 'lines'; caption: string; /** `t` is a year, or a day (ms) */ time: 'year' | 'day'; /** of the values: "Mb/d", "%", "$" */ unit: string; lines: { key: string; name: string; hue: InsightHue }[]; rows: ({ t: number } & Record<string, number | null>)[] };
 
 /** The page with the figures behind a sentence. */
 export type InsightLink =
@@ -66,10 +66,8 @@ const FUEL_WORDS: Record<WorldFuel, string> = { oil: 'oil', gas: 'gas', total: '
 
 const of = (name: string) => `${named(name)}${/s$/.test(name) ? '’' : '’s'}`;
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-const volume = (fuel: TradeGroup) => (twh: number) => {
-  const v = fuel === 'oil' ? twhToMbd(twh) : twhToBcm(twh);
-  return `${fmt(v, v < 10 ? 1 : 0)} ${fuel === 'oil' ? 'Mb/d' : 'bcm'}`;
-};
+/** null (not known) stays null */
+const as = (to: (v: number) => number, v: number | null | undefined) => (v == null ? null : to(v));
 const kbd = (v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)} Mb/d` : `${fmt(v, 0)} kb/d`);
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 /** "3 times", "almost 10 times", "more than 2 times" */
@@ -100,8 +98,8 @@ function withEvents({ insight, end, what, regions }: Rule, events: HistoryEvent[
 /** A fuel's production over the years, one line. */
 function yearLine(fuel: TradeGroup, name: string, value: (year: number) => number | null, from: number, to: number): InsightChart {
   return {
-    kind: 'lines', time: 'year', caption: `${capital(fuel)} production, ${name}`, lines: [{ key: 'v', name: capital(fuel), hue: fuel }],
-    rows: Array.from({ length: to - from + 1 }, (_, i) => ({ t: from + i, v: value(from + i) })), text: volume(fuel),
+    kind: 'lines', time: 'year', caption: `${capital(fuel)} production, ${name}`, unit: fuel === 'oil' ? 'Mb/d' : 'bcm a year', lines: [{ key: 'v', name: capital(fuel), hue: fuel }],
+    rows: Array.from({ length: to - from + 1 }, (_, i) => ({ t: from + i, v: as(fuel === 'oil' ? twhToMbd : twhToBcm, value(from + i)) })),
   };
 }
 const producerBars = (rows: RankedProducer[], on: (r: RankedProducer) => boolean): InsightBar[] => rows.map((r) => ({ name: r.name, value: r.share, text: pct(r.share), on: on(r) }));
@@ -122,10 +120,9 @@ function worldProduction(h: HistoryFile): Rule[] {
         title: records.length === 2 ? 'World production of oil and of gas reached a record' : `World ${records[0]} production reached a record`,
         // the energy of both on one scale, as in History
         chart: {
-          kind: 'lines', time: 'year', caption: 'World production since 1900, million barrels of oil equivalent a day',
+          kind: 'lines', time: 'year', caption: 'World production', unit: 'Mboe/d',
           lines: FUELS.map((f) => ({ key: f, name: capital(f), hue: f })),
-          rows: Array.from({ length: y - Math.max(h.from, 1900) + 1 }, (_, i) => { const t = Math.max(h.from, 1900) + i; return { t, oil: worldValue(h, 'oil', t), gas: worldValue(h, 'gas', t) }; }),
-          text: (twh) => `${fmt(twhToMbd(twh), 1)} Mboe/d`,
+          rows: Array.from({ length: y - Math.max(h.from, 1900) + 1 }, (_, i) => { const t = Math.max(h.from, 1900) + i; return { t, oil: as(twhToMbd, worldValue(h, 'oil', t)), gas: as(twhToMbd, worldValue(h, 'gas', t)) }; }),
         },
         see: { to: 'history', year: y, fuel: 'total' },
       },
@@ -142,8 +139,8 @@ function worldProduction(h: HistoryFile): Rule[] {
           id: `world-share-${fuel}`, topic: 'production', period: `${past}–${y}`,
           title: `${capital(of(r.name))} share of world ${fuel} production ${by > 0 ? 'rose' : 'fell'} from ${pct(was)} to ${pct(r.share)}`,
           chart: {
-            kind: 'lines', time: 'year', caption: `Share of world ${fuel} production, ${named(r.name)}`, lines: [{ key: 'v', name: r.name, hue: fuel }],
-            rows: Array.from({ length: YEARS + 1 }, (_, i) => ({ t: past + i, v: rankProducers(h, fuel, past + i, Infinity).find((x) => x.code === r.code)?.share ?? null })), text: pct,
+            kind: 'lines', time: 'year', caption: `Share of world ${fuel} production, ${named(r.name)}`, unit: '%', lines: [{ key: 'v', name: r.name, hue: fuel }],
+            rows: Array.from({ length: YEARS + 1 }, (_, i) => ({ t: past + i, v: as((s) => s * 100, rankProducers(h, fuel, past + i, Infinity).find((x) => x.code === r.code)?.share) })),
           },
           see: { to: 'history', year: y, fuel },
         },
@@ -234,7 +231,7 @@ function worldPrices(live: LivePrices): Rule[] {
       insight: {
         id: 'brent', topic: 'prices', period: dateText(now.date, 0),
         title: `Brent oil cost ${by >= 2 ? `${timesText(by + 1)} as much as` : `${pct(Math.abs(by))} ${by > 0 ? 'more' : 'less'} than`} a year before`,
-        chart: { kind: 'lines', time: 'day', caption: 'Brent, dollars a barrel', lines: [{ key: 'brent', name: 'Brent', hue: 'oil' }], rows: dayRows(live).flatMap((r) => (r.brent == null ? [] : [{ t: r.t, brent: r.brent }])), text: usdExact },
+        chart: { kind: 'lines', time: 'day', caption: 'Brent, a barrel', unit: '$', lines: [{ key: 'brent', name: 'Brent', hue: 'oil' }], rows: dayRows(live).flatMap((r) => (r.brent == null ? [] : [{ t: r.t, brent: r.brent }])) },
         see: { to: 'prices' },
       },
     });
@@ -248,7 +245,7 @@ function worldPrices(live: LivePrices): Rule[] {
       insight: {
         id: 'gas-gap', topic: 'prices', period: dateText(last.date, 0),
         title: `Gas in Europe cost ${r < 1.9 ? `${pct(r - 1)} more than` : `${timesText(r)} as much as`} in the United States`,
-        chart: { kind: 'lines', time: 'day', caption: 'Dollars per MMBtu, monthly averages', lines: [{ key: 'europe', name: 'Europe', hue: 'europe' }, { key: 'us', name: 'United States', hue: 'us' }], rows: months.map((m) => ({ t: m.t, europe: m.europe!, us: m.us! })), text: usdExact },
+        chart: { kind: 'lines', time: 'day', caption: 'Gas, per MMBtu, monthly averages', unit: '$', lines: [{ key: 'europe', name: 'Europe', hue: 'europe' }, { key: 'us', name: 'United States', hue: 'us' }], rows: months.map((m) => ({ t: m.t, europe: m.europe!, us: m.us! })) },
         see: { to: 'prices' },
       },
     });
@@ -274,7 +271,7 @@ function companyShare(companies: { name: string; equity: number }[], where?: { c
 
 const CO2 = 'CO₂ from burning oil and gas and from flaring';
 const co2Line = (name: string, rows: { year: number; v: number | null }[]): InsightChart => ({
-  kind: 'lines', time: 'year', caption: `${CO2}, ${name}`, lines: [{ key: 'v', name: 'CO₂', hue: 'co2' }], rows: rows.map((r) => ({ t: r.year, v: r.v })), text: (v) => `${mt(v)} Mt`,
+  kind: 'lines', time: 'year', caption: `${CO2}, ${name}`, unit: 'Mt a year', lines: [{ key: 'v', name: 'CO₂', hue: 'co2' }], rows: rows.map((r) => ({ t: r.year, v: r.v })),
 });
 
 function worldEmissions(file: CountryEmissionsFile, nameOf: (code: string, name: string) => string): Rule[] {

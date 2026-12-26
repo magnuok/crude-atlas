@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL, feedbackLink } from '../lib/feedback';
 import type { LayerState } from '../types';
-import { HistoryIcon, TourIcon } from './icons';
+import { HistoryIcon, InsightsIcon, TourIcon } from './icons';
 
 interface Props {
   basemap: LayerState['basemap'];
@@ -10,6 +10,8 @@ interface Props {
   onTour?: () => void;
   /** open History (phones: the More tab) */
   onHistory?: () => void;
+  /** open Insights (phones: the More tab) */
+  onInsights?: () => void;
   /** the Quick guide, from its first step */
   onGuide: () => void;
   /** the keyboard shortcuts (desktop) */
@@ -17,11 +19,11 @@ interface Props {
 }
 
 /** Theme, about the data, feedback, legal – the gear menu on desktop, the More tab on phones. */
-export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHistory, onGuide, onShortcuts }: Props) {
+export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHistory, onInsights, onGuide, onShortcuts }: Props) {
   const base = import.meta.env.BASE_URL;
   return (
     <>
-      {(onTour || onHistory) && (
+      {(onTour || onHistory || onInsights) && (
         <div className="more-features">
           {onTour && (
             <button type="button" className="more-feature" onClick={onTour}>
@@ -35,6 +37,13 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHi
               <HistoryIcon />
               <b>History</b>
               <span className="small muted">Production, prices and events by year</span>
+            </button>
+          )}
+          {onInsights && (
+            <button type="button" className="more-feature" onClick={onInsights}>
+              <InsightsIcon />
+              <b>Insights</b>
+              <span className="small muted">Key takeaways from the data</span>
             </button>
           )}
         </div>
