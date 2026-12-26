@@ -9,11 +9,13 @@ test('a field says what its figure is: reported, an estimate for a year, or a ca
   assert.equal(tile({ oe12: 5 }), 'last 12 months');
   assert.equal(tile({ oe12: 5, prodYear: 2026 }), 'last 12 months', 'reported monthly, in a region where estimates have a year');
   assert.equal(tile({ oe12: 5, prodYear: 2012, prodBasis: 'estimate' }), 'estimate for 2012');
+  assert.equal(tile({ oe12: 5, prodYear: 2025, prodBasis: 'published' }), 'in 2025');
   assert.equal(tile({ oe12: 5, gas12: 0, prodYear: 2026, prodBasis: 'capacity' }), 'capacity, 2026');
   assert.equal(tile({ oe12: 5, gas12: 4, prodYear: 2023, prodBasis: 'capacity' }), 'oil capacity + gas estimate', 'only the oil is a capacity');
 });
 
 test('in the list of a plant’s fields', () => {
+  assert.equal(productionPeriod({ prodYear: 2025, prodBasis: 'published' }).row, ' in 2025');
   assert.equal(productionPeriod({ prodYear: 2026 }).row, '');
   assert.equal(productionPeriod({ prodYear: 2012, prodBasis: 'estimate' }).row, ' in 2012');
   assert.equal(productionPeriod({ prodYear: 2026, prodBasis: 'capacity' }).row, ' capacity');

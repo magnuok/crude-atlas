@@ -31,9 +31,9 @@
    "why": "GEM has estimates for only some of the producing fields"
   },
   "MYS": {
-   "min": 0.47,
-   "max": 0.79,
-   "why": "GEM has estimates for only some of the producing fields"
+   "min": 0.35,
+   "max": 0.59,
+   "why": "GEM has no figure for most gas fields off Sarawak and Terengganu; its 300 kb/d for Tapis is left out as wrong (fieldFigures.mjs)"
   },
   "PNG": {
    "min": 0,
@@ -46,9 +46,9 @@
    "why": "GEM has estimates for only some of the producing fields"
   },
   "TKM": {
-   "min": 0.32,
-   "max": 0.54,
-   "why": "GEM has estimates for only some of the producing fields"
+   "min": 0.45,
+   "max": 0.76,
+   "why": "No current figure for Dauletabad and Turkmengaz's other gas fields; Dragon Oil's Cheleken is not in GEM"
   },
   "UKR": {
    "min": 0.41,

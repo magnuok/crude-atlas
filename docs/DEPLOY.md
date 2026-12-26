@@ -25,8 +25,9 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
   **Fields that do not produce.** GEM keeps a last figure for fields it lists as mothballed, abandoned or not started; they
   are shown and left out of the totals (`scripts/idleFields.mjs`). The check lists large recent ones nobody has looked up
   (`idle-field`): add them to `PRODUCES` or `IDLE_REVIEWED` there.
-  **Large fields without an estimate.** `scripts/fieldFigures.mjs` holds published production capacities for them, each with
-  its source; GEM's own figure is used again once it is as new.
+  **Large fields without an estimate.** `scripts/fieldFigures.mjs` holds published figures for them (oil capacity, gas
+  production), each with its source, and GEM's estimates found wrong (`WRONG`); GEM's own figure is used again once it
+  is as new.
 * **App**: built with `VITE_DATA_URL=<public bucket URL>` it contains no data (~2 MB) and reads
   `<VITE_DATA_URL>/current.json` at start-up. Without `VITE_DATA_URL` (local development, forks) it uses
   `public/data` if there is one (`npm run data:pull`), else the published data of crudeatlas.app.
