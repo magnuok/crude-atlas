@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, splitCompanies, checkParts, checkIdle, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, splitCompanies, checkParts, checkIdle, checkBasis, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
 const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
@@ -245,6 +245,15 @@ test('one company under two names: by the name, and by who owns the fields it op
   assert.match(found[0].text, /Zed Drilling.*98 %.*Newco Energy/);
   assert.match(found[1].text, /Newco Energy \(newco-energy, 103 kboe\/d\) and Newco Resources \(newco-resources, 34 kboe\/d\)/);
   assert.deepEqual(splitCompanies(companies, operators, { apart: { 'newco-resources': 'its own company', 'zed-drilling': 'a contractor' } }), [], 'looked at');
+});
+
+test('a region whose fields are not what the app says they are is reported', () => {
+  const reported = { oe12: 5, prodYear: 2026 }, estimate = { oe12: 5, prodYear: 2020, prodBasis: 'estimate' }, silent = { oe12: 0 };
+  assert.deepEqual(checkBasis('no', [reported, silent], 'reported'), []);
+  assert.deepEqual(checkBasis('me', [estimate, silent], 'estimates'), []);
+  assert.deepEqual(checkBasis('us', [estimate, reported], 'mixed'), []);
+  assert.match(checkBasis('me', [estimate, reported], 'estimates')[0].text, /me: 1 of 2 producing fields .*reported.*placeCore/);
+  assert.match(checkBasis('no', [estimate, reported], 'reported')[0].text, /no: 1 of 2 producing fields .*estimate.*placeCore/);
 });
 
 test('a field far smaller than the parts left out of the totals for it is reported', () => {

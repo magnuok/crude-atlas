@@ -20,9 +20,9 @@ export function usePlaceReport({ reportKey, allFieldRows, browseFile, countryDat
   const reportFields = useMemo(() => (reportKey && allFieldRows ? allFieldRows.filter(inReport) : null), [reportKey, allFieldRows, inReport]);
   const reportDiscoveries = useMemo(() => (reportKey && browseFile && browseFile !== 'missing' ? rowsOf(browseFile, 'discoveries').filter(inReport) : []), [reportKey, browseFile, inReport]);
   const reportBasis = useMemo(() => {
-    if (!reportFields) return '';
+    if (!reportFields) return null;
     const regions = [...new Set(reportFields.filter((f) => Number(f.oe12) > 0).map((f) => String(f.region ?? '')).filter(Boolean))];
-    return regions.length ? dataBasis(regions, REGION_SOURCES).text : '';
+    return regions.length ? dataBasis(regions, REGION_SOURCES) : null;
   }, [reportFields]);
   const reportOfficial = useMemo(() => {
     if (reportKey?.kind !== 'country' || !countryData) return null;

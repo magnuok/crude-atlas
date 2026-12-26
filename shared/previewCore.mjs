@@ -130,6 +130,15 @@ const operatorName = (s) => niceName(String(s).replace(/\s*\[[^\]]*\]/g, '').tri
 const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const lower = (s) => (s ? String(s).toLowerCase() : '');
 
+/** Where a field is, as people write it: "in Alberta", "in the Norwegian Sea" – some registers have codes instead of names. */
+function inArea(area) {
+  if (area === 'WoS') return 'west of Shetland';
+  if (area === 'LAND') return 'onshore';
+  if (area === 'federal offshore') return 'in federal waters';
+  if (/^(north|south|east|west|centr)[a-z]+$/i.test(area)) return `in the ${area} region`;
+  return `in ${/\b(sea|basin|gulf of)\b/i.test(area) ? 'the ' : ''}${area.replace(/ sea$/, ' Sea')}`;
+}
+
 /** Title and description of a feature from its search row and (when found) its lookup properties. */
 export function describeFeature(row, p = null) {
   const kind = p?.kind ?? row?.[2] ?? 'feature';
@@ -146,7 +155,7 @@ export function describeFeature(row, p = null) {
     const oe = p?.oe12 ?? (kind === 'field' ? row?.[7] : 0);
     const parts = [];
     let first = [status, hc, label].filter(Boolean).join(' ');
-    if (p?.area) first += ` in the ${p.area.replace(/^north sea$/i, 'North Sea')}`;
+    if (p?.area) first += ` ${inArea(p.area)}`;
     if (country) first += p?.area ? `, ${country}` : ` ${inCountry(code)}`;
     if (p?.operator) first += `, operated by ${operatorName(p.operator)}`;
     parts.push(sentence(first) + '.');
@@ -181,7 +190,7 @@ export function describeCompany(row) {
   const fields = /^(\d+) field/.exec(row[6] ?? '')?.[1];
   const parts = [];
   if (fields) parts.push(`${name} holds shares in ${fields} oil & gas field${fields === '1' ? '' : 's'}`);
-  if (row[7] > 0) parts.push(`${parts.length ? 'with' : `${name} has`} equity production of ${rate(kboed(row[7]))} over the last 12 months`);
+  if (row[7] > 0) parts.push(`${parts.length ? 'with' : `${name} has`} equity production of ${rate(kboed(row[7]))} (last 12 months or latest estimates)`);
   const lead = parts.length ? `${parts.join(', ')}.` : `${name} on the map.`;
   const line = [fields ? `${fields} field${fields === '1' ? '' : 's'}` : '', row[7] > 0 ? `${rate(kboed(row[7]))} equity production` : ''].filter(Boolean).join(' · ');
   return { title: `${name} – oil & gas company`, description: `${lead} Its fields, platforms and pipelines, and production by field. ${TAIL}`, card: { kicker: 'Oil & gas company', name, line } };

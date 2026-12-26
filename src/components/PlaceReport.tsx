@@ -5,7 +5,7 @@ import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed, pct } from '../lib/format';
 import type { BrowseRow } from '../../shared/browseCore.ts';
 import { countryReport, historyOf, peakYear, reportLead, type HistoryRow } from '../lib/reportCore.ts';
-import { coverageText, gasText, oeRow, oeText as kboe, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
+import { coverageText, fieldPeriod, gasText, oeRow, oeText as kboe, oilText, type OfficialProduction } from '../../shared/placeCore.ts';
 import type { CountryEmissions, CountryEmissionsFile, HistorySeries } from '../types';
 import ListHead from './ListHead';
 import RowButton from './RowButton';
@@ -25,6 +25,8 @@ interface Props {
   name: string;
   /** what the field numbers rest on ("Reported data: Sodir") */
   basis: string;
+  /** …and what kind of figures they are (placeCore dataBasis) */
+  basisKind: Parameters<typeof fieldPeriod>[0];
   /** the country's fields and discoveries (browse index); null while loading, 'missing' with old data */
   fields: BrowseRow[] | null | 'missing';
   discoveries: BrowseRow[];
@@ -52,7 +54,7 @@ const twh = (v: number) => `${fmt(v, v < 10 ? 1 : 0)} TWh`;
 const colorOf = (hc: unknown) => HC_COLORS[String(hc).toUpperCase()] ?? HC_FALLBACK;
 
 /** A country's or basin's oil and gas on one page over the map: the lead, its fields and operators, its history and records. */
-export default function PlaceReport({ kind, name, basis, fields, discoveries, history, historySource, official, emissions, emissionsOf, initialTab = 'overview', check = '', basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
+export default function PlaceReport({ kind, name, basis, basisKind, fields, discoveries, history, historySource, official, emissions, emissionsOf, initialTab = 'overview', check = '', basinName, countryName, onPickField, onShowOnMap, onClose, star }: Props) {
   const basin = kind === 'basin';
   const [tab, setTab] = useState<ReportTab>(basin ? 'overview' : initialTab);
   // on a phone the tabs are wider than the screen
@@ -137,7 +139,7 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
                   {official.gasBcm != null && <Tile text={gasText(official.gasBcm)} label="dry gas" note={official.gasShare != null && `${pct(official.gasShare)} of world`} />}
                 </>
               ) : (
-                <Tile big text={report.producing ? kboe(kboed) : '–'} label="from the fields here" note="last 12 months" />
+                <Tile big text={report.producing ? kboe(kboed) : '–'} label="from the fields here" note={fieldPeriod(basisKind).note} />
               )}
               <Tile text={fmt(report.producing, 0)} label="producing fields" />
               {basin ? (
@@ -209,7 +211,7 @@ export default function PlaceReport({ kind, name, basis, fields, discoveries, hi
             <Record label="Fields in the data" value={`${fmt(report.producing, 0)} producing · ${fmt(report.notProducing, 0)} not producing`} />
           </dl>
         )}
-        {tab !== 'emissions' && <p className="small muted report-foot">Field numbers are the fields in the data, last 12 months of production in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). {!basin && <>The history is national totals: {(historySource || 'not loaded').replace(/\.+$/, '')}.</>}</p>}
+        {tab !== 'emissions' && <p className="small muted report-foot">Field numbers are the fields in the data: {fieldPeriod(basisKind).text}, in barrels of oil equivalent a day ({basis || 'reported where available, estimates elsewhere'}). {!basin && <>The history is national totals: {(historySource || 'not loaded').replace(/\.+$/, '')}.</>}</p>}
       </div>
     </div>
   );
