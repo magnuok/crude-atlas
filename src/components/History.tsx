@@ -71,13 +71,13 @@ export default function History({ data, error, state, event, onChange, onPickEve
         ))}
       </div>
 
-      {figYear < year && <p className="small">Production: {figYear} figures, the latest available. They do not show what has changed since.</p>}
       <div className="tiles">
         <Tile big text={world && world > 0 ? fmtEnergy(world, fuel).replace('≈ ', '') : '–'} label={`world ${FUEL_LABELS[fuel].toLowerCase()} production${approx ? ' (approx.)' : figYear < year ? ` in ${figYear}` : ''}`} />
         <Tile text={ranked[0] ? `${Math.round(ranked[0].share * 100)} %` : '–'} label={ranked[0] ? `${ranked[0].name}, largest producer` : 'no producer recorded'} color={fuel === 'gas' ? HC_COLORS.GAS : HC_COLORS.OIL} />
         <Tile text={String(producers || '–')} label="producing countries" />
         {prices && <PriceTile prices={prices} fuel={fuel} year={year} onOpen={() => scrollToPrices(pricesTop.current)} />}
       </div>
+      {figYear < year && <p className="small">Production: {figYear} figures, the latest available. They do not show what has changed since.</p>}
 
       {event && (
         <article className="story-card" style={{ borderLeftColor: EVENT_KIND_COLORS[event.kind] }}>
