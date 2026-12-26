@@ -27,7 +27,7 @@ test('a link goes straight to what was shared', () => {
 test('every address the app writes itself counts as a link', () => {
   const base = { tab: 'explore', lens: 'oilgas', where: 'world', browse: null, id: null, company: null, about: false, focus: null, country: null, trade: null, year: null, stats: null, report: null, full: false };
   const states = [
-    { id: 'x' }, { company: 'x' }, { focus: 'NO' }, { lens: 'energy', country: 'CHN' }, { lens: 'energy', trade: 'eu' }, { lens: 'history', year: 1973 }, { lens: 'emissions' },
+    { id: 'x' }, { company: 'x' }, { focus: 'NO' }, { lens: 'energy', country: 'CHN' }, { lens: 'energy', trade: 'eu' }, { lens: 'energy', prices: true }, { lens: 'history', year: 1973 }, { lens: 'emissions' },
     { browse: { what: 'fields', where: 'world', sort: 'oe12' } }, { where: 'c:NO' }, { stats: 'no' }, { report: 'NO' }, { full: true }, { about: true }, { tab: 'companies' },
   ];
   for (const s of states) {

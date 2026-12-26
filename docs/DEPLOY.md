@@ -228,6 +228,21 @@ the old domain is still wanted).
   `npm run data:pull` brings those of the live version to a local checkout, without keys. With the R2 variables set it
   also brings the files provided by hand (`inputs/`).
 
+## Oil and gas prices
+
+Two files, both without a key or an account at the sources:
+
+* `prices.json`, one price a year since 1859, is the source `prices` of the monthly refresh (`scripts/fetch-prices.mjs`).
+* `live/prices.json`, the last year day by day, is written by `.github/workflows/prices.yml` twice a day
+  (`scripts/fetch-live-prices.mjs`), outside the versioned data. It needs only the R2 settings above.
+
+**The first time**, after the code is on `main`: *Actions → Refresh data → Run workflow* with sources `prices`, and
+*Actions → Oil and gas prices (daily) → Run workflow*. Until then the app shows no prices; the rest is as before.
+
+A run that fails still publishes what it got; the step *Fetch the prices* says what is missing. A source that failed keeps
+its last prices, with their dates. The run also fails when a source has stood still for too long (daily prices 14 days,
+monthly ones 70): the source has probably moved. Locally: `node scripts/fetch-live-prices.mjs` writes `public/data/live/`.
+
 ## Live tankers (AIS)
 
 The *Tankers* layer reads `live/ais/vessels.json` (and `tracks.json` when tracks are shown) from the bucket –

@@ -10,6 +10,7 @@ import PlaceSummary from './components/PlaceSummary';
 import Overview from './components/Overview';
 import FeatureDetail from './components/FeatureDetail';
 import Countries from './components/Countries';
+import Prices, { PriceRow } from './components/Prices';
 import History from './components/History';
 import TimelineBar from './components/TimelineBar';
 import Search, { type SearchPick } from './components/Search';
@@ -79,6 +80,7 @@ import { LENS_TITLES, TAB_LABELS, type Tab } from './app/tabs';
 import { useLookups } from './app/useLookups';
 import { useBrowseFile, useCompanyFiles, useMapData } from './app/useMapData';
 import { useNearMe } from './app/useNearMe';
+import { useLivePrices, usePrices } from './app/usePrices';
 import { useGuide } from './app/useGuide';
 import { useCountryEmissions } from './app/useCountryEmissions';
 import { usePlaceReport } from './app/usePlaceReport';
@@ -155,6 +157,9 @@ export default function App() {
   const [countryCode, setCountryCode] = useState<string | null>(params.get('country'));
   /** the region open in Energy & trade; a country opened from it goes back to it */
   const [tradeRegionId, setTradeRegionId] = useState<TradeRegionId | null>(() => { const id = params.get('trade'); return isTradeRegion(id) ? id : null; });
+  /** the Prices page of Energy & trade, in place of its world page */
+  const [pricesOpen, setPricesOpen] = useState(() => startLens(params) === 'energy' && params.get('prices') === '1' && !countryCode && !tradeRegionId);
+  useEffect(() => { if (lens !== 'energy') setPricesOpen(false); }, [lens]);
   /** the report open over the map – ?report=NO (a country) or ?report=b:<basin id> */
   const [report, setReport] = useState<string | null>(() => (parseReportKey(params.get('report')) ? params.get('report') : null));
   const reportKey = parseReportKey(report);
@@ -229,6 +234,10 @@ export default function App() {
   }, [showSheet]);
   const panelOpen = mobile || panelOpenDesktop;
   /** the panel's width on desktop, dragged by its edge (PanelResizer) */
+  const prices = usePrices(historyOn);
+  const livePrices = useLivePrices(lens === 'energy' && tab === 'explore');
+  /** History was opened to read the prices: it starts at them */
+  const pricesWanted = useRef(false);
   const [panelWanted, setPanelWanted] = useState(() => {
     try { return Number(localStorage.getItem('ogm.panelW')) || PANEL_W; } catch { return PANEL_W; }
   });
@@ -338,7 +347,7 @@ export default function App() {
 
   const navState: NavState = {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,
-    focus: null, country: countryCode, trade: tradeRegionId, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full,
+    focus: null, country: countryCode, trade: tradeRegionId, year: lens === 'history' ? hist.year : null, stats: overviewRegion, report, full, prices: pricesOpen,
   };
   const { goBack, goBackTo, replaceNext, lastPickFromMap, forward, behind, namePage } = useUrlState(navState, (s) => {
     setTab(s.tab);
@@ -350,6 +359,7 @@ export default function App() {
     setAboutOpen(s.about);
     setCountryCode(s.country);
     setTradeRegionId(isTradeRegion(s.trade) ? s.trade : null);
+    setPricesOpen(!!s.prices);
     setOverviewRegion(s.stats ?? null);
     setReport(s.report ?? null);
     setFull(!!s.full);
@@ -432,9 +442,9 @@ export default function App() {
       setPlaceState({ where: 'world' });
     } else setHist((h) => (h.playing ? { ...h, playing: false } : h));
     // Countries & trade again: from a country or region back to the world
-    if (next === 'energy' && next === lens && (countryCode || tradeRegionId)) letTradeGo.current();
+    if (next === 'energy' && next === lens && (countryCode || tradeRegionId || pricesOpen)) letTradeGo.current();
     if (next !== lens && ((next === 'history' && historyData) || next === 'energy')) setFlyTo(next === 'energy' ? tradeWorldFly() : worldFly());
-  }, [lens, historyData, setHist, countryCode, tradeRegionId]);
+  }, [lens, historyData, setHist, countryCode, tradeRegionId, pricesOpen]);
   /** History shows in the Explore panel but has its own button in the rail; on phones it is under More. */
   const historyShown = historyOn && tab === 'explore';
   const tabShown = (t: Tab) => (historyShown ? mobile && t === 'more' : tab === t || (t === 'mine' && tab === 'nearby'));
@@ -666,6 +676,7 @@ export default function App() {
       setTab('explore');
       setLayers((l) => (l.lens === 'energy' ? l : { ...l, lens: 'energy' }));
       setCountryCode(code);
+      setPricesOpen(false);
       setSelectedId(null);
       setCompanyId(null);
       setOverlay(null);
@@ -734,35 +745,39 @@ export default function App() {
   }, [tradeFuel]);
   /** how far down each page of the trade view was when another was opened from it: back leads to the same place */
   const tradeScroll = useRef(new Map<string, number>());
-  const leaveTradePage = () => tradeScroll.current.set(scopeKey(tradeScope), sheet.scrollRef.current?.scrollTop ?? 0);
+  const tradePage = pricesOpen ? 'prices' : scopeKey(tradeScope);
+  const leaveTradePage = () => tradeScroll.current.set(tradePage, sheet.scrollRef.current?.scrollTop ?? 0);
   useEffect(() => {
     if (lens !== 'energy' || !sheet.scrollRef.current) return;
-    const key = scopeKey(tradeScope);
-    sheet.scrollRef.current.scrollTop = tradeScroll.current.get(key) ?? 0;
-    tradeScroll.current.delete(key);
+    sheet.scrollRef.current.scrollTop = tradeScroll.current.get(tradePage) ?? 0;
+    tradeScroll.current.delete(tradePage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tradeScope]);
+  }, [tradeScope, pricesOpen]);
   // a link to the view on a phone: the map starts over the Atlantic, the largest flows are further east
   useEffect(() => {
     if (framedStep.current === 'world' && phonePortrait() && !START_HASH) setFlyTo({ ...tradeWorldFly(), instant: true });
   }, []);
   // --- The way back to the world (docs/superpowers/specs/2026-12-25-trade-way-back-design.md) ---
-  const tradeOpen = lens === 'energy' && !!(countryCode || tradeRegionId);
-  const thing = selectedId ?? (tradeOpen ? countryCode ?? tradeRegionId : null);
+  /** the Prices page, a country or region is open */
+  const placeOpen = lens === 'energy' && !!(countryCode || tradeRegionId);
+  const tradeOpen = placeOpen || (lens === 'energy' && pricesOpen);
+  const thing = selectedId ?? (tradeOpen ? countryCode ?? tradeRegionId ?? 'prices' : null);
   openThing.current = thing;
   // phones: the last thing open is closed – by a tap on the empty map, "←" or the browser's back
   useEffect(() => { if (!thing) restoreSheet(); }, [thing, restoreSheet]);
   /** the label on the map: once the country's name is known */
   const tradeCountryName = countryCode ? countryData?.countries.find((c) => c.code === countryCode)?.name : undefined;
-  const tradeShown = tradeOpen && !company && (!countryCode || !!countryData || !!countryDataError);
+  const tradeShown = placeOpen && !company && (!countryCode || !!countryData || !!countryDataError);
   /** Nothing in focus any more, the world in view; the panel stays open or closed. A page of its own: the browser's back undoes it. */
   letTradeGo.current = () => {
+    setPricesOpen(false);
     setCountryCode(null);
     setTradeRegionId(null);
     setSelectedId(null);
     // a country in focus from Fields & infrastructure would have its label there next
     if (focusCountry) setPlaceState({ where: 'world' });
-    showWorld();
+    // the Prices page left the map where it was
+    if (placeOpen) showWorld();
   };
   /** from a country to the region it was opened from */
   const toTradeRegion = () => {
@@ -771,9 +786,25 @@ export default function App() {
   };
   /** the panel's "‹", which names the page it leads to */
   const panelUp = () => goBackTo(
-    { ...navState, country: null, trade: countryCode ? tradeRegionId : null },
-    () => (countryCode ? pickCountry(null) : pickTradeRegion(null)),
+    { ...navState, country: null, trade: countryCode ? tradeRegionId : null, prices: false },
+    () => (pricesOpen ? setPricesOpen(false) : countryCode ? pickCountry(null) : pickTradeRegion(null)),
   );
+  /** The Prices page of Countries & trade, from its row or the search. The map keeps showing the trade between regions. */
+  const openPrices = () => {
+    if (lens !== 'energy') setLens('energy');
+    else if (tab === 'explore') leaveTradePage();
+    pickCountry(null);
+    setTradeRegionId(null);
+    setPricesOpen(true);
+    showPanelFor('prices');
+  };
+  /** From there to the prices through history: the timeline's panel, opened at its graphs. */
+  const openPriceHistory = (fuel: WorldFuel) => {
+    pricesWanted.current = true;
+    patchHist({ fuel });
+    setLens('history');
+    setPanelOpen(true);
+  };
   /** a click on the empty map waits to be a double click (that zooms) or the start of a drag */
   const lettingGo = useRef(0);
   const stay = () => { window.clearTimeout(lettingGo.current); lettingGo.current = 0; };
@@ -1079,7 +1110,7 @@ export default function App() {
   /** the list, lens or tab an object is opened from */
   const listName = tab === 'explore' && lens === 'oilgas' && browseList ? queryTitle(browseList, basins) : tab === 'explore' ? LENS_TITLES[lens] : TAB_LABELS[tab];
   const openCompany = tab === 'companies' && company ? company.short : null;
-  const tradeName = tradeUp ? (countryCode ? tradeCountryName ?? countryCode : tradeRegionId ? tradeRegion(tradeRegionId).name : null) : null;
+  const tradeName = tradeUp ? (pricesOpen ? 'Prices' : countryCode ? tradeCountryName ?? countryCode : tradeRegionId ? tradeRegion(tradeRegionId).name : null) : null;
   const pageName = report ? 'Report' : aboutOpen ? 'About the data' : selected ? lowered?.name ?? niceName(selected.name) : openCompany ?? tradeName ?? (tab === 'explore' && lens === 'oilgas' && overviewRegion ? 'Official statistics' : listName);
   useEffect(() => namePage(pageName));
   /** the page before this one; from a full page that is the same one beside the map */
@@ -1241,7 +1272,7 @@ export default function App() {
           countries={countryData?.countries ?? []}
           hiddenSources={disabledSources}
           countryFilter={layers.countries}
-          onPick={onSearchPick}
+          onPick={(p) => (p.type === 'prices' ? openPrices() : onSearchPick(p))}
           placeholder={mobile || mapNarrow ? 'Fields, companies, countries…' : undefined}
           jumps={jumps}
           onJump={(j) => { setBrowse(null); setPlace(`b:${j.id}`); }}
@@ -1322,7 +1353,7 @@ export default function App() {
               <MoreMenu basemap={layers.basemap} onBasemap={(basemap) => setLayers((l) => ({ ...l, basemap }))} onAboutData={() => setAboutOpen(true)} onTour={stops.length >= 2 ? startTour : undefined} onHistory={openHistory} onGuide={startGuide} />
             </div>
           ) : tab === 'explore' && lens === 'history' ? (
-            <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} onShowField={(id) => pick(id)} />
+            <History data={historyData} error={historyError} state={hist} event={activeEvent} onChange={patchHist} onPickEvent={pickEvent} prices={prices === 'missing' ? null : prices} pricesWanted={pricesWanted} onShowField={(id) => pick(id)} />
           ) : tab === 'mine' ? (
             <>
               <MineSwitch view="mine" count={mine.items.length} onSaved={() => undefined} onNear={onLocate} />
@@ -1348,6 +1379,8 @@ export default function App() {
               onAlertKm={setAlertKm}
             />
             </>
+          ) : tab === 'explore' && lens === 'energy' && pricesOpen ? (
+            <Prices live={livePrices} onBack={panelUp} onHistory={openPriceHistory} />
           ) : tab === 'explore' && lens === 'energy' ? (
             <Countries
               data={countryData}
@@ -1363,6 +1396,7 @@ export default function App() {
               onWorldChange={setWorld}
               onShowWorld={() => { if (full) closeFull(); showWorld(); }}
               emissions={emissions}
+              priceRow={livePrices && livePrices !== 'missing' && <PriceRow live={livePrices} fuel={mapLayers.world.fuel} onOpen={openPrices} />}
               onEmissionsReport={countryIso2 ? () => openReport(countryIso2, 'emissions') : undefined}
             />
           ) : tab === 'explore' && lens === 'emissions' ? (

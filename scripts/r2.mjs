@@ -7,12 +7,13 @@
  *   v<version>/…               what the app downloads, one folder per build (immutable, cached for a year):
  *                              tiles/** (pmtiles, lookups, index.json), <region>/fields/*.json, summary.json,
  *                              companies.json, countries.json, countries.geojson, trade.json, history.json,
- *                              country-emissions.json, manifest.json
+ *                              prices.json, country-emissions.json, manifest.json
  *     snapshot.tar.gz          in the same folder: the source snapshots the version was made from (region GeoJSON, extra
  *                              layers, manifest …). The next refresh starts from it, so sanity checks compare against
  *                              what is live and a source that fails keeps its previous data
  *   live/ais/vessels.json,     live tanker positions (scripts/fetch-ais.mjs) – rewritten by each run of
  *   live/ais/tracks.json       .github/workflows/ais.yml, outside the versioned data (short cache)
+ *   live/prices.json           the last year's oil and gas prices (scripts/fetch-live-prices.mjs, .github/workflows/prices.yml)
  *   inputs/…                   files provided by hand that cannot be downloaded automatically, pulled
  *                              into .cache/ (e.g. inputs/ei/EI-Stats-Review-ALL-data-2026.xlsx → .cache/ei/)
  *
@@ -22,7 +23,8 @@
  *                                              inputs/ into .cache. Needs no keys: without them it reads the published
  *                                              data at DATA_URL (default: crudeatlas.app's), which has no inputs/
  *   node scripts/r2.mjs prune [--keep 3]       delete all but the newest version folders
- *   node scripts/r2.mjs pull-live | push-live  live/ais/* ⇄ public/data/ais (previous run in, new run out)
+ *   node scripts/r2.mjs pull-live | push-live [ais | prices]   live/ais/* ⇄ public/data/ais (the default), or
+ *                                              live/prices.json ⇄ public/data/live (previous run in, new run out)
  *
  * Configuration (environment; in GitHub: repository secrets/variables)
  *   R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
@@ -172,7 +174,7 @@ const APP_FILE = (rel) =>
   rel.startsWith('tiles/') ||
   /^[a-z-]+\/fields\/[^/]+\.json$/.test(rel) ||
   /^[a-z-]+\/(summary|companies)\.json$/.test(rel) ||
-  /^(countries\.json|countries\.geojson|trade\.json|history\.json|country-emissions\.json|manifest\.json)$/.test(rel);
+  /^(countries\.json|countries\.geojson|trade\.json|history\.json|prices\.json|country-emissions\.json|manifest\.json)$/.test(rel);
 
 /** What a snapshot archive holds: the outputs of every source in use, and what describes them. */
 const SNAPSHOT = [...Object.values(SOURCES).flatMap((source) => source.outputs), 'manifest.json', 'check.json'];
@@ -299,35 +301,47 @@ async function prune() {
   log(`kept ${versions.slice(0, keep).join(', ') || '–'}`);
 }
 
-const LIVE_FILES = ['ais/vessels.json', 'ais/tracks.json'];
+/** The files outside the versions, per job that writes them: the key in the bucket, and where it is in public/data. */
+const LIVE_FILES = {
+  ais: [['live/ais/vessels.json', 'ais/vessels.json'], ['live/ais/tracks.json', 'ais/tracks.json']],
+  // public/data/prices.json is the yearly file, a source like the others
+  prices: [['live/prices.json', 'live/prices.json']],
+};
+function liveFiles() {
+  const job = argv[1] && !argv[1].startsWith('--') ? argv[1] : 'ais';
+  if (!LIVE_FILES[job]) throw new Error(`no live files "${job}" – ${Object.keys(LIVE_FILES).join(' or ')}`);
+  return LIVE_FILES[job];
+}
 
 async function pullLive() {
+  const files = liveFiles();
   const store = await openStore();
-  for (const rel of LIVE_FILES) {
-    const buf = await store.get(`live/${rel}`);
+  for (const [key, rel] of files) {
+    const buf = await store.get(key);
     if (!buf) continue;
     const p = path.join(DATA, rel);
     await mkdir(path.dirname(p), { recursive: true });
     await writeFile(p, buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf);
-    log(`pulled live/${rel}`);
+    log(`pulled ${key}`);
   }
 }
 
 async function pushLive() {
+  const files = liveFiles();
   const store = await openStore();
   // tracks first: the app reads vessels.json and fetches tracks.json only when needed
-  for (const rel of [...LIVE_FILES].reverse()) {
+  for (const [key, rel] of [...files].reverse()) {
     const p = path.join(DATA, rel);
     if (!existsSync(p)) continue;
     const { body, headers } = objectFor(rel, await readFile(p), { immutable: false });
-    await store.put(`live/${rel}`, body, { ...headers, 'Cache-Control': 'public, max-age=120' });
-    log(`uploaded live/${rel} (${(body.length / 1e3).toFixed(0)} kB compressed)`);
+    await store.put(key, body, { ...headers, 'Cache-Control': 'public, max-age=120' });
+    log(`uploaded ${key} (${(body.length / 1e3).toFixed(0)} kB compressed)`);
   }
 }
 
 const COMMANDS = { publish, pull, prune, 'pull-live': pullLive, 'push-live': pushLive };
 if (!COMMANDS[cmd]) {
-  console.error('usage: node scripts/r2.mjs publish [--dry-run] | pull | prune [--keep 3] | pull-live | push-live  [--local <dir>]');
+  console.error('usage: node scripts/r2.mjs publish [--dry-run] | pull | prune [--keep 3] | pull-live | push-live [ais | prices]  [--local <dir>]');
   process.exit(2);
 }
 COMMANDS[cmd]().catch((e) => {

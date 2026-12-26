@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byScore, matchEntry, matchRank, mergeNearby } from '../src/lib/searchCore.ts';
+import { byScore, matchEntry, matchRank, mergeNearby, pricesMatch } from '../src/lib/searchCore.ts';
 
 test('matchRank: exact, start, word start, anywhere', () => {
   assert.equal(matchRank('troll', 'troll'), 0);
@@ -40,4 +40,11 @@ test('mergeNearby stays fast with as many matches as two letters give', () => {
   const t = performance.now();
   assert.equal(mergeNearby(many, (r) => r.c).length, 30000);
   assert.ok(performance.now() - t < 500); // comparing every pair took seconds
+});
+
+test('the prices are found by what people call them', () => {
+  for (const q of ['oil price', 'oil prices', 'gas price', 'lng price', 'price', 'prices', 'brent', 'wti', 'henry hub', 'price of oil', 'brent price']) assert.equal(pricesMatch(q), 0, q);
+  for (const q of ['oil pr', 'gas pric', 'pric', 'henry']) assert.equal(pricesMatch(q), 10, q);
+  // these are looked for in fields, plants and companies
+  for (const q of ['', 'oil', 'oil ', 'gas', 'br', 'bren', 'lng', 'p', 'brent alpha', 'cost']) assert.equal(pricesMatch(q), -1, q);
 });

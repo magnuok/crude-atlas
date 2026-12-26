@@ -306,6 +306,32 @@ export interface HistoryFile {
   countries: HistorySeries[];
 }
 
+/** public/data/prices.json (scripts/fetch-prices.mjs): one price a year, every list aligned to `from` */
+export interface PricesFile {
+  fetchedAt: string;
+  from: number;
+  to: number;
+  /** the last year with prices and inflation up to December: "in 2025 dollars" */
+  baseYear: number;
+  /** months of `to` that are in; under 12 the year is still running */
+  months: number;
+  /** US consumer prices */
+  cpi: number[];
+  /** $ per barrel: the US price until 1959, Brent from 1960 */
+  oil: { us: (number | null)[]; brent: (number | null)[] };
+  /** $ per million Btu */
+  gas: { us: (number | null)[]; europe: (number | null)[]; japan: (number | null)[] };
+}
+
+/** a day ("2026-12-22") or month ("2026-11") and its price */
+export type PricePoint = [string, number];
+/** live/prices.json (scripts/fetch-live-prices.mjs), rewritten every day */
+export interface LivePrices {
+  generatedAt: string;
+  daily: { brent: PricePoint[]; wti: PricePoint[]; us: PricePoint[] };
+  monthly: { us: PricePoint[]; europe: PricePoint[]; japan: PricePoint[] };
+}
+
 export type HistoryEventKind = 'discovery' | 'technology' | 'industry' | 'geopolitics' | 'market' | 'disaster';
 
 /** A curated storyline entry (src/config/historyEvents.ts) */

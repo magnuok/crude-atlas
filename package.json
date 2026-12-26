@@ -33,6 +33,7 @@
     "fetch:country-emissions": "node scripts/build.mjs country-emissions",
     "fetch:trade": "node scripts/build.mjs trade",
     "fetch:history": "node scripts/build.mjs history",
+    "fetch:prices": "node scripts/build.mjs prices",
     "fetch:world": "node scripts/build.mjs world",
     "fetch:storage": "node scripts/build.mjs storage",
     "fetch:layers": "node scripts/build.mjs layers",

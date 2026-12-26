@@ -127,3 +127,22 @@ test('a bucket that never answers ends the run, saying which object and why', ()
   assert.equal(r.status, 1);
   assert.match(r.stderr, /DELETE v1\/a\.json: fetch failed \(ECONNRESET\)/);
 });
+
+test('live files: the tankers and the prices are two jobs, which leave each other’s files alone', (t) => {
+  const s = setup(t, { data: { 'prices.json': 'yearly', 'live/prices.json': 'new', 'ais/vessels.json': 'ships' }, bucket: { 'live/prices.json': 'old' } });
+  s.r2('push-live');
+  assert.deepEqual([s.bucketText('live/ais/vessels.json'), s.bucketText('live/prices.json')], ['ships', 'old']);
+  s.r2('push-live', 'prices');
+  assert.equal(s.bucketText('live/prices.json'), 'new');
+
+  const b = setup(t, { data: { 'prices.json': 'yearly' } });
+  b.r2('pull-live', 'prices', '--local', s.bucket);
+  assert.deepEqual([b.text('live/prices.json'), b.text('prices.json'), b.inData('ais/vessels.json')], ['new', 'yearly', false]);
+  assert.throws(() => b.r2('pull-live', 'price'), /ais or prices/);
+});
+
+test('publish: the yearly prices belong to a version, the live ones do not', (t) => {
+  const s = setup(t, { data: { ...TILES, 'prices.json': '{}', 'live/prices.json': '{}' } });
+  s.r2('publish');
+  assert.deepEqual(['prices.json', 'live/prices.json'].map((f) => s.inBucket(`v20261223T000000/${f}`)), [true, false]);
+});
