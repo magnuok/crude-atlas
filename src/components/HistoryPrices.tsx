@@ -17,9 +17,8 @@ const HEIGHT = 170;
 export function PriceTile({ prices, fuel, year }: { prices: PricesFile; fuel: HistoryFuel; year: number }) {
   const gas = fuel === 'gas';
   const p = priceIn(prices, gas ? 'gasUs' : 'oil', year);
-  const running = yearText(prices, year) !== String(year);
   if (!p) return <Tile text="–" label={`no ${gas ? 'gas' : 'oil'} price known for ${year}`} />;
-  return <Tile text={(gas ? usdExact : usd)(p.now)} label={`${gas ? 'per MMBtu of US gas' : 'a barrel of oil'}${running ? ' so far' : ''}, in ${prices.baseYear} dollars`} />;
+  return <Tile text={(gas ? usdExact : usd)(p.then)} label={`${gas ? 'per MMBtu of US gas' : 'a barrel of oil'} in ${yearText(prices, year)}`} />;
 }
 
 interface Props {
@@ -31,7 +30,7 @@ interface Props {
   wanted: MutableRefObject<boolean>;
 }
 
-/** What oil and gas cost through history, with and without inflation. */
+/** What oil and gas cost through history: the price at the time first, then with inflation taken out. */
 export default function HistoryPrices({ prices, fuel, year, onYear, wanted }: Props) {
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,7 +57,7 @@ export default function HistoryPrices({ prices, fuel, year, onYear, wanted }: Pr
         Prices: <a href="https://www.worldbank.org/en/research/commodity-markets" target="_blank" rel="noreferrer">World Bank Commodity Price Data</a> (CC BY 4.0)
         {fuel !== 'gas' && <>, before {BRENT_FROM} <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&amp;s=F000000__3&amp;f=A" target="_blank" rel="noreferrer">U.S. EIA</a></>}.
         {' '}Inflation: <a href="https://fred.stlouisfed.org/series/CPIAUCNS" target="_blank" rel="noreferrer">U.S. Bureau of Labor Statistics</a>
-        {fuel !== 'gas' && <>, before 1913 <a href="https://www.minneapolisfed.org/about-us/monetary-policy/inflation-calculator/consumer-price-index-1800-" target="_blank" rel="noreferrer">Minneapolis Fed</a></>}.
+        {fuel !== 'gas' && <>, before 1913 from <a href="https://fraser.stlouisfed.org/title/handbook-labor-statistics-4025/handbook-labor-statistics-1973-499008" target="_blank" rel="noreferrer">its Handbook of 1973</a></>}.
       </p>
     </div>
   );
@@ -85,11 +84,11 @@ function OilPrice({ prices, year, onClick }: PartProps) {
       <h3>Oil price in {yearText(prices, year)} <span className="muted small">(<ByInput mouse="click" touch="tap" /> to jump)</span></h3>
       {p ? (
         <div className="tiles">
-          <Tile big text={usd(p.now)} label={`a barrel ${inflated}`} />
-          <Tile text={usd(p.then)} label="a barrel at the time" />
+          <Tile big text={usd(p.then)} label="a barrel at the time" />
+          <Tile text={usd(p.now)} label={`a barrel ${inflated}`} />
         </div>
       ) : <p className="small">{year < prices.from ? `No oil price is known before ${prices.from}.` : `No oil price for ${year} yet.`}</p>}
-      {p && year < OIL_GRAPH_FROM && <p className="small muted">The graph starts in {OIL_GRAPH_FROM}: the first oil was so scarce that its price would flatten all that follows.</p>}
+      {p && year < OIL_GRAPH_FROM && <p className="small muted">The graph starts in {OIL_GRAPH_FROM}.</p>}
       <div className="chart">
         <div aria-hidden>
           <Charts height={HEIGHT}>
@@ -104,14 +103,15 @@ function OilPrice({ prices, year, onClick }: PartProps) {
                     labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
                     itemStyle={{ color: 'var(--text)' }}
                     labelFormatter={(y: number) => `${yearText(prices, y)} · ${oilOf(y)}`}
+                    itemSorter={(i) => (String(i.dataKey).endsWith('Then') ? 0 : 1)}
                     formatter={(v: number, name: string) => [`${usd(v)} a barrel`, name]}
                   />
                   <ReferenceLine x={BRENT_FROM - 0.5} stroke="var(--muted)" strokeWidth={1} label={breakLabel} />
                   {(['us', 'brent'] as const).map((oil) => (
-                    <Line key={`${oil}Now`} type="linear" dataKey={`${oil}Now`} name={inflated} stroke={HC_COLORS.OIL} strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line key={`${oil}Now`} type="linear" dataKey={`${oil}Now`} name={inflated} stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
                   ))}
                   {(['us', 'brent'] as const).map((oil) => (
-                    <Line key={`${oil}Then`} type="linear" dataKey={`${oil}Then`} name="at the time" stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
+                    <Line key={`${oil}Then`} type="linear" dataKey={`${oil}Then`} name="at the time" stroke={HC_COLORS.OIL} strokeWidth={2} dot={false} isAnimationActive={false} />
                   ))}
                   {year >= OIL_GRAPH_FROM && year <= prices.to && <ReferenceLine x={year} stroke="var(--accent)" strokeWidth={1.5} />}
                 </LineChart>
@@ -120,12 +120,12 @@ function OilPrice({ prices, year, onClick }: PartProps) {
           </Charts>
         </div>
         <ChartTable
-          caption={`Oil price a year, dollars a barrel, ${inflated} and at the time`}
-          rows={rows.flatMap(({ y }) => { const v = priceIn(prices, 'oil', y); return v ? [[yearText(prices, y), `${oilOf(y)}: ${usd(v.now)} ${inflated}, ${usd(v.then)} at the time`] as [string, string]] : []; })}
+          caption={`Oil price a year, dollars a barrel, at the time and ${inflated}`}
+          rows={rows.flatMap(({ y }) => { const v = priceIn(prices, 'oil', y); return v ? [[yearText(prices, y), `${oilOf(y)}: ${usd(v.then)} at the time, ${usd(v.now)} ${inflated}`] as [string, string]] : []; })}
         />
         <div className="chart-legend">
-          <span><i style={{ background: HC_COLORS.OIL }} />{inflated}</span>
-          <span><i className="dashed" />at the time</span>
+          <span><i style={{ background: HC_COLORS.OIL }} />at the time</span>
+          <span><i className="dashed" />{inflated}</span>
           <span className="muted" {...hint('brent')}>$ a barrel</span>
         </div>
       </div>
@@ -134,7 +134,7 @@ function OilPrice({ prices, year, onClick }: PartProps) {
 }
 
 function GasPrice({ prices, year, onClick }: PartProps) {
-  const [inflationOut, setInflationOut] = useState(true);
+  const [inflationOut, setInflationOut] = useState(false);
   const rows = useMemo(() => gasRows(prices, inflationOut), [prices, inflationOut]);
   const ticks = useMemo(() => dollarTicks(rows.flatMap((r) => [r.us ?? 0, r.europe ?? 0, r.japan ?? 0])), [rows]);
   const dollars = inflationOut ? `in ${prices.baseYear} dollars` : 'at the time';
@@ -152,8 +152,8 @@ function GasPrice({ prices, year, onClick }: PartProps) {
       <div className="chart">
         <div className="chart-controls">
           <div className="seg" role="group" aria-label="Dollars">
-            <button className={inflationOut ? 'on' : ''} aria-pressed={inflationOut} onClick={() => setInflationOut(true)}>In {prices.baseYear} dollars</button>
             <button className={inflationOut ? '' : 'on'} aria-pressed={!inflationOut} onClick={() => setInflationOut(false)}>At the time</button>
+            <button className={inflationOut ? 'on' : ''} aria-pressed={inflationOut} onClick={() => setInflationOut(true)}>In {prices.baseYear} dollars</button>
           </div>
         </div>
         <div aria-hidden>

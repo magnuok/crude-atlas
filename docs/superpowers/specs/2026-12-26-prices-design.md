@@ -63,8 +63,8 @@ Looked at on the live site, computer and phone, before building.
 
 ## Data
 - **`prices.json`**, yearly, a source of its own in the monthly data refresh: EIA (1859–1959), World Bank (from 1960),
-  US consumer prices from the Bureau of Labor Statistics (from 1913). Before 1913: the Minneapolis Fed's estimates, which
-  do not change, so they are kept in the repository; scaled to meet the BLS in 1913.
+  US consumer prices from the Bureau of Labor Statistics (from 1913). Before 1913: the estimates in the BLS's Handbook of
+  1973, which do not change, so they are kept in the repository; scaled to meet the index in 1913.
 - **`live/prices.json`**, the last 12 months of daily prices and the newest monthly ones. A small daily job of its own
   writes it beside the tanker positions, outside the versioned data.
 - **When a fetch fails** or a price is missing, not a number or outside a sensible range, the last good file stays, with
@@ -87,11 +87,19 @@ violet), one set per theme, checked for colour blindness. "At the time" and WTI 
 
 ## Settled while building
 - The World Bank's file is CC BY 4.0 by its Data Catalog entry, so it may be used with credit.
-- The Minneapolis Fed's table is used for the inflation before 1913: 1864 is $166 in 2025 dollars, not the $171 of the mockup.
+- Inflation before 1913 is from the BLS's Handbook of Labor Statistics 1973. It was first copied from the Minneapolis Fed's
+  page, which names no licence; all 55 figures are the same in the handbook, a U.S. government publication. 1864 is $166 in 2025 dollars, not the $171 of the mockup.
 - EIA's yearly prices 1859–1959 never change, so they are kept in the repository instead of being fetched each month.
 - The gas part of History has three tiles, one per market, that follow the year and the switch.
 - The links to History stand beside the headings of the Prices page ("Since 1861 ›", "Since 1960 ›"), one for each fuel.
 - The page compares the three gas markets within one month, the newest that all of them have.
+
+## Changed after the user had seen it (26 December 2026)
+- The price at the time is the main one: first tile, the green line, the tile at the top of History, and what the gas graph
+  opens with. The price with inflation taken out comes second, grey and dashed.
+- "Oil + gas" stands first in the filter of both views, and History opens with it.
+- Facts, not explanations, about gas: the heading is "Gas" instead of "Gas has no world price", and a graph of the three
+  prices over twelve months stands in place of the text.
 
 ## Not included
 Live prices, coal and other goods, fuel prices at the pump, prices in other currencies, forecasts, the value of trade

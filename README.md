@@ -146,9 +146,9 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 * Map filters for minimum field production and minimum field-polygon area,
   useful when viewing several regions or the whole world.
 * **Prices**: a row under the fuel switch of *Countries & trade* has the latest price (Brent, US and European gas) with its
-  date, and opens the *Prices* page (`?lens=energy&prices=1`, also found by searching "oil price"): Brent and WTI over the last
-  twelve months, and gas in the US, Europe and Japan. *History* has the price of each year since 1859 in dollars of today and
-  of the time: a tile, and graphs of oil and of gas below *World production*. The prices are official ones, fetched daily;
+  date, and opens the *Prices* page (`?lens=energy&prices=1`, also found by searching "oil price"): Brent and WTI, and gas in the
+  US, Europe and Japan, over the last twelve months. *History* has the price of each year since 1859, at the time and in
+  dollars of today: a tile, and graphs of oil and of gas below *World production*. The prices are official ones, fetched daily;
   they are not live, and a link leads to a site that has live ones.
 * **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. It opens in 1973, a
   year with figures for every large producer; drag the year slider, or press play for the story from the start; country bubbles grow and shrink with annual oil/gas production, a curated storyline of
@@ -184,7 +184,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 | Trade flows | Energy Institute Statistical Review of World Energy (reproduced with attribution) | oil inter-area movements (crude, products; Mt/yr), gas trade by pipeline and LNG (bcm/yr) | – |
 | Live tankers | [aisstream.io](https://aisstream.io) (terrestrial AIS worldwide, free API key) and/or [BarentsWatch](https://www.barentswatch.no/) live AIS (Norwegian Coastal Administration, Norwegian waters incl. the shelf) | positions every 30 min, 48 h tracks, calls at loading sites | tankers only (AIS types 80–89 + gas carriers), categorised by name, size and calls |
 | History timeline | Our World in Data (Etemad & Luciani 1900–1979 via The Shift Project, Energy Institute, U.S. EIA), CC BY 4.0; U.S. EIA 1859–1899 (public domain) | annual oil & gas production per country 1859–today incl. USSR/Czechoslovakia/Yugoslavia, TWh | storyline events curated in `src/config/historyEvents.ts` |
-| Oil and gas prices | U.S. EIA (daily Brent, WTI and Henry Hub through FRED; the US oil price 1859–1959), public domain; World Bank Commodity Price Data ("Pink Sheet"), CC BY 4.0; inflation: U.S. Bureau of Labor Statistics, before 1913 Minneapolis Fed | daily for a year, yearly 1859–today, $ per barrel and per MMBtu | – |
+| Oil and gas prices | U.S. EIA (daily Brent, WTI and Henry Hub through FRED; the US oil price 1859–1959), public domain; World Bank Commodity Price Data ("Pink Sheet"), CC BY 4.0; inflation: U.S. Bureau of Labor Statistics, public domain | daily for a year, yearly 1859–today, $ per barrel and per MMBtu | – |
 
 ## Run
 ```bash
@@ -423,7 +423,8 @@ docs/BRAND.md             brand guide: mark, colours (Ink / Paper), typography, 
   the [U.S. EIA](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=MCRFPUS1&f=A) (public domain).
 * Oil and gas prices: [World Bank Commodity Price Data](https://www.worldbank.org/en/research/commodity-markets) (CC BY 4.0;
   averaged to years and adjusted for inflation here), [U.S. EIA](https://www.eia.gov/) and [FRED](https://fred.stlouisfed.org/)
-  (public domain). Inflation: U.S. Bureau of Labor Statistics (public domain), before 1913 estimates of the Minneapolis Fed.
+  (public domain). Inflation: U.S. Bureau of Labor Statistics (public domain), before 1913 the estimates in its
+  [Handbook of Labor Statistics 1973](https://fraser.stlouisfed.org/title/handbook-labor-statistics-4025/handbook-labor-statistics-1973-499008).
 * Trade flows: [Energy Institute Statistical Review of World Energy](https://www.energyinst.org/statistical-review),
   © Energy Institute, reproduced with attribution. Country outlines: [Natural Earth](https://www.naturalearthdata.com/), public domain.
 * Photos: Wikimedia Commons – licence & author shown per image.
