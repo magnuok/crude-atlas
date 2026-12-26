@@ -70,7 +70,7 @@ import { loadCountryOutlines, loadTrade } from './lib/data';
 import { drawnScope, isTradeRegion, letGo, scopeKey, tradeRegion, type TradeRegionId, type TradeScope } from './lib/tradeCore.ts';
 import type { BaseProps, LayerState, Lens, Toggle, ViewStats, WorldFuel, WorldLayers } from './types';
 import { bbox, coreBox, PHONE_WORLD, phonePortrait, ALL_REGION_IDS, REGION_SOURCES, regionOfId, startBounds, tradeFly, tradeWorldFly, worldFly, type FlyTo } from './app/boxes';
-import { layerToShow, loadLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
+import { layerToShow, loadLayerPrefs, saveLayerPrefs, startLens, toggleOf } from './app/layerPrefs';
 import { mergeCompanies } from './app/mergeCompanies';
 import ProximityToast from './app/ProximityToast';
 import { Rail, TabBar } from './app/Rail';
@@ -325,13 +325,7 @@ export default function App() {
     if (sources.includes('history')) reloadHistory();
   }, [refresh, reloadHistory]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('ogm.layers', JSON.stringify(layers));
-    } catch {
-      /* ignore */
-    }
-  }, [layers]);
+  useEffect(() => saveLayerPrefs(layers), [layers]);
 
   const navState: NavState = {
     tab, lens, where: place.where, browse, id: selectedId, company: companyId, about: aboutOpen,

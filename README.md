@@ -96,7 +96,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   (`oeTexts`). On a phone the ⓘ of the place bar opens what the figures rest on, with the way to *About the data*.
 
 ## Features
-* Vector map (MapLibre GL) in a **Paper** (default) or **Ink** theme, with toggleable layers: fields with their **production**
+* Vector map (MapLibre GL) in an **Ink** (dark, default) or **Paper** (light) theme, with toggleable layers: fields with their **production**
   (circles, area ∝ output, zoomed out; the strength of the field's own fill and the size of its name zoomed in), discoveries, platforms & plants (icons by type, gold ring = processing), **refineries, LNG & terminals** (own toggle, off by default;
   smaller and fainter when zoomed out, sized by capacity – OGIM capacity converted to kboe/d),
   subsea templates, pipelines (by medium & diameter), wellbores, production licences, quadrant grid.
@@ -385,7 +385,7 @@ src/map/                  MapLibre view, layer styles, facility icons, world lay
 src/components/           sidebar panels, charts, companies, countries, history + timeline bar, data tab, gallery, layer control
 src/lib/dataAdmin.ts      client for the local refresh API (falls back to manifest.json when served statically)
 docs/DATA_SOURCES.md      open data providers (national regulators, OGIM, GEM …) and roadmap
-docs/BRAND.md             brand guide: mark, colours (Paper / Ink), typography, icon files in public/icons/
+docs/BRAND.md             brand guide: mark, colours (Ink / Paper), typography, icon files in public/icons/
 ```
 
 ## Data & licences

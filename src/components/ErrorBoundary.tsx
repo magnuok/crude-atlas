@@ -16,7 +16,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="crash theme-light" role="alert">
+      <div className="crash theme-dark" role="alert">
         <h1>Something went wrong</h1>
         <p>{this.state.noWebGL ? 'The map needs WebGL 2, which this browser does not have or has switched off. Update the browser, or turn on hardware acceleration in its settings.'
           : 'This view could not be shown. Load the page again, or go to the start page if it keeps happening.'}</p>

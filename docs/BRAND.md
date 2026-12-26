@@ -2,9 +2,9 @@
 
 **Crude Atlas** – *The world's oil & gas, on one map.*
 
-The identity is called **Paper atlas**: cream paper, ink-black type and an amber accent. It
-deliberately looks like a printed atlas rather than a dark "trading terminal", which is what most
-energy and map apps default to. The dark theme, **Ink**, inverts the same three colours.
+The identity is called **Paper atlas**: cream paper, ink-black type and an amber accent, after a printed
+atlas. The app opens in **Ink**, which inverts the same three colours: cream type on warm near-black. The light
+theme, **Paper**, is a choice in the menu. The icon and the social preview stay on cream.
 
 ## Mark
 

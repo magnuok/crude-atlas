@@ -41,8 +41,8 @@ export default function MoreMenu({ basemap, onBasemap, onAboutData, onTour, onHi
       )}
       <div className="app-menu-label">Theme</div>
       <div className="seg full" role="group" aria-label="Theme">
-        <button className={basemap === 'light' ? 'on' : ''} onClick={() => onBasemap('light')}>Paper (light)</button>
         <button className={basemap === 'dark' ? 'on' : ''} onClick={() => onBasemap('dark')}>Ink (dark)</button>
+        <button className={basemap === 'light' ? 'on' : ''} onClick={() => onBasemap('light')}>Paper (light)</button>
       </div>
       <div className="app-menu-items">
         <button role="menuitem" onClick={onGuide}>

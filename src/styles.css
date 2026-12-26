@@ -21,7 +21,7 @@
   --r-panel: 16px; /* windows, the phone's sheet */
   --r-pill: 999px; /* round ends: buttons, chips, bars */
 }
-/* "Ink" – the dark theme: warm near-black with cream text */
+/* "Ink" – the default theme: warm near-black with cream text */
 .theme-dark {
   --bg: #111319;
   --panel: rgba(23, 25, 33, 0.92);
@@ -39,7 +39,7 @@
   --logo-highlight: #171921;
   color-scheme: dark;
 }
-/* "Paper" – the default theme: cream paper, ink text, amber accents */
+/* "Paper" – the light theme: cream paper, ink text, amber accents */
 .theme-light {
   --bg: #e9e1cf;
   --panel: rgba(251, 247, 238, 0.94);
@@ -60,7 +60,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { font-family: var(--font); background: #f3ecdc; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body { font-family: var(--font); background: var(--brand-ink); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 .app { position: fixed; inset: 0; color: var(--text); background: var(--bg); font-size: var(--fs-name); }
 .map { position: absolute; inset: 0; }
 
