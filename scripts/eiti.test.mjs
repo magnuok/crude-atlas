@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockKey, eitiBlocks, eitiFields } from './eiti.mjs';
+import { blockKey, eitiBlocks, eitiFields, FIELDS, KEPT_ESTIMATES, reportedFields, reportedNote } from './eiti.mjs';
 
 test('blockKey', () => {
   assert.equal(blockKey('Bloco 15/06'), '15/06');
@@ -56,4 +56,42 @@ test('eitiFields: blocks over their fields, scaled to the total today', () => {
   // not in a block: GEM's estimate stays
   assert.equal(plan.reported.has(other), false);
   assert.deepEqual(plan.unmatched.map((b) => b.block), ['FST']);
+});
+
+const row = (project_name, year, barrels, commodity_name = 'Crude oil (2709)') => ({ project_name, year, commodity_name, production_volume: barrels, production_unit: barrels === null ? null : 'Barrels' });
+
+test('reportedFields: each field’s latest year, under whatever name it is reported', () => {
+  const { fields, unmatched } = reportedFields('Iraq', [
+    row('WEST QURNA (PHASE 2)', 2020, 366 * 339_900), row('West Qurna 2', 2021, 365 * 400_100),
+    row('Kirkuk Oil Field', 2020, 366 * 120_200),
+    row('Rumaila Field', 2017, null),
+    row('Rumaila', 2020, 366 * 1_391_900), row('Rumaila', 2020, 1e9, 'Natural gas (2711)'),
+    row('Somewhere new', 2021, 365 * 5_000), row('Kumait Oil Field', 2020, 0),
+  ]);
+  assert.deepEqual([...fields].map(([id, f]) => [id, f.year, Math.round(f.kbd * 10) / 10]), [
+    ['me-field-qurna-west-2', 2021, 400.1], ['me-field-kirkuk', 2020, 120.2], ['me-field-rumaila', 2020, 1391.9],
+  ]);
+  assert.ok(Math.abs(fields.get('me-field-qurna-west-2').oil - 23.218) < 0.01, 'million Sm³ a year');
+  assert.deepEqual(unmatched, ['Somewhere new']);
+});
+
+test('reportedFields: two areas of a field in one year add up, a standstill gives no figure', () => {
+  const { fields } = reportedFields('Iraq', [
+    row('EAST BAGHDAD (SOUTH PART)', 2020, 366 * 14_000), row('East Baghdad - Al Rashidiya', 2020, 366 * 1_700),
+    row('Amara Oil Field', 2018, 365 * 14_800), row('Amara Oil Field', 2020, 366 * 100),
+  ]);
+  assert.deepEqual([...fields].map(([id, f]) => [id, Math.round(f.kbd * 10) / 10]), [['me-field-east-baghdad', 15.7]]);
+});
+
+test('reportedFields: an estimate another source confirms is kept', () => {
+  assert.equal(reportedFields('Iraq', [row('Artawi Oil Field', 2020, 366 * 9_000)]).fields.size, 0);
+  const known = new Set(Object.values(FIELDS.iraq));
+  for (const [id, why] of Object.entries(KEPT_ESTIMATES)) assert.ok(known.has(id) && /^https:/.test(why.url) && why.why.length > 20, id);
+});
+
+test('reportedNote: what the figure is, and which estimate it replaces', () => {
+  const f = { country: 'Iraq', year: 2021, kbd: 400.06, oil: 23.2 };
+  assert.equal(reportedNote(f, { oil: 2026, oilKbd: 969, gas: null }),
+    'Oil is the production Iraq reported to the EITI (Extractive Industries Transparency Initiative) for 2021, 400,000 barrels a day, shown as a flat monthly profile. Global Energy Monitor\'s estimate for 2026, 969,000 barrels a day, is not used. There is no gas estimate.');
+  assert.match(reportedNote(f, { oil: null, oilKbd: 0, gas: 2023 }), /monthly profile\. Gas is Global Energy Monitor's latest annual estimate \(2023\)\.$/);
 });

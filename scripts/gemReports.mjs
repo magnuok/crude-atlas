@@ -12,7 +12,7 @@ import { operatorName as rrcOperatorName, rrcFields, rrcProduction } from './rrc
 import { bcFields, bcProduction } from './bcer.mjs';
 import { senerFields, senerProduction } from './sener.mjs';
 import { meeiFields, meeiProduction } from './meei.mjs';
-import { eitiFields, eitiProduction } from './eiti.mjs';
+import { eitiFields, eitiProduction, reportedFields } from './eiti.mjs';
 import { petrinexFields, petrinexProduction } from './petrinex.mjs';
 import { wellFields } from './statewells.mjs';
 import { ndicProduction } from './ndic.mjs';
@@ -212,6 +212,20 @@ export function northSlopeGas(units) {
   if (plan) log(`Alaska: the North Slope's gas (${round(plan.slope, 1)} bcm/y gross, ${plan.keys.size} fields) scaled by ${round(plan.factor, 3)} – with Cook Inlet (${round(plan.south, 1)} bcm) the state adds up to the EIA's marketed production`);
   else log('WARNING Alaska: no gas on the North Slope to scale – GEM\'s estimates kept');
   return plan;
+}
+
+/** A country whose fields are in the EITI's rows one by one (eiti.mjs, FIELDS): field id → its reported oil, empty when they cannot be read. */
+export async function eitiReported(country) {
+  try {
+    const { fields, unmatched } = reportedFields(country, (await eitiProduction(country, { log })).rows);
+    const years = [...fields.values()].map((f) => f.year);
+    log(`EITI: ${country} reports ${Math.round([...fields.values()].reduce((t, f) => t + f.kbd, 0))} kb/d of oil from ${fields.size} fields (${Math.min(...years)}–${Math.max(...years)})`);
+    if (unmatched.length) log(`EITI: projects in ${country} without a field are left out – ${unmatched.join(', ')}`);
+    return fields;
+  } catch (e) {
+    log(`WARNING EITI production not read (${why(e)}) – ${country} keeps GEM's estimates`);
+    return new Map();
+  }
 }
 
 /** Angola: the country's production spread over its blocks as the EITI reports them (eitiFields) – null without the EITI database. */

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Field ids of the GEM regions. An id is the unit's name (links and scripts/overlaps.mjs use it), and GEM renames
- * units now and then – a curated rule would then silently stop working. So the fields named in overlaps.mjs, gemPlaces.mjs, fieldFigures.mjs
+ * units now and then – a curated rule would then silently stop working. So the fields named in overlaps.mjs, gemPlaces.mjs, fieldFigures.mjs, eiti.mjs
  * and data-check-baseline.json are pinned to GEM's own unit id (ProjectID, which stays) in scripts/data/gem-ids.json:
  * such a unit keeps its field id whatever it is called.
  *
@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GEM_REGIONS } from './gem-regions.mjs';
 import { slug } from './lib.mjs';
+import { FIELDS as EITI_FIELDS } from './eiti.mjs';
 import { PUBLISHED, WRONG } from './fieldFigures.mjs';
 import { KEPT, PLACES } from './gemPlaces.mjs';
 import { OVERLAPS } from './overlaps.mjs';
@@ -35,6 +36,7 @@ export const curatedIds = (baseline) => new Set([
   ...Object.keys(KEPT),
   ...Object.keys(PUBLISHED),
   ...Object.keys(WRONG),
+  ...Object.values(EITI_FIELDS).flatMap((f) => Object.values(f)),
 ]);
 
 /**
