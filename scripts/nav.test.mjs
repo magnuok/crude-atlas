@@ -53,6 +53,19 @@ test('tab=companies round-trips', () => {
   assert.equal(stateFromParams(new URLSearchParams('company=equinor'), base).tab, 'companies');
 });
 
+test('Insights: the country is in the link, and each one is a page', () => {
+  const page = { ...base, tab: 'insights' };
+  assert.deepEqual(paramsFromState(page), { tab: 'insights' });
+  assert.deepEqual(paramsFromState({ ...page, of: 'CHN' }), { tab: 'insights', of: 'CHN' });
+  assert.deepEqual(paramsFromState({ ...base, of: 'CHN' }), {});
+  const s = stateFromParams(new URLSearchParams('tab=insights&of=CHN'), base);
+  assert.deepEqual([s.tab, s.of], ['insights', 'CHN']);
+  assert.equal(stateFromParams(new URLSearchParams('tab=insights&of=<b>'), base).of, null);
+  assert.equal(stateFromParams(new URLSearchParams('tab=companies&of=CHN'), { ...base, of: 'NOR' }).of, null);
+  assert.equal(shouldPush(page, { ...page, of: 'CHN' }), true);
+  assert.equal(pageKey(base), pageKey({ ...base, of: 'CHN' }));
+});
+
 test('a trade region is a page; a country opened from it keeps it, so back leads there', () => {
   const energy = { ...base, lens: 'energy' };
   assert.deepEqual(paramsFromState({ ...energy, trade: 'eu' }), { trade: 'eu', lens: 'energy' });

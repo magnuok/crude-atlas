@@ -74,10 +74,10 @@ test('the newest price, and the one a year before it', () => {
   assert.equal(latest([]), null);
 });
 
-test('how two prices compare, in words', () => {
-  assert.equal(changeText(93, 62), '50 % more than a year before');
-  assert.equal(changeText(31, 62), '50 % less than a year before');
-  assert.equal(changeText(62.1, 62), 'about the same as a year before');
+test('how two prices a year apart compare, as a figure', () => {
+  assert.equal(changeText(93, 62), '+50 % in a year');
+  assert.equal(changeText(31, 62), '−50 % in a year');
+  assert.equal(changeText(62.1, 62), 'unchanged in a year');
   assert.equal(changeText(5, 0), null);
   assert.equal(changeText(5, -3), null);
 });

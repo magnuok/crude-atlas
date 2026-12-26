@@ -79,11 +79,11 @@ export function yearBefore(points: PricePoint[]): DatedPrice | null {
   return near && off(near[0]) <= 7 ? dated(near) : null;
 }
 
-/** null when a share says nothing: the price before was zero or less. */
+/** "+50 % in a year"; null when a share says nothing: the price before was zero or less. */
 export function changeText(now: number, before: number): string | null {
   if (before <= 0) return null;
   const share = Math.round((now / before - 1) * 100);
-  return share === 0 ? 'about the same as a year before' : `${Math.abs(share)} % ${share > 0 ? 'more' : 'less'} than a year before`;
+  return share === 0 ? 'unchanged in a year' : `${share > 0 ? '+' : '−'}${Math.abs(share)} % in a year`;
 }
 
 /** "22 Dec", "Nov"; with the year when it is not the one of `now`. */

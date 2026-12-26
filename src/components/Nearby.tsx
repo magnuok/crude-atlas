@@ -92,8 +92,7 @@ export default function Nearby({ basins = null, status, location, error, onStart
   if (status === 'off' && !location) {
     return (
       <div className="panel-body nearby">
-        <div className="kicker">Near me</div>
-        <h2>What's around you?</h2>
+        <h2>Near me</h2>
         <p className="muted">
           Use your phone's location to see the oil &amp; gas fields, platforms, terminals and pipelines near you –
           on a ferry across the North Sea, a flight over the Gulf or a road trip through Texas.

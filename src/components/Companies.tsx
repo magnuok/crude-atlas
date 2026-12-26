@@ -71,7 +71,7 @@ export function CompanyList({ ranked, placeName, world, basis, basisKind, metric
 
   return (
     <div className="panel-body companies-list">
-      <h2 className="companies-title">Who produces {world ? 'in the world' : `in ${placeName}`}? <span className="muted small"><Term k={m.id === 'remainingNet' ? 'msm3' : 'kboed'}>{m.unit}</Term></span></h2>
+      <h2 className="companies-title">Companies {world ? 'in the world' : `in ${placeName}`} <span className="muted small"><Term k={m.id === 'remainingNet' ? 'msm3' : 'kboed'}>{m.unit}</Term></span></h2>
       {metrics.length > 1 && (
         <div className="seg full metric-seg">
           {METRICS.filter((x) => metrics.includes(x.id)).map((x) => (

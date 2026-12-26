@@ -1,6 +1,6 @@
 import Logo from '../components/Logo';
 import { hint } from '../lib/glossary.ts';
-import { HistoryIcon, TourIcon } from '../components/icons';
+import { HistoryIcon, InsightsIcon, TourIcon } from '../components/icons';
 import { GearIcon, MOBILE_TABS, TABS, TAB_ICONS, TAB_LABELS, type Tab } from './tabs';
 
 interface RailProps {
@@ -20,6 +20,7 @@ interface RailProps {
 
 /** Desktop: the bar of buttons along the left edge. */
 export function Rail({ tabShown, panelOpen, detailOpen, historyShown, settingsOpen, tourReady, onTab, onTour, onHistory, onSettings }: RailProps) {
+  const insightsOn = tabShown('insights');
   const historyIsOn = historyShown && panelOpen && !detailOpen;
   return (
     <nav className="rail" aria-label="Main">
@@ -44,6 +45,10 @@ export function Rail({ tabShown, panelOpen, detailOpen, historyShown, settingsOp
       <button className={`rail-btn${historyIsOn ? ' on' : ''}`} onClick={onHistory} {...hint('view-history', { side: 'right' })} aria-pressed={historyIsOn}>
         <HistoryIcon />
         <span>History</span>
+      </button>
+      <button className={`rail-btn${insightsOn && panelOpen && !detailOpen ? ' on' : ''}${insightsOn && panelOpen ? ' current' : ''}`} onClick={() => onTab('insights')} {...hint('menu-insights', { side: 'right' })} aria-pressed={insightsOn && panelOpen && !detailOpen}>
+        <InsightsIcon />
+        <span>{TAB_LABELS.insights}</span>
       </button>
       <button className={`rail-btn rail-bottom${settingsOpen ? ' on' : ''}`} onClick={onSettings} {...hint('menu-settings', { side: 'right' })} aria-expanded={settingsOpen}>
         <GearIcon />

@@ -1,4 +1,4 @@
-import { HISTORY_EVENTS } from '../config/historyEvents';
+import { HISTORY_EVENTS } from '../config/historyEvents.ts';
 import type { HistoryEvent, HistoryFile, HistoryFuel, HistorySeries } from '../types';
 
 /**

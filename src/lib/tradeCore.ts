@@ -98,6 +98,10 @@ export function tradeArcs(trade: TradeFile, fuel: WorldFuel, scope: TradeScope):
   return [...arcs.values()].sort((x, y) => y.mtoe - x.mtoe);
 }
 
+/** The years the trade figures are from: "oil 2024, gas 2025". */
+export const tradeYears = (trade: TradeFile, fuel: WorldFuel): string =>
+  (['oil', 'gas'] as const).filter((g) => fuel === 'total' || fuel === g).map((g) => `${g} ${trade.years[g]}`).join(', ');
+
 /** So many lines tell the story of a step; the rest is one click away ("All"). */
 export const MAIN_FLOWS = 12;
 export const shownArcs = <T,>(arcs: T[], all: boolean): T[] => (all ? arcs : arcs.slice(0, MAIN_FLOWS));
@@ -183,27 +187,38 @@ export function shares(trade: TradeFile, code: string, group: TradeGroup, side: 
 }
 
 const WITH_THE = /^(United (States|Kingdom|Arab Emirates)|Netherlands|Philippines|Middle East)$/;
-const named = (name: string) => (WITH_THE.test(name) ? `the ${name}` : name);
+/** a name as it stands in a sentence: "the United States" */
+export const named = (name: string) => (WITH_THE.test(name) ? `the ${name}` : name);
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const partOf = (share: number) => (share > 0.9999 ? 'all' : share >= 0.995 ? 'nearly all' : `${Math.round(share * 100)} %`);
 /** A partner smaller than this makes no headline. */
 const HEADLINE_SHARE = 0.1;
 
+/** What a country's largest partners are, in words, and what that rests on. */
+export interface ShareHeadline {
+  text: string;
+  /** the fuels it speaks of, with the partner and all the shares */
+  parts: { group: TradeGroup; side: 'buys' | 'sells'; partner: TradeEnd; shares: Shares }[];
+}
+
 /**
- * "China gets 17 % of its oil imports and 28 % of its gas imports from Russia": per fuel the largest partner that is a
+ * "China got 17 % of its oil imports and 28 % of its gas imports from Russia": per fuel the largest partner that is a
  * country, in the direction the country mostly trades. Said of imports and exports, not of all it uses: it may
  * have production of its own. null when nothing can be said (partners are sums, or it is not listed).
  */
-export function shareHeadline(trade: TradeFile, country: { code: string; name: string }, fuel: WorldFuel): string | null {
+export function shareHeadline(trade: TradeFile, country: { code: string; name: string }, fuel: WorldFuel): ShareHeadline | null {
   const parts = (['oil', 'gas'] as const).filter((g) => fuel === 'total' || fuel === g).flatMap((g) => {
     const buys = shares(trade, country.code, g, 'buys'), sells = shares(trade, country.code, g, 'sells');
     const buyer = (buys?.mtoe ?? 0) >= (sells?.mtoe ?? 0);
     const list = buyer ? buys : sells;
     const top = list?.rows.find((r) => !r.sum);
     if (!list || !top || top.share < HEADLINE_SHARE) return [];
+    const end = buyer ? top.arc.from : top.arc.to;
     return [{
-      verb: buyer ? 'gets' : 'sends',
+      verb: buyer ? 'got' : 'sent',
       what: `${partOf(top.share)} of its ${list.what} ${buyer ? 'imports' : 'exports'}`,
-      partner: `${buyer ? 'from' : 'to'} ${named((buyer ? top.arc.from : top.arc.to).name)}`,
+      partner: `${buyer ? 'from' : 'to'} ${named(end.name)}`,
+      basis: { group: g, side: buyer ? 'buys' as const : 'sells' as const, partner: end, shares: list },
     }];
   });
   if (!parts.length) return null;
@@ -212,8 +227,7 @@ export function shareHeadline(trade: TradeFile, country: { code: string; name: s
     : a.verb !== b.verb ? `${a.verb} ${a.what} ${a.partner} and ${b.verb} ${b.what} ${b.partner}`
     : a.partner === b.partner ? `${a.verb} ${a.what} and ${b.what} ${a.partner}`
     : `${a.verb} ${a.what} ${a.partner} and ${b.what} ${b.partner}`;
-  const subject = named(country.name);
-  return `${subject[0].toUpperCase()}${subject.slice(1)} ${text}`;
+  return { text: `${capital(named(country.name))} ${text}`, parts: parts.map((p) => p.basis) };
 }
 
 export const scopeKey = (s: TradeScope): string => (s.kind === 'world' ? 'world' : s.kind === 'region' ? `r:${s.id}` : s.code);
