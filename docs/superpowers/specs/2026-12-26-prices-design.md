@@ -103,6 +103,7 @@ violet), one set per theme, checked for colour blindness. "At the time" and WTI 
 - After a review for ease of use: the price tile in History leads to the graphs and has the US gas price too when both fuels
   are chosen; "Since 1861 ›" opens at the newest year; oil and gas together are counted in barrels of oil equivalent a day,
   as the graph does, not in TWh; MMBtu is spelled out under the gas graphs; "inflation", "TTF" and "oil cost" are found.
+- On a phone the price tile stands in the first row of tiles, which the half-open panel shows.
 
 ## Not included
 Live prices, coal and other goods, fuel prices at the pump, prices in other currencies, forecasts, the value of trade
