@@ -1,7 +1,7 @@
 // Run: node --test scripts/fit.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitPadding } from '../src/lib/fitCore.ts';
+import { fitPadding, panForCover } from '../src/lib/fitCore.ts';
 
 const pad = (top, bottom, left = 16, right = 16) => ({ top, bottom, left, right });
 const room = (p, h) => h - p.top - p.bottom;
@@ -31,4 +31,12 @@ test('never negative, however small the map is', () => {
     const p = fitPadding(pad(130, 230, 30, 80), w, h);
     for (const v of Object.values(p)) assert.ok(v >= 0, `${w}x${h}: ${JSON.stringify(p)}`);
   }
+});
+
+test('another layout: what was in the middle of the map in view stays there', () => {
+  // an iPhone Duo opened: from a sheet of 290 px to a panel that takes 484 px at the left
+  const [x, y] = panForCover({ left: 0, bottom: 290 }, { left: 484, bottom: 0 });
+  assert.deepEqual([x, y], [-242, -145]);
+  const back = panForCover({ left: 484, bottom: 0 }, { left: 0, bottom: 290 });
+  assert.deepEqual(back, [242, 145]);
 });

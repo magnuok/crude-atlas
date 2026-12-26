@@ -23,3 +23,11 @@ export function fitPadding({ top, bottom, left, right }: Padding, width: number,
   const [l, r] = shrink(left, right, width);
   return { top: t, bottom: b, left: l, right: r };
 }
+
+/**
+ * px to pan the map by when another layout covers another part of it (an iPhone Duo opened, an iPad turned), so what was
+ * in the middle of the part in view still is. The map itself keeps what is in the middle of all of it when it is resized.
+ */
+export function panForCover(was: { left: number; bottom: number }, now: { left: number; bottom: number }): [number, number] {
+  return [(was.left - now.left) / 2, (now.bottom - was.bottom) / 2];
+}
