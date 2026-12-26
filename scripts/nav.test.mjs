@@ -197,3 +197,22 @@ test('"‹" goes back in the history only to the page it names', () => {
   assert.equal(openedFrom({ ca: true, depth: 2 }, europe), false);
   assert.equal(openedFrom(null, europe), false);
 });
+
+test('the Prices page of Countries & trade: a page of its own, in the URL', () => {
+  const world = { ...base, lens: 'energy' };
+  const prices = { ...world, prices: true };
+  assert.equal(shouldPush(world, prices), true);
+  assert.deepEqual(paramsFromState(prices), { lens: 'energy', prices: '1' });
+  assert.equal(stateFromParams(new URLSearchParams('lens=energy&prices=1'), base).prices, true);
+  assert.equal(stateFromParams(new URLSearchParams('lens=energy'), prices).prices, false);
+});
+
+test('prices belong to the world page: not to a country, a region or another view', () => {
+  const open = { ...base, lens: 'energy', prices: true };
+  assert.equal(pageKey({ ...open, country: 'NOR' }), pageKey({ ...open, country: 'NOR', prices: false }));
+  assert.deepEqual(paramsFromState({ ...open, trade: 'eu' }), { trade: 'eu', lens: 'energy' });
+  assert.deepEqual(paramsFromState({ ...open, lens: 'oilgas' }), {});
+  for (const q of ['lens=energy&country=NOR&prices=1', 'lens=energy&trade=eu&prices=1', 'lens=emissions&prices=1', 'prices=1']) {
+    assert.equal(stateFromParams(new URLSearchParams(q), base).prices, false, q);
+  }
+});

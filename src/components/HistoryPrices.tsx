@@ -5,7 +5,7 @@ import Charts from './Charts';
 import Tile from './Tile';
 import { HC_COLORS } from '../config/colors';
 import { hint } from '../lib/glossary.ts';
-import { BRENT_FROM, GAS_FROM, OIL_GRAPH_FROM, dollarTicks, gasRows, oilRows, priceIn, usd, yearText } from '../lib/pricesCore.ts';
+import { BRENT_FROM, GAS_FROM, OIL_GRAPH_FROM, dollarTicks, gasRows, oilRows, priceIn, usd, usdExact, yearText } from '../lib/pricesCore.ts';
 import { GAS_MARKETS } from './priceMarkets';
 import type { HistoryFuel, PricesFile } from '../types';
 
@@ -19,7 +19,7 @@ export function PriceTile({ prices, fuel, year }: { prices: PricesFile; fuel: Hi
   const p = priceIn(prices, gas ? 'gasUs' : 'oil', year);
   const running = yearText(prices, year) !== String(year);
   if (!p) return <Tile text="–" label={`no ${gas ? 'gas' : 'oil'} price known for ${year}`} />;
-  return <Tile text={usd(p.now)} label={`${gas ? 'per MMBtu of US gas' : 'a barrel of oil'}${running ? ' so far' : ''}, in ${prices.baseYear} dollars`} />;
+  return <Tile text={(gas ? usdExact : usd)(p.now)} label={`${gas ? 'per MMBtu of US gas' : 'a barrel of oil'}${running ? ' so far' : ''}, in ${prices.baseYear} dollars`} />;
 }
 
 interface Props {
@@ -89,6 +89,7 @@ function OilPrice({ prices, year, onClick }: PartProps) {
           <Tile text={usd(p.then)} label="a barrel at the time" />
         </div>
       ) : <p className="small">{year < prices.from ? `No oil price is known before ${prices.from}.` : `No oil price for ${year} yet.`}</p>}
+      {p && year < OIL_GRAPH_FROM && <p className="small muted">The graph starts in {OIL_GRAPH_FROM}: the first oil was so scarce that its price would flatten all that follows.</p>}
       <div className="chart">
         <div aria-hidden>
           <Charts height={HEIGHT}>
@@ -144,7 +145,7 @@ function GasPrice({ prices, year, onClick }: PartProps) {
         <div className="tiles thirds">
           {GAS_MARKETS.map((m) => {
             const p = priceIn(prices, m.series, year);
-            return <Tile key={m.id} text={p ? usd(inflationOut ? p.now : p.then) : '–'} label={<><i className="price-key" style={{ background: m.color }} />{m.name}</>} />;
+            return <Tile key={m.id} text={p ? usdExact(inflationOut ? p.now : p.then) : '–'} label={<><i className="price-key" style={{ background: m.color }} />{m.name}</>} />;
           })}
         </div>
       )}
@@ -168,7 +169,7 @@ function GasPrice({ prices, year, onClick }: PartProps) {
                     labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
                     itemStyle={{ color: 'var(--text)' }}
                     labelFormatter={(y: number) => `${yearText(prices, y)}, ${dollars}`}
-                    formatter={(v: number, name: string) => [`${usd(v)} per MMBtu`, name]}
+                    formatter={(v: number, name: string) => [`${usdExact(v)} per MMBtu`, name]}
                   />
                   {GAS_MARKETS.map((m) => <Line key={m.id} type="linear" dataKey={m.id} name={m.name} stroke={m.color} strokeWidth={2} dot={false} isAnimationActive={false} />)}
                   {year >= GAS_FROM && year <= prices.to && <ReferenceLine x={year} stroke="var(--accent)" strokeWidth={1.5} />}
@@ -179,7 +180,7 @@ function GasPrice({ prices, year, onClick }: PartProps) {
         </div>
         <ChartTable
           caption={`Gas price a year, dollars per million Btu, ${dollars}`}
-          rows={rows.map((r) => [yearText(prices, r.y), GAS_MARKETS.flatMap((m) => (r[m.id] == null ? [] : [`${m.name} ${usd(r[m.id]!)}`])).join(', ')])}
+          rows={rows.map((r) => [yearText(prices, r.y), GAS_MARKETS.flatMap((m) => (r[m.id] == null ? [] : [`${m.name} ${usdExact(r[m.id]!)}`])).join(', ')])}
         />
         <div className="chart-legend">
           {GAS_MARKETS.map((m) => <span key={m.id}><i style={{ background: m.color }} />{m.name}</span>)}

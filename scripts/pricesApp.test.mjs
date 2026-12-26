@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeText, dateText, dayRows, gasRows, dollarTicks, latest, notUpToDate, oilRows, priceIn, rowPrices, usd, usdExact, yearBefore, yearText } from '../src/lib/pricesCore.ts';
+import { gasRatios, changeText, dateText, dayRows, gasRows, dollarTicks, latest, notUpToDate, oilRows, priceIn, rowPrices, usd, usdExact, yearBefore, yearText } from '../src/lib/pricesCore.ts';
 
 /** prices.json with a few years filled in */
 const FROM = 1859, TO = 2026;
@@ -114,4 +114,11 @@ test('the dollar axis has round steps from 0', () => {
   assert.deepEqual(dollarTicks([44.4]), [0, 10, 20, 30, 40, 50]);
   assert.deepEqual(dollarTicks([18.4, 3]), [0, 5, 10, 15, 20]);
   assert.deepEqual(dollarTicks([]), [0, 1]);
+});
+
+test('gas in three markets is compared within one month', () => {
+  const monthly = { us: [['2026-10', 3], ['2026-11', 2.94]], europe: [['2026-10', 27], ['2026-11', 28.37]], japan: [['2026-10', 16]] };
+  assert.deepEqual(gasRatios({ ...live, monthly }), { month: '2026-10', europe: 9, japan: 16 / 3 });
+  assert.equal(gasRatios({ ...live, monthly: { ...monthly, japan: [] } }), null);
+  assert.equal(gasRatios({ ...live, monthly: { ...monthly, us: [['2026-10', 0]] } }), null);
 });

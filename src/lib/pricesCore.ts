@@ -124,3 +124,12 @@ export function notUpToDate(live: LivePrices, now = Date.now()): boolean {
   const last = Object.values(live.daily).map((p) => latest(p)?.date ?? '').sort().at(-1);
   return !last || Math.floor((now - Date.parse(last)) / DAY) > OLD_DAYS;
 }
+
+/** How many times as much gas costs in Europe and Japan as in the US, in the newest month all three have. */
+export function gasRatios(live: LivePrices): { month: string; europe: number; japan: number } | null {
+  const { us, europe, japan } = live.monthly;
+  const of = (points: PricePoint[], month: string) => points.find(([m]) => m === month)?.[1];
+  const month = us.map(([m]) => m).reverse().find((m) => of(europe, m) != null && of(japan, m) != null);
+  const base = month && of(us, month);
+  return base && base > 0 ? { month, europe: of(europe, month)! / base, japan: of(japan, month)! / base } : null;
+}
