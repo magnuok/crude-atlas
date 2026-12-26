@@ -1,4 +1,4 @@
-import { fitPadding } from '../lib/fitCore.ts';
+import { fitPadding, panForCover } from '../lib/fitCore.ts';
 import { groupOf } from '../../shared/companyGroups.ts';
 import { niceName } from '../../shared/names.ts';
 import { oeText } from '../../shared/placeCore.ts';
@@ -167,6 +167,15 @@ export default function MapView({ initialBounds, initialZoom, leftInset = 0, onV
   const mapRef = useRef<MLMap | null>(null);
   const leftRef = useRef(leftInset);
   leftRef.current = leftInset;
+  /** what covers the map: a panel at its left, or (phones) the sheet at its foot */
+  const coverWas = useRef({ left: leftInset, bottom: bottomInset });
+  useEffect(() => {
+    const was = coverWas.current;
+    const now = { left: leftInset, bottom: bottomInset };
+    coverWas.current = now;
+    // only when the layout changes: a panel opened or closed over the map leaves it where it is
+    if (was.bottom > 0 !== now.bottom > 0) mapRef.current?.panBy(panForCover(was, now), { duration: 0 });
+  }, [leftInset, bottomInset]);
   /** regions with fields in view – for the map credits */
   const regionIdsRef = useRef<string[]>([]);
   const extrasRef = useRef(extras);
