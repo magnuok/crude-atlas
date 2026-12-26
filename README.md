@@ -145,6 +145,11 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
   satellite imagery (Esri World Imagery) with place names on top – Google Earth style.
 * Map filters for minimum field production and minimum field-polygon area,
   useful when viewing several regions or the whole world.
+* **Prices**: a row under the fuel switch of *Countries & trade* has the latest price (Brent, US and European gas) with its
+  date, and opens the *Prices* page (`?lens=energy&prices=1`, also found by searching "oil price"): Brent and WTI over the last
+  twelve months, and gas in the US, Europe and Japan. *History* has the price of each year since 1859 in dollars of today and
+  of the time: a tile, and graphs of oil and of gas below *World production*. The prices are official ones, fetched daily;
+  they are not live, and a link leads to a site that has live ones.
 * **History** (in the rail under *Tour*; phones: *More*): a timeline from the first drilled wells (1846) to today. It opens in 1973, a
   year with figures for every large producer; drag the year slider, or press play for the story from the start; country bubbles grow and shrink with annual oil/gas production, a curated storyline of
   ~50 events (Drake Well, Baku, Spindletop, Masjed Soleyman, Ghawar, OPEC, Ekofisk, 1973, shale …)
@@ -177,6 +182,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 | Trade flows | Energy Institute Statistical Review of World Energy (reproduced with attribution) | oil inter-area movements (crude, products; Mt/yr), gas trade by pipeline and LNG (bcm/yr) | – |
 | Live tankers | [aisstream.io](https://aisstream.io) (terrestrial AIS worldwide, free API key) and/or [BarentsWatch](https://www.barentswatch.no/) live AIS (Norwegian Coastal Administration, Norwegian waters incl. the shelf) | positions every 30 min, 48 h tracks, calls at loading sites | tankers only (AIS types 80–89 + gas carriers), categorised by name, size and calls |
 | History timeline | Our World in Data (Etemad & Luciani 1900–1979 via The Shift Project, Energy Institute, U.S. EIA), CC BY 4.0; U.S. EIA 1859–1899 (public domain) | annual oil & gas production per country 1859–today incl. USSR/Czechoslovakia/Yugoslavia, TWh | storyline events curated in `src/config/historyEvents.ts` |
+| Oil and gas prices | U.S. EIA (daily Brent, WTI and Henry Hub through FRED; the US oil price 1859–1959), public domain; World Bank Commodity Price Data ("Pink Sheet"), CC BY 4.0; inflation: U.S. Bureau of Labor Statistics, before 1913 Minneapolis Fed | daily for a year, yearly 1859–today, $ per barrel and per MMBtu | – |
 
 ## Run
 ```bash
@@ -274,7 +280,7 @@ Under the hood the tab calls `scripts/build.mjs` through a small Vite plugin (`s
 dev/preview servers only – a static build has no such endpoint and the tab then only shows the status).
 The same thing from the command line:
 ```bash
-npm run data:build no            # one source: no uk br me eu cis af ca us mx sa asia au ogim flaring emissions site-emissions storage countries trade history
+npm run data:build no            # one source: no uk br me eu cis af ca us mx sa asia au ogim flaring emissions site-emissions storage countries trade history prices
 npm run data:build national      # groups: national (no uk br), gem (all GEM regions), layers (ogim flaring emissions site-emissions storage), world, all
 npm run data:build uk -- --force # accept a snapshot that fails the sanity checks (see below)
 npm run data:index               # rebuild public/data/manifest.json from the snapshots on disk
@@ -374,6 +380,9 @@ scripts/fetch-ais.mjs     AIS (aisstream.io / BarentsWatch) → ais/vessels.json
 .github/workflows/ais.yml every 30 min (started by workers/ais-cron): read BarentsWatch / listen to aisstream for 4 min, merge with the previous run, upload to R2 live/ais/
 src/lib/ais.ts, src/map/vessels.ts, src/components/VesselDetail.tsx   tanker layer: loading, dead reckoning, icons, fact box
 scripts/fetch-history.mjs OWID (Etemad & Luciani, EI, EIA) + EIA 1859–1899 → history.json (annual production per country)
+scripts/fetch-prices.mjs  EIA + World Bank + US consumer prices → prices.json (oil and gas a year, then and in today's dollars)
+scripts/fetch-live-prices.mjs  FRED + World Bank → live/prices.json (a year of daily prices), by .github/workflows/prices.yml
+scripts/data/             the two old series that never change: the US oil price 1859–1959, US inflation 1859–1913
 public/data/extra/<id>/   supplementary layer per source: <region>.geojson + index.json
 shared/                   what both the app and the scripts or Pages Functions use: company groups, names, places, lists, lenses,
                           link previews (TypeScript that Node runs as it is; the scripts import it with its .ts ending)
@@ -410,6 +419,9 @@ docs/BRAND.md             brand guide: mark, colours (Ink / Paper), typography, 
 * History timeline: Our World in Data (CC BY 4.0) – Energy Institute, Etemad & Luciani *World Energy
   Production 1800–1985* (machine-readable version by The Shift Project), U.S. EIA; U.S. 1859–1899 from
   the [U.S. EIA](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=MCRFPUS1&f=A) (public domain).
+* Oil and gas prices: [World Bank Commodity Price Data](https://www.worldbank.org/en/research/commodity-markets) (CC BY 4.0;
+  averaged to years and adjusted for inflation here), [U.S. EIA](https://www.eia.gov/) and [FRED](https://fred.stlouisfed.org/)
+  (public domain). Inflation: U.S. Bureau of Labor Statistics (public domain), before 1913 estimates of the Minneapolis Fed.
 * Trade flows: [Energy Institute Statistical Review of World Energy](https://www.energyinst.org/statistical-review),
   © Energy Institute, reproduced with attribution. Country outlines: [Natural Earth](https://www.naturalearthdata.com/), public domain.
 * Photos: Wikimedia Commons – licence & author shown per image.

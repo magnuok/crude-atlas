@@ -1259,6 +1259,8 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 /* room for two columns: the panel dragged wide, or a full page */
 .panel-wide .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
 .panel-wide .cols > div:last-child > :first-child { margin-top: 0; }
+.panel-wide .prices .cols { margin-top: 24px; }
+.panel-wide .prices .cols > div > :first-child { margin-top: 0; }
 .panel-full .sidebar { z-index: 30; width: auto; right: 0; border-right: 0; box-shadow: none; transition: none; }
 .panel-full .panel-scroll > .panel-body, .panel-full .place-bar > * { width: 100%; max-width: 1104px; margin-inline: auto; }
 .panel-full .panel-body { padding: 24px 32px 48px; }

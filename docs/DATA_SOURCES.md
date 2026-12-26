@@ -102,6 +102,19 @@ Status legend: ✅ in use · 🟡 evaluated, planned · ⚪ candidate, not yet e
 | Script | `scripts/fetch-trade.mjs` → `public/data/trade.json` (69 nodes, ~600 flows); `npm run fetch:trade` |
 | In the app | **World energy → Trade flows**: arcs from exporter to importer (quadratic curve bowed to the right so opposite directions do not overlap), width ∝ Mtoe, oil green / gas red, moving dashes, an arrowhead and the volume on each. The app sums the file up to seven regions (`src/lib/tradeCore.ts`, divided as the EI divides the world), and splits one region or one country on request; the 12 largest flows of a step, or all. A country the EI counts only in a regional sum (Norway's or Brazil's oil) says so and shows its region. The panel draws the same flows as a diagram, in Mtoe, and divides a country's listed imports and exports between its partners, per fuel in the source's own unit (Mt, bcm). They are shares of the *trade*, not of what the country uses; partners that are sums say "several countries" and never make the headline; where only LNG is listed for a buyer it says LNG |
 
+### ✅ Oil and gas prices – U.S. EIA, World Bank
+| | |
+|---|---|
+| Daily | Brent, WTI and Henry Hub from the U.S. EIA, as CSV from [FRED](https://fred.stlouisfed.org/) (`DCOILBRENTEU`, `DCOILWTICO`, `DHHNGSP`; no key). Published in batches, some days late |
+| Monthly and yearly | [World Bank Commodity Price Data](https://www.worldbank.org/en/research/commodity-markets) ("Pink Sheet"), the monthly Excel file from 1960. Only Brent and gas in the US, Europe and Japan (LNG, from 1977) are read; the other goods in it (coal, metals, food …) are left out. Years are averages of the months published. The file's address changes, so the script looks it up on the page |
+| Before 1960 | U.S. EIA, *U.S. Crude Oil First Purchase Price*, 1859–1959. It never changes, so it is kept in `scripts/data/us-oil-price.json` |
+| Inflation | US consumer prices, `CPIAUCNS` (Bureau of Labor Statistics, through FRED) from 1913; before that the Minneapolis Fed's estimates (`scripts/data/us-cpi-before-1913.json`), scaled to meet the BLS in 1913. Dollars of the last full year |
+| Caveats | The US price until 1959 and Brent from 1960 are two different oils ($2.90 and $1.60 at the joint), so the graph draws two lines with a labelled break. Inflation in the 1800s is an estimate |
+| Checks | A price that is not a number or outside a sensible range is refused; a source that fails keeps its last prices, with their dates; the daily job fails visibly when daily prices are more than 14 days old or monthly ones more than 70 |
+| Licence | EIA, BLS: public domain (FRED: "citation requested"). World Bank: CC BY 4.0 by its [Data Catalog entry](https://datacatalog.worldbank.org/search/dataset/0038238): give credit and say what was changed |
+| Script | `scripts/fetch-prices.mjs` → `public/data/prices.json` (`npm run fetch:prices`); `scripts/fetch-live-prices.mjs` → `live/prices.json`, daily by `.github/workflows/prices.yml` |
+| Not used | Free real-time feeds: their terms forbid showing the prices to others, or they put their own box into the page |
+
 ### ✅ Historical production 1859–today – U.S. EIA (from 1980) + Our World in Data (before)
 | | |
 |---|---|

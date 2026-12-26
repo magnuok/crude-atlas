@@ -85,10 +85,13 @@ violet), one set per theme, checked for colour blindness. "At the time" and WTI 
 - The graphs have a table view, as `ChartTable` gives other graphs.
 - Credits in "About the data", the panels and docs/LICENSING.md.
 
-## To settle while building
-- The World Bank's licence for the file: its pages could not be opened from here. Read it before the data is published.
-- The Minneapolis Fed's table has to be fetched; the mockup used the inflation in the Energy Institute's series instead.
-- EIA's own site refuses this environment, so its yearly file has to be tried on GitHub, where the data refresh runs.
+## Settled while building
+- The World Bank's file is CC BY 4.0 by its Data Catalog entry, so it may be used with credit.
+- The Minneapolis Fed's table is used for the inflation before 1913: 1864 is $166 in 2025 dollars, not the $171 of the mockup.
+- EIA's yearly prices 1859–1959 never change, so they are kept in the repository instead of being fetched each month.
+- The gas part of History has three tiles, one per market, that follow the year and the switch.
+- The links to History stand beside the headings of the Prices page ("Since 1861 ›", "Since 1960 ›"), one for each fuel.
+- The page compares the three gas markets within one month, the newest that all of them have.
 
 ## Not included
 Live prices, coal and other goods, fuel prices at the pump, prices in other currencies, forecasts, the value of trade
