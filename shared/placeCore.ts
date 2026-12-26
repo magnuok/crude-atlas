@@ -95,6 +95,20 @@ export function dataBasis(regionIds: string[], sources: Record<string, string>):
 }
 
 /**
+ * What a field's production figure is, for its fact box, a line in a list and a link preview. `prodBasis` is set for
+ * estimates and capacities only (scripts/fetch-gem.mjs); `prodYear` alone also stands on fields that report monthly.
+ */
+export function productionPeriod(p: Record<string, unknown>): { tile: string; row: string; sentence: string } {
+  if (p.prodBasis === 'estimate') return { tile: `estimate for ${p.prodYear}`, row: ` in ${p.prodYear}`, sentence: ` in ${p.prodYear} (estimate)` };
+  if (p.prodBasis === 'capacity') {
+    return Number(p.gas12) > 0
+      ? { tile: 'oil capacity + gas estimate', row: ' capacity', sentence: ' – oil production capacity and a gas estimate' }
+      : { tile: `capacity, ${p.prodYear}`, row: ' capacity', sentence: ` production capacity (${p.prodYear})` };
+  }
+  return { tile: 'last 12 months', row: '', sentence: ' over the last 12 months' };
+}
+
+/**
  * The period behind the companies' production in a place, and (equity) where operators are counted as owners:
  * only the reported regions have twelve months for every field, elsewhere many have one figure a year.
  */

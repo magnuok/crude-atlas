@@ -234,6 +234,8 @@ async function buildRegion(regionId) {
       oil12: round(oilY, 4),
       gas12: round(gasY, 4),
       prodYear: refYear,
+      // Angola's blocks share out the country's total: an estimate too. Without a basis the figure is the last 12 months reported
+      ...(refYear && !reported && (!anyRep || eitiRep) && { prodBasis: figure && !anyRep ? 'capacity' : 'estimate' }),
       ...(idle && { idleOe: idle.oe, idleYear: idle.year }),
       remainingOe: null,
       recoverableOe: null,

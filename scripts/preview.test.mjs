@@ -92,9 +92,12 @@ test('a platform, pipeline and a GEM field', () => {
   assert.equal(pipe.title, 'Statpipe – pipeline, Norway');
   assert.match(pipe.description, /^Pipeline in Norway – Gas 36"\./);
   const ghawar = describeFeature(['me-field-ghawar', 'Ghawar', 'field', 'me', [1, 2, 3, 4], 'SA', 'Oil/gas · producing', 260.4],
-    { kind: 'field', name: 'Ghawar', country: 'SA', status: 'Producing', hc: 'OIL/GAS', operator: 'Saudi Arabian Oil Co', oe12: 260.4, prodYear: 2025, startYear: 1951 });
+    { kind: 'field', name: 'Ghawar', country: 'SA', status: 'Producing', hc: 'OIL/GAS', operator: 'Saudi Arabian Oil Co', oe12: 260.4, prodYear: 2025, prodBasis: 'estimate', startYear: 1951 });
   assert.equal(ghawar.title, 'Ghawar – oil & gas field, Saudi Arabia');
-  assert.match(ghawar.description, /4\.5 Mboe\/d in 2025\./);
+  assert.match(ghawar.description, /4\.5 Mboe\/d in 2025 \(estimate\)\./);
+  const buHasa = describeFeature(['me-field-bu-hasa', 'Bu Hasa', 'field', 'me', [1, 2, 3, 4], 'AE', 'Oil/gas · producing', 37.72],
+    { kind: 'field', name: 'Bu Hasa', country: 'AE', status: 'Producing', hc: 'OIL/GAS', oe12: 37.72, gas12: 0, prodYear: 2026, prodBasis: 'capacity' });
+  assert.match(buHasa.description, /650 kboe\/d production capacity \(2026\)\./);
 });
 
 test('company, country, basin and tanker', () => {

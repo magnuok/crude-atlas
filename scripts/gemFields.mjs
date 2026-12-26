@@ -167,7 +167,7 @@ export function rollUpParts(fieldFeatures, fieldInfo, fieldDocs, reportedIds) {
     const monthly = [...by.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
     const sum = (k) => round(parts.reduce((t, x) => t + (x[k] ?? 0), 0), 4);
     const was = parent.oe12;
-    const upd = { oil12: sum('oil12'), gas12: sum('gas12'), oe12: sum('oe12'), prodYear: Math.max(...parts.map((x) => x.prodYear ?? 0)) || null, status: 'Producing' };
+    const upd = { oil12: sum('oil12'), gas12: sum('gas12'), oe12: sum('oe12'), prodYear: Math.max(...parts.map((x) => x.prodYear ?? 0)) || null, prodBasis: undefined, status: 'Producing' };
     Object.assign(parent, upd, { monthly });
     const feat = fieldFeatures.find((f) => f.properties.id === pid);
     Object.assign(feat.properties, upd);

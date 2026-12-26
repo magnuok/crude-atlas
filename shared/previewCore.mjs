@@ -4,7 +4,7 @@
  * instead of the generic card. Without DOM or Workers APIs, so node --test can run it
  * (scripts/preview.test.mjs).
  */
-import { oeText as rate } from './placeCore.ts';
+import { oeText as rate, productionPeriod } from './placeCore.ts';
 import { co2Text } from './siteEmissionsCore.ts';
 
 /** Link-preview fetchers and search engines. Everyone else gets the page untouched, without any data lookup. */
@@ -150,10 +150,10 @@ export function describeFeature(row, p = null) {
     if (country) first += p?.area ? `, ${country}` : ` ${inCountry(code)}`;
     if (p?.operator) first += `, operated by ${operatorName(p.operator)}`;
     parts.push(sentence(first) + '.');
-    if (oe > 0) parts.push(`${rate(kboed(oe))} ${p?.prodYear ? `in ${p.prodYear}` : 'over the last 12 months'}.`);
+    if (oe > 0) parts.push(`${rate(kboed(oe))}${productionPeriod(p ?? {}).sentence}.`);
     const since = [p?.discoveryYear ? `discovered ${p.discoveryYear}` : '', p?.startYear ? `on stream since ${p.startYear}` : ''].filter(Boolean).join(', ');
     if (since) parts.push(sentence(since) + '.');
-    const line = [oe > 0 ? `${rate(kboed(oe))}${p?.prodYear ? ` (${p.prodYear})` : ''}` : sentence(status), p?.operator ? `operator ${operatorName(p.operator)}` : '', p?.startYear ? `on stream ${p.startYear}` : p?.discoveryYear ? `discovered ${p.discoveryYear}` : ''].filter(Boolean).join(' · ');
+    const line = [oe > 0 ? `${rate(kboed(oe))}${p?.prodBasis === 'capacity' ? ' capacity' : p?.prodBasis ? ` (${p.prodYear})` : ''}` : sentence(status), p?.operator ? `operator ${operatorName(p.operator)}` : '', p?.startYear ? `on stream ${p.startYear}` : p?.discoveryYear ? `discovered ${p.discoveryYear}` : ''].filter(Boolean).join(' · ');
     const kicker = [sentence(`${hc ? `${hc} ` : ''}${label}`), country].filter(Boolean).join(' · ');
     return { title: `${name} – ${hc ? `${hc} ` : ''}${label}${country ? `, ${country}` : ''}`, description: `${parts.join(' ')} ${TAIL}`, card: { kicker, name, line } };
   }
