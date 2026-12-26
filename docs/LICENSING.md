@@ -41,6 +41,10 @@ allow commercial use. Status as of December 2026 – ✅ fine, ⚠️ to clarify
 | BC Energy Regulator (production, wells) + DataBC field boundaries | British Columbia: fields, monthly production, operators | BCER Open Data Licence (based on OGL-BC 2.0) / OGL-BC | ✅ | attribution "Contains information licensed under the BC Energy Regulator Open Data Licence" in the region's licence line and every BC field's note; don't suggest BCER endorsement |
 | **ANP** | Brazil | "dados abertos", licence not stated on the pages read | ⚠️ | check dataset metadata on dados.gov.br |
 | U.S. EIA International Energy Statistics | country production/consumption (World energy, Countries) | public domain (U.S. government) | ✅ | credited in the panel and map credits |
+| World Bank Commodity Price Data ("Pink Sheet") | oil from 1960; gas in the US, Europe and Japan | CC BY 4.0 (World Bank Data Catalog, entry 0038238) | ✅ | keep the credit and the word that prices are adjusted for inflation (Prices page, History, "About the data") |
+| U.S. EIA prices, also through FRED | daily Brent, WTI and Henry Hub; the US oil price 1859–1959 | public domain, "citation requested" | ✅ | named as the source |
+| U.S. Bureau of Labor Statistics (CPI) | inflation from 1913 | public domain | ✅ | named as the source |
+| Federal Reserve Bank of Minneapolis, *Consumer Price Index, 1800–* | inflation before 1913 (1859–1913, 55 yearly figures) | no licence found on the page | ⚠️ | named as the source; ask the bank before charging |
 | Our World in Data | history before 1980 (from 1980: U.S. EIA, public domain) | CC BY 4.0 for OWID's own work; third-party data keeps its original terms | ⚠️ | follows the EI answer; Etemad & Luciani via The Shift Project: check its terms too |
 
 Links to MarineTraffic / VesselFinder / Google Maps / Apple Maps are plain links (no data taken) – fine.

@@ -38,6 +38,10 @@ export const HINTS: Record<string, Hint> = {
   kboed: { title: 'kboe/d', text: 'Thousand barrels of oil equivalent a day. Gas is counted as the oil that holds about the same energy, so the two can be added up.', example: '1,000 kboe/d = 1 Mboe/d (a million barrels)' },
   msm3: { title: 'MSm³', text: 'Million standard cubic metres of oil equivalent: a volume over the month or year, not a rate per day.', example: '1 MSm³ = 6.29 million barrels' },
 
+  mmbtu: { title: 'MMBtu', text: 'Million British thermal units, the unit gas is priced in: about 293 kWh, or 28 m³ of gas.', example: 'A barrel of oil holds about 5.8 MMBtu' },
+  brent: { title: 'Brent', text: 'Oil from the North Sea, the price most of the world’s crude is set by. Named after the Brent field.' },
+  wti: { title: 'WTI', text: 'West Texas Intermediate, the price of US crude, delivered at Cushing in Oklahoma.' },
+
   // the switches in Layers
   'layer-fields': { title: 'Fields & production', text: 'The outline of each oil and gas field, and a circle that grows with what it produces.' },
   'layer-discoveries': { title: 'Discoveries', text: 'Oil or gas that has been found but not developed yet.' },

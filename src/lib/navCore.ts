@@ -23,6 +23,8 @@ export interface NavState {
   country: string | null;
   /** the region open in Energy & trade (tradeCore TRADE_REGIONS), also behind a country opened from it; or null */
   trade?: string | null;
+  /** the Prices page of Energy & trade; a country or region that is open wins over it */
+  prices?: boolean;
   year: number | null;
   /** the official statistics page of a reporting region (no, uk, …), or null */
   stats?: string | null;
@@ -43,11 +45,13 @@ const PLACE = /^(world|view|c:[A-Z]{2}|b:[a-z0-9-]+)$/;
 /** The open list, when the panel shows one. */
 const openList = (s: NavState) => (s.tab === 'explore' && s.lens === 'oilgas' ? s.browse : null);
 
+/** The Prices page is what shows. */
+const onPrices = (s: NavState) => s.lens === 'energy' && !s.country && !s.trade && !!s.prices;
 /** What makes a page: tab, lens, the open list (or the start page, or the official statistics), the Energy & trade region or country, the feature, the company, About data, a country report, the panel as a full page. */
 export function pageKey(s: NavState): string {
   const browse = openList(s);
   const list = browse ? `${browse.what}:${browse.type ?? ''}` : s.stats && s.tab === 'explore' ? `stats:${s.stats}` : 'start';
-  const country = s.lens === 'energy' ? s.country ?? s.trade ?? '' : '';
+  const country = s.lens === 'energy' ? s.country ?? s.trade ?? (onPrices(s) ? 'prices' : '') : '';
   // Saved and Near me are the two halves of Mine: switching between them is not a new page
   return [s.tab === 'nearby' ? 'mine' : s.tab, s.lens, list, country, s.id ?? '', s.company ?? '', s.about ? 'about' : '', s.report ? `report:${s.report}` : '', s.full ? 'full' : ''].join('|');
 }
@@ -73,6 +77,7 @@ export function paramsFromState(s: NavState): Record<string, string> {
   if (s.focus) p.focus = s.focus;
   if (s.lens === 'energy' && s.country) p.country = s.country;
   if (s.lens === 'energy' && s.trade) p.trade = s.trade;
+  if (onPrices(s)) p.prices = '1';
   if (s.lens === 'history' && s.year != null) p.year = String(s.year);
   // History and a country carry their lens in ?year= / ?country=
   if (s.lens !== 'oilgas' && s.lens !== 'history' && !(s.lens === 'energy' && s.country)) p.lens = s.lens;
@@ -97,6 +102,8 @@ export function stateFromParams(params: URLSearchParams, fallback: NavState): Na
   const tab = params.get('company') || t === 'companies' ? 'companies' : t === 'nearby' || t === 'more' || t === 'mine' ? t : 'explore';
   const w = params.get('where') ?? 'world';
   const year = params.get('year');
+  const country = params.get('country');
+  const trade = isTradeRegion(params.get('trade')) ? params.get('trade') : null;
   return {
     ...fallback,
     tab,
@@ -107,8 +114,9 @@ export function stateFromParams(params: URLSearchParams, fallback: NavState): Na
     company: params.get('company'),
     about: t === 'data',
     focus: params.get('focus'),
-    country: params.get('country'),
-    trade: isTradeRegion(params.get('trade')) ? params.get('trade') : null,
+    country,
+    trade,
+    prices: lens === 'energy' && !country && !trade && params.get('prices') === '1',
     year: year ? Number(year) : null,
     stats: /^[a-z]+$/.test(params.get('stats') ?? '') ? params.get('stats') : null,
     report: /^([A-Z]{2}|b:[a-z0-9-]+)$/.test(params.get('report') ?? '') ? params.get('report') : null,

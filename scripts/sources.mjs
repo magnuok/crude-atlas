@@ -138,6 +138,11 @@ const ALL = [
     script: './fetch-history.mjs', outputs: ['history.json'], staleAfterDays: 180,
     note: 'Uses the country outlines from the trade snapshot for label points – build trade first.',
   },
+  {
+    id: 'prices', label: 'Oil & gas prices 1859–today – World Bank / U.S. EIA / BLS', kind: 'global', group: 'world',
+    script: './fetch-prices.mjs', outputs: ['prices.json'], staleAfterDays: 70,
+    note: 'One price a year. The daily ones are live/prices.json (.github/workflows/prices.yml).',
+  },
 ];
 
 /** Enabled sources by id, in build order. @type {Record<string, Source>} */

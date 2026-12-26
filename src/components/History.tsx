@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type MutableRefObject } from 'react';
 import ListHead from './ListHead';
 import Charts from './Charts';
 import { HC_COLORS } from '../config/colors';
@@ -6,8 +6,9 @@ import { EVENT_KIND_COLORS, EVENT_KIND_LABELS, HISTORY_EVENTS } from '../config/
 import { FUEL_LABELS, fmtEnergy, rankProducers, twhToBcm, twhToMbd, worldValue } from '../lib/history';
 import { figuresYear } from '../lib/timelineCore.ts';
 import ByInput from './ByInput';
-import type { HistoryEvent, HistoryFile, HistoryFuel, HistoryState } from '../types';
+import type { HistoryEvent, HistoryFile, HistoryFuel, HistoryState, PricesFile } from '../types';
 import Tile from './Tile';
+import HistoryPrices, { PriceTile } from './HistoryPrices';
 
 interface Props {
   data: HistoryFile | null;
@@ -17,6 +18,10 @@ interface Props {
   event: HistoryEvent | null;
   onChange: (patch: Partial<HistoryState>) => void;
   onPickEvent: (id: string) => void;
+  /** one price a year; null: not loaded, or not published */
+  prices: PricesFile | null;
+  /** opened to read the prices */
+  pricesWanted: MutableRefObject<boolean>;
   /** open a field from one of the regional snapshots */
   onShowField: (id: string) => void;
 }
@@ -24,7 +29,7 @@ interface Props {
 const FUELS: HistoryFuel[] = ['oil', 'gas', 'total'];
 
 /** Sidebar panel of the History tab: story card, world totals and the largest producers of the selected year. */
-export default function History({ data, error, state, event, onChange, onPickEvent, onShowField }: Props) {
+export default function History({ data, error, state, event, onChange, onPickEvent, prices, pricesWanted, onShowField }: Props) {
   const { year, fuel } = state;
   /** the year of the production figures: the timeline can run on after the last ones */
   const figYear = figuresYear(year, data?.to ?? year);
@@ -70,6 +75,7 @@ export default function History({ data, error, state, event, onChange, onPickEve
         <Tile big text={world && world > 0 ? fmtEnergy(world, fuel).replace('≈ ', '') : '–'} label={`world ${FUEL_LABELS[fuel].toLowerCase()} production${approx ? ' (approx.)' : figYear < year ? ` in ${figYear}` : ''}`} />
         <Tile text={ranked[0] ? `${Math.round(ranked[0].share * 100)} %` : '–'} label={ranked[0] ? `${ranked[0].name}, largest producer` : 'no producer recorded'} color={fuel === 'gas' ? HC_COLORS.GAS : HC_COLORS.OIL} />
         <Tile text={String(producers || '–')} label="producing countries" />
+        {prices && <PriceTile prices={prices} fuel={fuel} year={year} />}
       </div>
 
       {event && (
@@ -125,6 +131,8 @@ export default function History({ data, error, state, event, onChange, onPickEve
           <span className="muted">million barrels (of oil equivalent) per day</span>
         </div>
       </div>
+
+      {prices && <HistoryPrices prices={prices} fuel={fuel} year={year} onYear={(y) => onChange({ year: y, eventId: null, playing: false })} wanted={pricesWanted} />}
 
       <ListHead title={`Largest producers in ${figYear}`} note="share of the world" />
       {ranked.length ? (

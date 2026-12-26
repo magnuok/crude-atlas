@@ -53,3 +53,11 @@ export function mergeNearby<T extends { kind: string; name: string; sub: string 
   }
   return kept.map(({ r, n }) => (n > 1 ? { ...r, sub: [r.sub, `${n} sites`].filter(Boolean).join(' · ') } : r));
 }
+
+const PRICE_WORDS = ['price', 'prices', 'oil price', 'oil prices', 'gas price', 'gas prices', 'lng price', 'lng prices', 'brent price', 'wti price', 'crude price', 'price of oil', 'price of gas', 'henry hub'];
+/** How well a search asks for the prices, as matchRank. Brent is a field too, and "gas" is in a thousand names: only the whole word, or the start of "gas price". */
+export function pricesMatch(s: string): number {
+  if (s === 'brent' || s === 'wti' || PRICE_WORDS.includes(s)) return 0;
+  const begun = s.length >= 4 && (/ \S/.test(s) || 'prices'.startsWith(s) || 'henry hub'.startsWith(s));
+  return begun && PRICE_WORDS.some((w) => w.startsWith(s)) ? 10 : -1;
+}

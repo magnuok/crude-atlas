@@ -56,6 +56,8 @@ interface Props {
   light: FlowLight;
   /** emissions from oil and gas per country; null while loading, 'missing' when not published yet */
   emissions: CountryEmissionsFile | null | 'missing';
+  /** the latest prices, on the world page */
+  priceRow?: ReactNode;
   /** opens them in the open country's report; absent when it has none */
   onEmissionsReport?: () => void;
 }
@@ -65,7 +67,7 @@ const FUEL_WORDS: Record<WorldFuel, string> = { oil: 'oil', gas: 'gas', total: '
 const inText = (e: { id: string; name: string }) => (/^(r:)?me$/.test(e.id) ? `the ${e.name}` : e.name);
 
 /** The page of the step that is open: a country, a region, or the world. */
-export default function Countries({ data, error, selected, onSelect, region, onRegion, onUp, world, onWorldChange, onShowWorld, dark, light, emissions, onEmissionsReport }: Props) {
+export default function Countries({ data, error, selected, onSelect, region, onRegion, onUp, world, onWorldChange, onShowWorld, dark, light, emissions, priceRow, onEmissionsReport }: Props) {
   const fuel = world.fuel;
   const [trade, setTrade] = useState<TradeFile | null>(null);
   useEffect(() => keepTrying(loadTrade, { done: setTrade, failed: (e) => console.error('Unable to load trade flows', e) }), []);
@@ -122,6 +124,7 @@ export default function Countries({ data, error, selected, onSelect, region, onR
       <div className="kicker">Who sells to whom</div>
       <h2>{top ? `${pct(top.share)} of the ${FUEL_WORDS[fuel]} traded between regions goes from ${inText(top.from)} to ${inText(top.to)}` : 'Who produces, who buys?'}</h2>
       {fuels}
+      {priceRow}
       {flows({ kind: 'world' })}
       <CountryRanking countries={data.countries} title="Countries" fuel={fuel} onSelect={onSelect} />
       <div className="world-card">

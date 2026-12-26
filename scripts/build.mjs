@@ -79,6 +79,7 @@ const GLOBAL_COUNTS = {
   'countries.geojson': (j) => ({ outlines: j.features?.length }),
   'trade.json': (j) => ({ nodes: j.nodes?.length, flows: j.flows?.length }),
   'history.json': (j) => ({ series: j.countries?.length, years: j.to && j.from ? j.to - j.from + 1 : undefined }),
+  'prices.json': (j) => ({ years: j.to && j.from ? j.to - j.from + 1 : undefined, oil: [...j.oil.us, ...j.oil.brent].filter((v) => v != null).length, gas: Object.values(j.gas).flat().filter((v) => v != null).length }),
 };
 const REGION_COUNTS = ['fields', 'producingFields', 'discoveries', 'facilities', 'pipelines', 'wellbores', 'licences'];
 

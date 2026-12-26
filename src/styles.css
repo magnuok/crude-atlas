@@ -36,6 +36,9 @@
   --accent: #f0a73a;
   --on-accent: #15181f;
   --hover: rgba(214, 203, 180, 0.1);
+  --price-us: #4a9eda; /* the gas markets; oil is green everywhere */
+  --price-europe: #e07b39;
+  --price-japan: #9370ee;
   --logo-drop: #f3ecdc;
   --logo-globe: #f0a73a;
   --logo-highlight: #171921;
@@ -54,6 +57,9 @@
   --accent: #b9731b;
   --on-accent: #fbf7ee;
   --hover: rgba(21, 24, 31, 0.06);
+  --price-us: #2a78d6;
+  --price-europe: #c2571a;
+  --price-japan: #7c5cd6;
   --logo-drop: #15181f;
   --logo-globe: #d9922a;
   --logo-highlight: #f3ecdc;
@@ -159,7 +165,16 @@ select:focus, input[type='search']:focus { border-color: var(--accent); }
 .chart-controls { display: flex; justify-content: space-between; margin-bottom: 4px; gap: 6px; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: var(--fs-tiny); margin: 4px 4px 0; }
 .chart-legend i { display: inline-block; width: 9px; height: 9px; border-radius: var(--r-mark); margin-right: 4px; vertical-align: -1px; }
+.chart-legend i.dashed { width: 14px; height: 0; border-top: 2px dashed var(--muted); border-radius: 0; vertical-align: 3px; }
 .chart-legend .muted { margin-left: auto; }
+/* the latest prices in Countries & trade: a row that opens their page */
+.price-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; width: 100%; margin: 10px 0 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card); color: var(--text); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
+.price-row:hover { border-color: var(--accent); }
+.price-row b { font-variant-numeric: tabular-nums; }
+.price-row .more-link { margin-left: auto; color: var(--accent); }
+.price-day { display: block; }
+.tiles.thirds { grid-template-columns: repeat(3, 1fr); }
+.price-key { display: inline-block; width: 9px; height: 9px; border-radius: var(--r-mark); margin-right: 5px; }
 .chart-note { margin: 4px 4px 2px; }
 .seg { display: inline-flex; background: var(--hover); border-radius: var(--r-card); padding: 2px; }
 .seg.full { display: flex; }
@@ -1237,6 +1252,8 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 /* room for two columns: the panel dragged wide, or a full page */
 .panel-wide .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
 .panel-wide .cols > div:last-child > :first-child { margin-top: 0; }
+.panel-wide .prices .cols { margin-top: 24px; }
+.panel-wide .prices .cols > div > :first-child { margin-top: 0; }
 .panel-full .sidebar { z-index: 30; width: auto; right: 0; padding-right: var(--safe-r); border-right: 0; box-shadow: none; transition: none; }
 .panel-full .panel-scroll > .panel-body, .panel-full .place-bar > * { width: 100%; max-width: 1104px; margin-inline: auto; }
 .panel-full .panel-body { padding: 24px 32px 48px; }
