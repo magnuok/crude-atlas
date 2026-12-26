@@ -26,7 +26,7 @@ import SiteCo2, { SiteCo2Full } from './SiteCo2';
 import { SITE_SOURCE, type Co2, type SiteEmission } from '../../shared/siteEmissionsCore.ts';
 import BackRow from './BackRow';
 import Tile from './Tile';
-import { oeRow, oeText } from '../../shared/placeCore.ts';
+import { oeRow, oeText, productionPeriod } from '../../shared/placeCore.ts';
 
 interface Props {
   /** label of the back button (the tab the detail was opened from) */
@@ -176,7 +176,7 @@ function FieldBody({ p, region, index, onPick, onPickCompany, wide }: { wide: bo
         extraCredit={source}
       />
       <div className="tiles">
-        <Tile big text={oe12 > 0 ? oeText(msm3ToKboed(oe12, 365)) : '–'} label={oe12 > 0 ? 'last 12 months' : 'production, last 12 months'} />
+        <Tile big text={oe12 > 0 ? oeText(msm3ToKboed(oe12, 365)) : '–'} label={oe12 > 0 ? productionPeriod(p).tile : 'production, last 12 months'} />
         <Tile text={fmt(p.remainingOe, 1)} label="MSm³ o.e. remaining" />
         <Tile text={fmt(p.recoverableOe, 1)} label="MSm³ o.e. recoverable" />
       </div>
@@ -392,7 +392,7 @@ function FedFrom({ from }: { from: FeedSource[] }) {
 function FedBy({ p, index, onPick }: { p: BaseProps; index: Props['index']; onPick: Props['onPick'] }) {
   const [all, setAll] = useState(false);
   const fields = (p.fedBy as string[]).map((id) => index.get(id)?.properties as BaseProps | undefined).filter((f): f is BaseProps => !!f);
-  const some = fields.some((f) => Number(f.oe12) > 0), dated = fields.some((f) => Number(f.oe12) > 0 && f.prodYear);
+  const some = fields.some((f) => Number(f.oe12) > 0), dated = fields.some((f) => Number(f.oe12) > 0 && f.prodBasis);
   if (!fields.length) return null;
   return (
     <>
@@ -401,7 +401,7 @@ function FedBy({ p, index, onPick }: { p: BaseProps; index: Props['index']; onPi
       <ul className="list wrap">
         {fields.slice(0, all ? undefined : FACILITIES_SHOWN).map((f) => (
           <li key={f.id} onClick={() => onPick(f.id)}>
-            <RowButton className="rank-name"><span className="rank-text">{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {oeRow(msm3ToKboed(Number(f.oe12), 365))}{f.prodYear ? ` in ${f.prodYear}` : ''}</span> : null}</span></RowButton>
+            <RowButton className="rank-name"><span className="rank-text">{niceName(f.name)}{Number(f.oe12) > 0 ? <span className="muted small"> · {oeRow(msm3ToKboed(Number(f.oe12), 365))}{productionPeriod(f).row}</span> : null}</span></RowButton>
           </li>
         ))}
       </ul>
