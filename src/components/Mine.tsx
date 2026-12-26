@@ -95,7 +95,7 @@ export default function Mine({ items, live, onOpen, onRemove }: { items: SavedIt
           </ul>
         </section>
       ))}
-      <p className="muted small">Saved on this device only. Production is the last 12 months; changes are since you saved it.</p>
+      <p className="muted small">Saved on this device only. Production is the last 12 months, or the latest estimate where none is reported; changes are since you saved it.</p>
     </div>
   );
 }

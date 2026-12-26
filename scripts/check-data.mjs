@@ -19,13 +19,13 @@
  */
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkIdle, checkParts, checkShares, splitCompanies, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
+import { checkBasis, checkCompanyCountries, checkCountries, checkDuplicates, checkFacilityCaps, checkOfficialWorld, checkRefineries, checkIdle, checkParts, checkShares, splitCompanies, checkWholes, checkWorld, countryTotals, duplicateCandidates, errorsIn, mboed, referenceTotals, report, wholeCandidates } from './checkCore.mjs';
 import { ISO3 } from '../shared/iso3166.mjs';
 import { missingOverlaps } from './overlaps.mjs';
 import { farFromNamesakes } from './fieldPositions.mjs';
 import { KEPT } from './gemPlaces.mjs';
 import { groupOf } from '../shared/companyGroups.ts';
-import { FIELD_EXTENT, officialProduction } from '../shared/placeCore.ts';
+import { FIELD_EXTENT, dataBasis, officialProduction } from '../shared/placeCore.ts';
 import { SOURCES } from './sources.mjs';
 
 const args = process.argv.slice(2);
@@ -92,7 +92,7 @@ const companyFiles = [];
 const perRegion = []; // a field and its parts are in the same region
 for (const region of index.regions) {
   const fields = await readJson(path.join(DATA, region, 'fields.geojson')).catch(() => null);
-  if (fields) perRegion.push(...checkParts(fields.features.map((f) => f.properties)), ...checkIdle(fields.features.map((f) => f.properties)));
+  if (fields) perRegion.push(...checkParts(fields.features.map((f) => f.properties)), ...checkIdle(fields.features.map((f) => f.properties)), ...checkBasis(region, fields.features.map((f) => f.properties), dataBasis([region], {}).kind));
   const file = await readJson(path.join(DATA, region, 'companies.json')).catch(() => null);
   if (file) companyFiles.push(...file.companies);
 }

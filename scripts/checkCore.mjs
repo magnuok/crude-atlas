@@ -244,6 +244,14 @@ export function checkParts(fields, { times = 2, minKboed = 30 } = {}) {
   });
 }
 
+/** Fields that are not what the app says of their region's figures (`kind`: placeCore dataBasis): a source came or went. */
+export function checkBasis(region, fields, kind) {
+  const producing = fields.filter((f) => Number(f.oe12) > 0);
+  const odd = kind === 'reported' ? producing.filter((f) => f.prodBasis) : kind === 'estimates' ? producing.filter((f) => !f.prodBasis) : [];
+  if (!odd.length) return [];
+  return [{ level: 'warning', code: 'basis', text: `${region}: ${odd.length} of ${producing.length} producing fields ${kind === 'reported' ? 'have an estimate' : 'have reported production'}, but the app calls the region “${kind}”: change REPORTED_REGIONS or MIXED_REGIONS in shared/placeCore.ts` }];
+}
+
 const WORDS = /\b(oil and gas|gas and condensate|oil|gas|condensate|asset|field|fields|project|concession|complex|development|area|block|unit|lng)\b/g;
 const normName = (n) => String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(WORDS, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const km = (a, b) => Math.hypot((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111;

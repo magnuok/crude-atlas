@@ -51,7 +51,9 @@ export type CompanyMetric = 'equity12' | 'operated12' | 'remainingNet';
 type Box = [number, number, number, number];
 
 /** Regions whose company numbers come from the authorities' own field and licence data (not GEM estimates). */
-export const REPORTED_REGIONS: string[] = ['no', 'uk', 'dk', 'br', 'gom'];
+export const REPORTED_REGIONS: string[] = ['no', 'uk', 'dk', 'br', 'gom', 'nfl'];
+/** GEM's regions where regulators report many fields' production; the data check (checkBasis) says when one is missing. */
+const MIXED_REGIONS = ['ca', 'mx', 'sa', 'us'];
 
 /** The rows of a place; the world is every row. */
 export function placeRows<T extends BrowseRow>(rows: T[], place: Place | null): T[] {
@@ -90,7 +92,7 @@ export function dataBasis(regionIds: string[], sources: Record<string, string>):
   if (reported.length && reported.length === ids.length) {
     return { kind: 'reported', text: `Reported data: ${[...new Set(reported.map((id) => sources[id] ?? id))].join(', ')}` };
   }
-  if (!reported.length) return { kind: 'estimates', text: 'Estimates (GEM) – not company-reported' };
+  if (!reported.length && !ids.some((id) => MIXED_REGIONS.includes(id))) return { kind: 'estimates', text: 'Estimates (GEM) – not company-reported' };
   return { kind: 'mixed', text: 'Reported where available, estimates elsewhere' };
 }
 
@@ -106,6 +108,13 @@ export function productionPeriod(p: Record<string, unknown>): { tile: string; ro
       : { tile: `capacity, ${p.prodYear}`, row: ' capacity', sentence: ` production capacity (${p.prodYear})` };
   }
   return { tile: 'last 12 months', row: '', sentence: ' over the last 12 months' };
+}
+
+/** The period behind a place's field numbers (dataBasis' kind): a short note, and in a sentence. */
+export function fieldPeriod(kind: 'reported' | 'estimates' | 'mixed'): { note: string; text: string } {
+  if (kind === 'reported') return { note: 'last 12 months', text: 'last 12 months of production' };
+  if (kind === 'estimates') return { note: 'latest estimates', text: 'the latest estimate of each field’s production' };
+  return { note: 'last 12 months or latest estimate', text: 'each field’s last 12 months of production, or its latest estimate' };
 }
 
 /**

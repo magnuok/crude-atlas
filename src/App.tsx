@@ -1457,6 +1457,7 @@ export default function App() {
                   note={!mobile ? 'below' : figuresOpen ? 'top' : 'closed'}
                   onAboutData={() => setAboutOpen(true)}
                   energy={placeEnergy}
+                  basisKind={placeData?.kind ?? 'mixed'}
                   check={place.where.startsWith('c:') ? '' : checkOf(placeFields)}
                   official={official ? { label: official.label, onOpen: () => setOverviewRegion(official.region) } : null}
                   onReport={place.where.startsWith('c:') ? () => openReport(place.where.slice(2)) : place.where.startsWith('b:') ? () => openReport(place.where) : undefined}
@@ -1492,7 +1493,8 @@ export default function App() {
           key={report ?? ''}
           kind={reportKey.kind}
           name={reportKey.kind === 'basin' ? basins?.basins.find((b) => b.id === reportKey.id)?.name ?? reportKey.id : countryName(reportKey.id)}
-          basis={reportBasis}
+          basis={reportBasis?.text ?? ''}
+          basisKind={reportBasis?.kind ?? 'mixed'}
           fields={browseFile === 'missing' ? 'missing' : reportFields}
           discoveries={reportDiscoveries}
           history={reportHistory}

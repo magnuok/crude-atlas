@@ -100,10 +100,25 @@ test('a platform, pipeline and a GEM field', () => {
   assert.match(buHasa.description, /650 kboe\/d production capacity \(2026\)\./);
 });
 
+test('a field’s area reads as people write it', () => {
+  const place = (area, country) => /^Producing field (.*?)\. /.exec(describeFeature(null, { kind: 'field', name: 'X', status: 'Producing', area, country }).description)?.[1];
+  assert.equal(place('Abu Dhabi', 'AE'), 'in Abu Dhabi, United Arab Emirates');
+  assert.equal(place('Alberta', 'CA'), 'in Alberta, Canada');
+  assert.equal(place('Gulf', 'PG'), 'in Gulf, Papua New Guinea', 'a province');
+  assert.equal(place('Norwegian sea', 'NO'), 'in the Norwegian Sea, Norway');
+  assert.equal(place('Central North Sea', 'UK'), 'in the Central North Sea, United Kingdom');
+  assert.equal(place('Gulf of America (federal offshore)', 'US'), 'in the Gulf of America (federal offshore), United States');
+  assert.equal(place('Jeanne d\'Arc Basin', 'CA'), 'in the Jeanne d\'Arc Basin, Canada');
+  assert.equal(place('Eastern', 'SA'), 'in the Eastern region, Saudi Arabia');
+  assert.equal(place('federal offshore', 'MX'), 'in federal waters, Mexico');
+  assert.equal(place('WoS', 'UK'), 'west of Shetland, United Kingdom');
+  assert.equal(place('LAND', 'UK'), 'onshore, United Kingdom');
+});
+
 test('company, country, basin and tanker', () => {
   const c = describeCompany(findSearchRow(search, 'equinor'));
   assert.equal(c.title, 'Equinor – oil & gas company');
-  assert.match(c.description, /^Equinor holds shares in 154 oil & gas fields, with equity production of 1\.9 Mboe\/d over the last 12 months\./);
+  assert.match(c.description, /^Equinor holds shares in 154 oil & gas fields, with equity production of 1\.9 Mboe\/d \(last 12 months or latest estimates\)\./);
   assert.equal(describeCountry('NO').title, 'Norway – oil & gas fields and infrastructure');
   assert.equal(describeCountry('UK', true).title, 'United Kingdom – oil & gas country report');
   const b = describeBasin({ id: 'permian', name: 'Permian Basin', kboed: 11474, fields: 440, top: ['Spraberry Trend', 'Wolfcamp', 'Bone Spring', 'X'], countries: ['US'] });

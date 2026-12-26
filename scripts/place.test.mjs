@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, companyPeriod, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText, oeText, oeRow } from '../shared/placeCore.ts';
+import { placeRows, areaCountries, placeLabel, dataBasis, reservesAvailable, companiesInPlace, companyPeriod, fieldPeriod, metricsFor, officialProduction, fieldCoverage, REPORTED_REGIONS, isWorldView, viewPlace, viewTotals, coverageText, countryRatios, deviatingCountries, deviationText, oilText, gasText, oeText, oeRow } from '../shared/placeCore.ts';
 
 const no = { id: 'n1', name: 'Troll', country: 'NO', basin: 'north-sea', region: 'no', lon: 3, lat: 60, oe12: 60 };
 const gb = { id: 'g1', name: 'Forties', country: 'GB', basin: 'north-sea', region: 'uk', lon: 1, lat: 57, oe12: 5 };
@@ -49,7 +49,14 @@ test('dataBasis tells reported data from estimates', () => {
   assert.deepEqual(dataBasis(['me'], sources), { kind: 'estimates', text: 'Estimates (GEM) – not company-reported' });
   assert.deepEqual(dataBasis(['no', 'me'], sources), { kind: 'mixed', text: 'Reported where available, estimates elsewhere' });
   assert.equal(dataBasis([], sources).kind, 'estimates');
-  assert.deepEqual(REPORTED_REGIONS, ['no', 'uk', 'dk', 'br', 'gom']);
+  assert.deepEqual(REPORTED_REGIONS, ['no', 'uk', 'dk', 'br', 'gom', 'nfl']);
+  for (const region of ['ca', 'mx', 'sa', 'us']) assert.equal(dataBasis([region], sources).kind, 'mixed', 'GEM’s fields with the regulators’ production')
+});
+
+test('the period behind a place’s field numbers', () => {
+  assert.deepEqual(fieldPeriod('reported'), { note: 'last 12 months', text: 'last 12 months of production' });
+  assert.deepEqual(fieldPeriod('estimates'), { note: 'latest estimates', text: 'the latest estimate of each field’s production' });
+  assert.deepEqual(fieldPeriod('mixed'), { note: 'last 12 months or latest estimate', text: 'each field’s last 12 months of production, or its latest estimate' });
 });
 
 test('companyPeriod: twelve months only where production is reported', () => {

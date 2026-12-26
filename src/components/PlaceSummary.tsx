@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { HC_COLORS, HC_FALLBACK } from '../config/colors';
 import { fmt, msm3ToKboed } from '../lib/format';
 import type { BrowseQuery, BrowseRow } from '../../shared/browseCore.ts';
-import { coverageText, gasText, oeRow, oeText as kboe, officialProduction, oilText, type Place } from '../../shared/placeCore.ts';
+import { coverageText, gasText, oeRow, fieldPeriod, oeText as kboe, officialProduction, oilText, type Place } from '../../shared/placeCore.ts';
 import type { CountryEnergy } from '../types';
 import { BrowseShortcuts } from './Browse';
 import { FullIcon } from './FullButton';
@@ -18,6 +18,8 @@ interface Props {
   worldTotal: number;
   /** official statistics (EIA) of the place – the world or a country – and of the world; null elsewhere */
   energy: { place: CountryEnergy | null; world: CountryEnergy | null; source: string } | null;
+  /** what the field numbers rest on (placeCore dataBasis) */
+  basisKind: Parameters<typeof fieldPeriod>[0];
   /** how the field numbers compare with official national figures, where they are far off (placeCore deviationText) */
   check?: string;
   /** the place's own statistics (a country or basin with its authority's data): opens Overview */
@@ -52,7 +54,7 @@ function ListCard({ title, means, all, onAll, children }: { title: string; means
 }
 
 /** Explore's start page: the chosen place in numbers, its largest fields and operators, and ways into the lists. */
-export default function PlaceSummary({ place, fields, worldTotal, energy, check, official, onReport, note, onAboutData, onPickField, onAllFields, onAllCompanies, onQuery, nearMe, banner }: Props) {
+export default function PlaceSummary({ place, fields, worldTotal, energy, basisKind, check, official, onReport, note, onAboutData, onPickField, onAllFields, onAllCompanies, onQuery, nearMe, banner }: Props) {
   const world = place.where === 'world';
   const rows = Array.isArray(fields) ? fields : [];
   const producing = rows.filter((f) => Number(f.oe12) > 0);
@@ -72,7 +74,7 @@ export default function PlaceSummary({ place, fields, worldTotal, energy, check,
       {check && ` ${check}`}
     </>
   ) : producing.length > 0 ? (
-    <>Sum of the fields in the data: last 12 months of production, in barrels of oil equivalent a day. No official total exists for {place.where === 'view' ? 'a map area' : 'a basin'}.{check && ` ${check}`}</>
+    <>Sum of the fields in the data: {fieldPeriod(basisKind).text}, in barrels of oil equivalent a day. No official total exists for {place.where === 'view' ? 'a map area' : 'a basin'}.{check && ` ${check}`}</>
   ) : null;
 
   return (
