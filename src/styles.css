@@ -156,6 +156,8 @@ button.tile { display: flex; flex-direction: column; color: var(--text); font: i
 button.tile:hover { border-color: var(--accent); }
 .tile-l b { color: var(--text); font-weight: 600; }
 .tile-go { color: var(--accent); }
+/* the phone's half-open panel has room for one row of tiles: the price stands in it, beside the production */
+@media (max-width: 800px) { .history-panel > .tiles > .tile:not(.big, button) { order: 1; } }
 @media (max-width: 360px) { .tile { padding: 8px; } .tile-l { font-size: var(--fs-tiny); } .report-actions .btn { padding-inline: 9px; } }
 
 .split-bar { display: flex; height: 8px; border-radius: var(--r-pill); overflow: hidden; gap: 2px; }
