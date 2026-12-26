@@ -6,8 +6,8 @@
  *         Brent from 1960 (World Bank Commodity Price Data, "Pink Sheet"): US prices were controlled in the 1970s and
  *         do not show what the world paid
  *   gas   US (Henry Hub) and Europe from 1960, LNG to Japan from 1977 (World Bank)
- *   CPI   U.S. Bureau of Labor Statistics from 1913 (through FRED); before it the estimates of the Minneapolis Fed
- *         (scripts/data/us-cpi-before-1913.json), scaled to meet the BLS in 1913
+ *   CPI   U.S. Bureau of Labor Statistics: from 1913 its index (through FRED); before it the estimates in its Handbook
+ *         of 1973 (scripts/data/us-cpi-before-1913.json), scaled to meet the index in 1913
  *
  * Output: public/data/prices.json. The last year day by day is scripts/fetch-live-prices.mjs.
  */

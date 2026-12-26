@@ -58,7 +58,7 @@ export default function HistoryPrices({ prices, fuel, year, onYear, wanted }: Pr
         Prices: <a href="https://www.worldbank.org/en/research/commodity-markets" target="_blank" rel="noreferrer">World Bank Commodity Price Data</a> (CC BY 4.0)
         {fuel !== 'gas' && <>, before {BRENT_FROM} <a href="https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&amp;s=F000000__3&amp;f=A" target="_blank" rel="noreferrer">U.S. EIA</a></>}.
         {' '}Inflation: <a href="https://fred.stlouisfed.org/series/CPIAUCNS" target="_blank" rel="noreferrer">U.S. Bureau of Labor Statistics</a>
-        {fuel !== 'gas' && <>, before 1913 <a href="https://www.minneapolisfed.org/about-us/monetary-policy/inflation-calculator/consumer-price-index-1800-" target="_blank" rel="noreferrer">Minneapolis Fed</a></>}.
+        {fuel !== 'gas' && <>, before 1913 from <a href="https://fraser.stlouisfed.org/title/handbook-labor-statistics-4025/handbook-labor-statistics-1973-499008" target="_blank" rel="noreferrer">its Handbook of 1973</a></>}.
       </p>
     </div>
   );

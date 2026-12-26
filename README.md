@@ -184,7 +184,7 @@ Hosting: Cloudflare Pages (app) and R2 at `data.crudeatlas.app` (data), deployed
 | Trade flows | Energy Institute Statistical Review of World Energy (reproduced with attribution) | oil inter-area movements (crude, products; Mt/yr), gas trade by pipeline and LNG (bcm/yr) | – |
 | Live tankers | [aisstream.io](https://aisstream.io) (terrestrial AIS worldwide, free API key) and/or [BarentsWatch](https://www.barentswatch.no/) live AIS (Norwegian Coastal Administration, Norwegian waters incl. the shelf) | positions every 30 min, 48 h tracks, calls at loading sites | tankers only (AIS types 80–89 + gas carriers), categorised by name, size and calls |
 | History timeline | Our World in Data (Etemad & Luciani 1900–1979 via The Shift Project, Energy Institute, U.S. EIA), CC BY 4.0; U.S. EIA 1859–1899 (public domain) | annual oil & gas production per country 1859–today incl. USSR/Czechoslovakia/Yugoslavia, TWh | storyline events curated in `src/config/historyEvents.ts` |
-| Oil and gas prices | U.S. EIA (daily Brent, WTI and Henry Hub through FRED; the US oil price 1859–1959), public domain; World Bank Commodity Price Data ("Pink Sheet"), CC BY 4.0; inflation: U.S. Bureau of Labor Statistics, before 1913 Minneapolis Fed | daily for a year, yearly 1859–today, $ per barrel and per MMBtu | – |
+| Oil and gas prices | U.S. EIA (daily Brent, WTI and Henry Hub through FRED; the US oil price 1859–1959), public domain; World Bank Commodity Price Data ("Pink Sheet"), CC BY 4.0; inflation: U.S. Bureau of Labor Statistics, public domain | daily for a year, yearly 1859–today, $ per barrel and per MMBtu | – |
 
 ## Run
 ```bash
@@ -423,7 +423,8 @@ docs/BRAND.md             brand guide: mark, colours (Ink / Paper), typography, 
   the [U.S. EIA](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=MCRFPUS1&f=A) (public domain).
 * Oil and gas prices: [World Bank Commodity Price Data](https://www.worldbank.org/en/research/commodity-markets) (CC BY 4.0;
   averaged to years and adjusted for inflation here), [U.S. EIA](https://www.eia.gov/) and [FRED](https://fred.stlouisfed.org/)
-  (public domain). Inflation: U.S. Bureau of Labor Statistics (public domain), before 1913 estimates of the Minneapolis Fed.
+  (public domain). Inflation: U.S. Bureau of Labor Statistics (public domain), before 1913 the estimates in its
+  [Handbook of Labor Statistics 1973](https://fraser.stlouisfed.org/title/handbook-labor-statistics-4025/handbook-labor-statistics-1973-499008).
 * Trade flows: [Energy Institute Statistical Review of World Energy](https://www.energyinst.org/statistical-review),
   © Energy Institute, reproduced with attribution. Country outlines: [Natural Earth](https://www.naturalearthdata.com/), public domain.
 * Photos: Wikimedia Commons – licence & author shown per image.

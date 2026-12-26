@@ -43,8 +43,7 @@ allow commercial use. Status as of December 2026 – ✅ fine, ⚠️ to clarify
 | U.S. EIA International Energy Statistics | country production/consumption (World energy, Countries) | public domain (U.S. government) | ✅ | credited in the panel and map credits |
 | World Bank Commodity Price Data ("Pink Sheet") | oil from 1960; gas in the US, Europe and Japan | CC BY 4.0 (World Bank Data Catalog, entry 0038238) | ✅ | keep the credit and the word that prices are adjusted for inflation (Prices page, History, "About the data") |
 | U.S. EIA prices, also through FRED | daily Brent, WTI and Henry Hub; the US oil price 1859–1959 | public domain, "citation requested" | ✅ | named as the source |
-| U.S. Bureau of Labor Statistics (CPI) | inflation from 1913 | public domain | ✅ | named as the source |
-| Federal Reserve Bank of Minneapolis, *Consumer Price Index, 1800–* | inflation before 1913 (1859–1913, 55 yearly figures) | no licence found on the page | ⚠️ | named as the source; ask the bank before charging |
+| U.S. Bureau of Labor Statistics: CPI, and *Handbook of Labor Statistics 1973* (Bulletin 1790, table 121) before 1913 | inflation | public domain (U.S. government); the same figures are in the Census Bureau's *Historical Statistics of the United States* (1975, series E 135), whose tables "may be reproduced at will" unless marked as copyright, which this one is not | ✅ | named as the source |
 | Our World in Data | history before 1980 (from 1980: U.S. EIA, public domain) | CC BY 4.0 for OWID's own work; third-party data keeps its original terms | ⚠️ | follows the EI answer; Etemad & Luciani via The Shift Project: check its terms too |
 
 Links to MarineTraffic / VesselFinder / Google Maps / Apple Maps are plain links (no data taken) – fine.
