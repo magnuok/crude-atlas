@@ -1298,6 +1298,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: inherit;
 /* --- Tablets, an open iPhone Duo ------------------------------------------------------------------------- */
 @media (min-width: 801px) and (pointer: coarse) {
   .quick-filters.lens-chips { padding: 5px 2px; }
+  .maplibregl-ctrl-group button { width: 44px; height: 44px; }
   /* as wide as the panel's own margin: nothing to read or press lies under it */
   .panel-resizer { width: 16px; }
 }
