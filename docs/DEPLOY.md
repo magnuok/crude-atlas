@@ -22,6 +22,9 @@ GitHub Actions ── monthly "Refresh data" ──▶ R2 bucket ◀── app (
   Two kinds are found by name instead (`scripts/basins.mjs`): an operator's unit inside the whole field, and a former
   operator's old estimate in a US state where GEM has newer figures for the same field (Louisiana, Pennsylvania,
   Wyoming). The check warns (`parts-over`) when a small field stands in the totals for parts producing far more.
+  **Fields that do not produce.** GEM keeps a last figure for fields it lists as mothballed, abandoned or not started; they
+  are shown and left out of the totals (`scripts/idleFields.mjs`). The check lists large recent ones nobody has looked up
+  (`idle-field`): add them to `PRODUCES` or `IDLE_REVIEWED` there.
 * **App**: built with `VITE_DATA_URL=<public bucket URL>` it contains no data (~2 MB) and reads
   `<VITE_DATA_URL>/current.json` at start-up. Without `VITE_DATA_URL` (local development, forks) it uses
   `public/data` if there is one (`npm run data:pull`), else the published data of crudeatlas.app.

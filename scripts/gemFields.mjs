@@ -303,15 +303,18 @@ export function addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYea
  */
 export function markSubunits(fieldFeatures, fieldInfo, fieldDocs, standalone = new Set()) {
   // points added from a regulator's wells (`standalone`) are neither parts nor wholes: GEM does not list them
-  const points = fieldFeatures
-    .filter((f) => f.properties.oe12 > 0 && !standalone.has(f.properties.id))
+  const all = fieldFeatures
+    .filter((f) => (f.properties.oe12 > 0 || f.properties.idleOe) && !standalone.has(f.properties.id))
     .map((f) => {
       const [lon, lat] = labelPoint(f.geometry);
-      const { id, name, oe12, prodYear, area, country, operator } = f.properties;
-      return { id, name, oe12, lon, lat, year: prodYear, area, country, operator };
+      const { id, name, oe12, prodYear, idleOe, idleYear, area, country, operator } = f.properties;
+      return { id, name, oe12: oe12 || idleOe, lon, lat, year: prodYear ?? idleYear, area, country, operator, idle: !(oe12 > 0) };
     });
+  const points = all.filter((p) => !p.idle), counted = new Set(points.map((p) => p.id));
   const parentOf = fieldParts(points);
-  const superseded = supersededIds(points);
+  // a field that does not produce (idleFields.mjs) is still a part, but never the whole a producing one is counted in
+  if (all.length > points.length) for (const [id, of] of fieldParts(all)) if (!counted.has(id) && counted.has(of) && !parentOf.has(of)) parentOf.set(id, of);
+  const superseded = supersededIds(all);
   const info = new Map(fieldInfo.map((x) => [x.id, x]));
   for (const f of fieldFeatures) {
     const parentId = parentOf.get(f.properties.id);
@@ -329,7 +332,7 @@ export function markSubunits(fieldFeatures, fieldInfo, fieldDocs, standalone = n
     doc.note = why
       ? `${doc.note} GEM lists this production twice: ${why}. Totals on the map count ${parent.name} only.`
       : old
-      ? `${doc.note} This is an operator's older estimate (${f.properties.prodYear}): GEM has figures from ${parent.prodYear} for the same field by operator, so totals on the map leave it out and count ${parent.name} and the field's other current units.`
+      ? `${doc.note} This is an operator's older estimate (${f.properties.prodYear ?? f.properties.idleYear}): GEM has figures from ${parent.prodYear} for the same field by operator, so totals on the map leave it out and count ${parent.name} and the field's other current units.`
       : `${doc.note} This unit is part of ${parent.name}, which GEM also lists with its own estimate – totals on the map count ${parent.name} only.`;
   }
   log(`sub-units: ${parentOf.size} producing units are parts of another field (${round([...parentOf.keys()].reduce((s, id) => s + info.get(id).oe12, 0), 1)} MSm³ o.e./y left out of totals)`);
