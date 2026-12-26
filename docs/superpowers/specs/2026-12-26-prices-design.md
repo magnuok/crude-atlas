@@ -28,7 +28,8 @@ For the daily prices: a licensed live feed (costs money, not needed), a TradingV
 every visitor), or **official prices with their dates and a link to live ones (chosen)**.
 
 ## History
-Below "World production". The Oil / Gas / Oil + gas switch decides which of the two parts show.
+A fourth tile at the top has the year's price in dollars of today, oil's or gas's (US) by the Oil / Gas / Oil + gas switch,
+and follows the timeline. The rest stands below "World production"; the switch decides which of the two parts show.
 - **Oil price in 2008**: two tiles, "$146 a barrel in 2025 dollars" and "$98 a barrel at the time". They follow the year.
 - **Oil graph**: both prices as lines, "at the time" dashed. A thin line at 1960 with "US price" and "Brent" on its sides.
 - **Gas graph**: US, Europe and Japan (LNG), from 1960, with a switch "In 2025 dollars / At the time". Six lines at once
@@ -39,12 +40,25 @@ Below "World production". The Oil / Gas / Oil + gas switch decides which of the 
   last full year.
 - A year without a price (oil before 1859, gas before 1960) says so.
 
+## Where it stands
+Looked at on the live site, computer and phone, before building.
+1. *A tab or map view of its own*: rejected. Every view changes the map and prices have no place on it; the phone's bar and
+   the row under the search box are full; prices say most beside the events and the trade.
+2. *Everything inside the two pages* (the first version of this design): the prices would have stood one and a half screens
+   down on a computer, on a phone more than five times the height of the half-open sheet. Rejected.
+3. ***A row near the top that opens a page, and a tile in History (chosen).*** One more click for all the prices, but the main
+   one is always in sight. A tab is worth another look if prices become what people open the app for (alerts, many oil types).
+
 ## Countries & trade
-On the world page only, after the flows and before the list of countries. It follows the page's fuel switch.
-- **What it costs now**: Brent and WTI, a graph of the last 12 months, and how Brent compares with a year before.
-- **Gas has no world price**: US, Europe and LNG to Japan side by side.
+- **A row under the fuel switch** on the world page: "Brent $93.05 · 22 Dec  Prices ›". It follows the switch: Gas shows US and
+  Europe, Oil + gas shows Brent and US gas.
+- **The Prices page** opens in the same panel, as a country does; "‹ World" leads back, and so do Esc and the browser's back.
+  The map keeps the trade flows. It shows oil and gas whatever the switch says:
+  - *What it costs now*: Brent and WTI, a graph of the last 12 months, and how Brent compares with a year before.
+  - *Gas has no world price*: US, Europe and LNG to Japan side by side.
+  - "Through history" opens History at the price graphs.
+- It has a link of its own (`?lens=energy&prices=1`), and the search finds it ("oil price", "Brent", "gas price").
 - Every price has its date or month, so nobody takes it for a live one. "Live prices ↗" opens a market site, a plain link.
-- "Through history" opens History at the price graphs.
 - Units: $ per barrel, and $ per MMBtu for gas, explained in the glossary.
 
 ## Data
@@ -55,8 +69,8 @@ On the world page only, after the flows and before the list of countries. It fol
   writes it beside the tanker positions, outside the versioned data.
 - **When a fetch fails** or a price is missing, not a number or outside a sensible range, the last good file stays, with
   its dates. One source failing does not hold back the others. Negative prices are valid: WTI was below zero in April 2020.
-- When the newest daily price is more than 14 days old the block says the prices are not up to date.
-- When a file cannot be loaded, that part is left out and the rest of the page works.
+- When the newest daily price is more than 14 days old the page says the prices are not up to date.
+- When a file cannot be loaded, the row, tile and graphs are left out and the rest of the page works; the Prices page says so.
 - The World Bank's file moves to a new address each year (found: the address of 2025 stopped at December 2025). The job
   looks the address up and fails visibly when the newest month is more than 70 days old.
 
