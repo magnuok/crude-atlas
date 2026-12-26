@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildYearly, checked, monthlyFileUrl, parseFred, parsePinkSheet } from './pricesCore.mjs';
+import { buildYearly, checked, livePriceProblems, mergeLive, monthlyFileUrl, parseFred, parsePinkSheet } from './pricesCore.mjs';
 
 const data = (name) => JSON.parse(readFileSync(new URL(`./data/${name}.json`, import.meta.url), 'utf8'));
 const near = (a, b, within, msg) => assert.ok(Math.abs(a - b) <= within, `${msg ?? ''} ${a} is not ${b} ± ${within}`);
@@ -118,4 +118,56 @@ test('February: a new year without any inflation figure takes the last one known
 test('a price without an inflation figure in between is an error, not a guess', () => {
   const i = input();
   assert.throws(() => buildYearly({ ...i, cpi: i.cpi.filter(([d]) => !d.startsWith('1974')) }), /1974/);
+});
+
+// ---- the last year, day by day --------------------------------------------------------------
+
+const NOW = Date.parse('2026-12-26T06:00:00Z');
+/** `n` days ending on `last` */
+const days = (last, n, v = 90) => Array.from({ length: n }, (_, i) => [new Date(Date.parse(last) - (n - 1 - i) * 864e5).toISOString().slice(0, 10), v]);
+const fresh = (extra = {}) => ({
+  daily: { brent: days('2026-12-22', 500), wti: days('2026-12-22', 500, 86), us: days('2026-12-22', 500, 2.7), ...extra.daily },
+  monthly: { us: year(2026, 2.94, 11), europe: [...year(2025, 11), ...year(2026, 28, 11)], japan: year(2026, 16.66, 11), ...extra.monthly },
+});
+
+test('live prices: some 13 months of days and 14 months are kept', () => {
+  const { file, problems } = mergeLive(null, fresh(), NOW);
+  assert.deepEqual(problems, []);
+  assert.equal(file.generatedAt, '2026-12-26T06:00:00.000Z');
+  assert.equal(file.daily.brent.length, 401);
+  assert.deepEqual(file.daily.brent.at(-1), ['2026-12-22', 90]);
+  assert.equal(file.monthly.europe.length, 14);
+  assert.deepEqual(file.monthly.europe.at(-1), ['2026-11', 28]);
+});
+
+test('live prices: a source that fails keeps its last prices, the others move on', () => {
+  const before = mergeLive(null, fresh(), NOW - 7 * 864e5).file;
+  const { file, problems } = mergeLive(before, fresh({ daily: { brent: new Error('HTTP 503'), wti: days('2026-12-25', 500, 88) } }), NOW);
+  assert.deepEqual(file.daily.brent, before.daily.brent);
+  assert.deepEqual(file.daily.wti.at(-1), ['2026-12-25', 88]);
+  assert.deepEqual(problems, ['daily brent: HTTP 503']);
+});
+
+test('live prices: older ones never replace newer ones', () => {
+  const before = mergeLive(null, fresh(), NOW).file;
+  const { file, problems } = mergeLive(before, fresh({ monthly: { europe: year(2025, 11) } }), NOW);
+  assert.deepEqual(file.monthly.europe, before.monthly.europe);
+  assert.match(problems[0], /monthly europe.*2025-12.*2026-11/);
+});
+
+test('live prices: one that never came is empty; none at all is an error', () => {
+  const { file } = mergeLive(null, fresh({ daily: { wti: new Error('x') } }), NOW);
+  assert.deepEqual(file.daily.wti, []);
+  const gone = new Error('offline');
+  assert.throws(() => mergeLive(null, { daily: { brent: gone, wti: gone, us: gone }, monthly: { us: gone, europe: gone, japan: gone } }, NOW), /offline/);
+});
+
+test('live prices: old ones are a problem – after 14 days, after 70 for monthly ones', () => {
+  const { file } = mergeLive(null, fresh(), NOW);
+  const at = (d) => livePriceProblems(file, Date.parse(`${d}T12:00:00Z`));
+  assert.deepEqual(at('2027-01-05'), []);
+  assert.equal(at('2027-01-06').length, 3); // 15 days after 22 December
+  const monthly = (d) => at(d).filter((p) => p.startsWith('monthly'));
+  assert.deepEqual(monthly('2027-02-08'), []); // 70 days after the end of November
+  assert.equal(monthly('2027-02-09').length, 3);
 });

@@ -1,0 +1,63 @@
+name: Oil and gas prices (daily)
+
+# Fetches the latest oil and gas prices (scripts/fetch-live-prices.mjs) and publishes live/prices.json to the R2 bucket,
+# where the app reads them. Outside the versioned data, like the tankers. The yearly prices since 1859 are a source of
+# data-refresh.yml.
+#
+# Setup: only the R2 variables and secrets of data-refresh.yml. Without them the job does nothing.
+# Schedule: the EIA publishes its daily prices in batches on weekday evenings (UTC), the World Bank early each month. Twice a
+# day, because GitHub leaves out scheduled runs now and then. Cost: under a minute a run, some 60 minutes a month.
+on:
+  schedule:
+    - cron: '23 5,22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$R2_BUCKET" ]; then
+            echo "::notice::No R2 bucket is configured – skipping"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cfg.outputs.skip != 'true'
+        uses: actions/checkout@v4
+      - if: steps.cfg.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.cfg.outputs.skip != 'true'
+        run: npm ci --ignore-scripts
+      # a source that fails keeps the prices of the run before
+      - if: steps.cfg.outputs.skip != 'true'
+        run: node scripts/r2.mjs pull-live prices
+      - name: Fetch the prices
+        id: fetch
+        if: steps.cfg.outputs.skip != 'true'
+        continue-on-error: true
+        run: node scripts/fetch-live-prices.mjs
+      # also when one source failed: the others have moved on
+      - if: steps.cfg.outputs.skip != 'true'
+        run: node scripts/r2.mjs push-live prices
+      - name: Say so when a source failed or stands still
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "::error::Some prices are not up to date – see the step \"Fetch the prices\""
+          exit 1

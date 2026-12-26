@@ -82,3 +82,48 @@ export function buildYearly({ usOil, cpiOld, cpi, pink }) {
   if (gap) throw new Error(`no inflation figure for ${gap}`);
   return out;
 }
+
+const KEEP = { daily: { days: 400 }, monthly: { rows: 14 } };
+const newest = (points) => points?.at(-1)?.[0] ?? '';
+
+/**
+ * The live file from what was fetched now (`fresh`: per kind and series the points, or the Error) and the file before
+ * it: what failed, or came older than what is there, keeps its last prices. `problems` says what that was.
+ */
+export function mergeLive(prev, fresh, now) {
+  const problems = [], errors = [];
+  const file = { generatedAt: new Date(now).toISOString() };
+  for (const [kind, series] of Object.entries(fresh)) {
+    file[kind] = {};
+    for (const [id, got] of Object.entries(series)) {
+      const had = prev?.[kind]?.[id] ?? [];
+      file[kind][id] = had;
+      if (got instanceof Error) {
+        errors.push(got);
+        problems.push(`${kind} ${id}: ${got.message}`);
+      } else if (newest(got) < newest(had)) problems.push(`${kind} ${id}: ends ${newest(got)}, before the ${newest(had)} there already`);
+      else {
+        const since = kind === 'daily' ? new Date(Date.parse(newest(got)) - KEEP.daily.days * 864e5).toISOString().slice(0, 10) : '';
+        file[kind][id] = kind === 'daily' ? got.filter(([d]) => d >= since) : got.slice(-KEEP.monthly.rows);
+      }
+    }
+  }
+  if (![file.daily, file.monthly].some((s) => Object.values(s).some((p) => p.length))) throw new Error(`no prices at all: ${errors[0]?.message}`);
+  return { file, problems };
+}
+
+/** What in the live file has not moved for too long: its source has stopped, or moved. */
+export function livePriceProblems(file, now) {
+  const out = [];
+  for (const [kind, limit] of [['daily', DAILY_OLD_DAYS], ['monthly', MONTHLY_OLD_DAYS]]) {
+    for (const [id, points] of Object.entries(file[kind])) {
+      const last = newest(points);
+      if (!last) continue;
+      // a month counts from its last day
+      const end = kind === 'daily' ? Date.parse(last) : Date.UTC(Number(last.slice(0, 4)), Number(last.slice(5, 7)), 0);
+      const age = Math.floor((now - end) / 864e5);
+      if (age > limit) out.push(`${kind} ${id}: the newest price is from ${last}, ${age} days ago`);
+    }
+  }
+  return out;
+}
