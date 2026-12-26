@@ -66,6 +66,7 @@ import {
 import { addBcField, addMine, addOilSandsScheme, addStateGroup, markSubunits, rollUpParts } from './gemFields.mjs';
 import { gemPipelines, gemPlatforms, matchers, NATIONAL_SOURCE_COUNTRIES } from './gemInfrastructure.mjs';
 import { crowdedPoints, placeField } from './gemPlaces.mjs';
+import { leftOut } from './idleFields.mjs';
 
 const THIS_YEAR = new Date().getUTCFullYear();
 const BBL_PER_SM3 = 6.2898;
@@ -118,16 +119,22 @@ async function buildRegion(regionId) {
   // North Dakota and New Mexico: the production per well reported to the state replaces GEM's estimates
   const st = REGION.id === 'us' ? await stateProduction(units) : null;
   // Venezuela: GEM's estimates from before the collapse scaled down to the EIA's production today
-  const cal = eiaCalibration(units, countryNames);
+  const nextId = idAllocator(units.map((f) => f.properties.ProjectID));
+  const idOf = new Map(); // unit → id, following GEM's names (overlaps.mjs, idleFields.mjs and links use them)
+  const seenProject = new Set(); // the areas feed and the points feed are disjoint (points only for units without an outline), but be safe
+  for (const { properties: p } of units) {
+    if (p.ProjectID && seenProject.has(p.ProjectID)) continue;
+    seenProject.add(p.ProjectID);
+    if (!aer?.replaced.has(p)) idOf.set(p, nextId(p.ProjectID, fieldName(p.PipelineName))); // replaced: an oil sands mine, added from the AER below
+  }
+  const isLeftOut = (p) => leftOut(`${REGION.id}-field-${idOf.get(p)}`, p.Status);
+  const cal = eiaCalibration(units.filter((f) => !isLeftOut(f.properties)), countryNames);
   // Alaska: GEM's gas for the North Slope is gross – nearly all of it is pumped back
   const ak = REGION.id === 'us' ? northSlopeGas(units) : null;
   const gogetReserves = loadGogetReserves();
   const reservesSource = `Global Energy Monitor (GOGET${gogetReserves.release ? `, ${gogetReserves.release}` : ''})`;
   const reservesOf = (unitId) => (unitId && gogetReserves.units[unitId]) || null;
   let withReserves = 0;
-  // the areas feed and the points feed are disjoint (points only for units without an outline), but be safe
-  const seenProject = new Set();
-  const nextId = idAllocator(units.map((f) => f.properties.ProjectID));
   const fieldFeatures = [];
   const fieldInfo = [];
   const prodById = new Map();
@@ -138,10 +145,7 @@ async function buildRegion(regionId) {
 
   for (const f of units) {
     const p = f.properties;
-    if (p.ProjectID && seenProject.has(p.ProjectID)) continue;
-    seenProject.add(p.ProjectID);
-    if (aer?.replaced.has(p)) continue; // an oil sands mine, added from the AER below
-
+    if (!idOf.has(p)) continue;
     const reported = aer?.insitu.get(p);
     const anhRep = anh?.reported.get(p);
     const rrcRep = rrc?.reported.get(p);
@@ -151,10 +155,10 @@ async function buildRegion(regionId) {
     const ptxRep = ptx?.reported.get(p);
     const stRep = st?.reported.get(p);
     if (reservesOf(p.ProjectID)) withReserves++;
-    // ids follow GEM's names (overlaps.mjs and links use them); an AER scheme is shown under its own name
+    // an AER scheme is shown under its own name, its id follows GEM's
     const gemName = fieldName(p.PipelineName);
     const name = reported?.scheme.name || (anhRep?.name && titleCase(anhRep.name)) || gemName;
-    const id = nextId(p.ProjectID, gemName);
+    const id = idOf.get(p);
 
     const oilYear = Number(p.ProdOilYear) || null, gasYear = Number(p.ProdGasYear) || null;
     const oilOk = p.ProdOil > 0 && oilYear && oilYear <= THIS_YEAR;
@@ -163,6 +167,7 @@ async function buildRegion(regionId) {
     let gasY = gasOk ? p.ProdGas / 1000 : 0; // million m³/y → GSm³/y
     let refYear = Math.max(oilOk ? oilYear : 0, gasOk ? gasYear : 0) || null;
     let monthly = [];
+    let idle = null; // the estimate of a field that does not produce: shown, not counted (idleFields.mjs)
     if (reported) {
       // GEM has no gas for the in-situ units: bitumen only
       oilY = reported.last12;
@@ -181,8 +186,15 @@ async function buildRegion(regionId) {
       const c = calOf(cal, p);
       if (c && oilOk && oilYear < c.staleBefore) oilY *= c.factor;
       if (gasOk && ak?.keys.has(p)) gasY *= ak.factor;
-      refYears.add(refYear);
+      if (isLeftOut(p)) idle = { oe: round(oilY + gasY, 4), year: refYear };
+      else refYears.add(refYear);
       for (let m = 1; m <= 12; m++) monthly.push({ y: refYear, m, oil: oilY / 12, gas: gasY / 12, ngl: null, cond: null, oe: (oilY + gasY) / 12, water: null });
+    }
+    const history = monthly, estimate = [oilY, gasY];
+    if (idle) {
+      oilY = gasY = 0;
+      refYear = null;
+      monthly = [];
     }
     prodById.set(id, monthly);
 
@@ -194,7 +206,7 @@ async function buildRegion(regionId) {
     if (reported || anyRep) reportedIds.add(`${REGION.id}-field-${id}`);
     const stopped = !refYear && anyRep ? stoppedStatus(anyRep) : null;
     const status = refYear ? 'Producing' : stopped ? stopped : /operat/i.test(p.Status) ? 'Producing' : /mothball|idle/i.test(p.Status) ? 'Production suspended' : /decommission|abandon|retired/i.test(p.Status) ? 'Shut down' : 'Unknown';
-    const hc = hcOf(p.FuelType, oilY, gasY);
+    const hc = hcOf(p.FuelType, ...estimate);
     const country = regionCountry(p.CountriesOrAreas);
     const place = placeField(`${REGION.id}-field-${id}`, f.geometry, crowded);
     const props = {
@@ -220,6 +232,7 @@ async function buildRegion(regionId) {
       oil12: round(oilY, 4),
       gas12: round(gasY, 4),
       prodYear: refYear,
+      ...(idle && { idleOe: idle.oe, idleYear: idle.year }),
       remainingOe: null,
       recoverableOe: null,
       url: p.Wiki || null,
@@ -246,8 +259,8 @@ async function buildRegion(regionId) {
         ? petrinexNote(ptxRep)
         : stRep
         ? stateNote(stRep)
-        : refYear
-        ? `Production is Global Energy Monitor's latest annual estimate (oil ${oilOk ? oilYear : '–'}, gas ${gasOk ? gasYear : '–'}) shown as a flat monthly profile – not reported monthly data.${calNote(calOf(cal, p), oilOk ? oilYear : null)}${gasOk && ak?.keys.has(p) ? alaskaGasNote(ak, p.ProdGas / 1000) : ''}`
+        : refYear || idle
+        ? `Production is Global Energy Monitor's latest annual estimate (oil ${oilOk ? oilYear : '–'}, gas ${gasOk ? gasYear : '–'}) shown as a flat monthly profile – not reported monthly data.${calNote(calOf(cal, p), oilOk ? oilYear : null)}${gasOk && ak?.keys.has(p) ? alaskaGasNote(ak, p.ProdGas / 1000) : ''}${idle ? ` GEM lists the field as ${p.Status}, not as operating: the estimate is shown here and left out of all totals.` : ''}`
         : 'No production estimate available from Global Energy Monitor for this unit.') + place.note,
       description: [],
       images: [],
@@ -257,7 +270,7 @@ async function buildRegion(regionId) {
       operators: operator ? [{ company: operator, from: null, to: null }] : [],
       statusHistory: p.Status && p.Status !== 'not found' ? [{ status: p.Status, from: null, to: null }] : [],
       investmentExpected: null,
-      production: compactProduction(monthly),
+      production: compactProduction(history),
     });
   }
   for (const m of aer?.mines ?? []) addMine(REGION, m, { fieldFeatures, fieldInfo, fieldDocs, refYears });

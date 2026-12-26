@@ -80,3 +80,12 @@ test('meeiFields spreads a company over its units', () => {
   // three months (31 + 28 + 31 days at January's rate) scaled to a year
   assert.ok(Math.abs(plan.reported.get(a).gas12 - (0.5 * (90 / 31) * 4)) < 1e-4);
 });
+
+test('a field that has not started gets nothing of its operator’s production', () => {
+  const unit = (name, idle) => ({ name, operator: 'BP PLC', hc: 'gas', oil: 0, gas: 0, idle });
+  const [cypre, ginger, kapok] = [unit('Cypre', false), unit('Ginger', true), unit('Kapok', false)];
+  const plan = meeiFields({ oil: [], gas: [{ company: 'BPTT', area: '', y: 2026, m: 1, mmscfd: 1000 }] }, [cypre, ginger, kapok]);
+  assert.equal(plan.reported.get(ginger).last12, 0);
+  assert.ok(plan.reported.get(cypre).last12 > 0);
+  assert.equal(plan.reported.get(cypre).last12, plan.reported.get(kapok).last12);
+});
