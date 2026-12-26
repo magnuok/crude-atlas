@@ -4,7 +4,7 @@
 
 The identity is called **Paper atlas**: cream paper, ink-black type and an amber accent, after a printed
 atlas. The app opens in **Ink**, which inverts the same three colours: cream type on warm near-black. The light
-theme, **Paper**, is a choice in the menu. The icon and the social preview stay on cream.
+theme, **Paper**, is a choice in the menu. The icon and the social preview are in Ink too.
 
 ## Mark
 
@@ -12,8 +12,8 @@ An oil drop in front of a globe graticule – *crude* and *atlas* in one shape.
 
 | File | Use |
 |---|---|
-| `public/icons/mark.svg` | Master artwork on a cream tile (square, 100×100 viewBox). Favicon. |
-| `public/icons/mark-transparent.svg` | Mark without tile – for placing on any background. |
+| `public/icons/mark.svg` | Master artwork on an Ink tile (square, 100×100 viewBox). Favicon. |
+| `public/icons/mark-transparent.svg` | Mark without tile, in the Paper colours – for light backgrounds. |
 | `public/icons/icon-192.png`, `icon-512.png` | PWA / Android icons. |
 | `public/icons/maskable-512.png` | Android adaptive icon – artwork kept inside the 80 % safe zone. |
 | `public/icons/apple-touch-icon.png` | iOS home-screen icon (180 px). |
@@ -31,12 +31,12 @@ Rules
 
 | Token | Hex | Role |
 |---|---|---|
-| Paper | `#f3ecdc` | Background, icon tile, drop on Ink |
+| Paper | `#f3ecdc` | Background on Paper, drop on Ink and in the icon |
 | Paper light | `#fbf7ee` | Panels, cards on Paper |
-| Ink | `#15181f` | Text, drop on Paper |
+| Ink | `#15181f` | Text and drop on Paper, icon tile |
 | Amber | `#d9922a` | Globe graticule, brand accent on Paper |
 | Amber deep | `#b9731b` | UI accent on Paper (links, active tabs, buttons) – darker for contrast on cream |
-| Amber bright | `#f0a73a` | UI accent and globe on Ink |
+| Amber bright | `#f0a73a` | UI accent and globe on Ink, globe in the icon |
 | Warm grey | `#6b665c` (Paper) / `#a39c8d` (Ink) | Secondary text |
 
 The CSS tokens live at the top of `src/styles.css` (`:root`, `.theme-light` = Paper, `.theme-dark` = Ink).
