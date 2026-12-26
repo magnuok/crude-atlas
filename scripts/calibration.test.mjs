@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calNote, calSummary, isScaled, partCal, scaleTo } from './calibration.mjs';
+import { EIA_CALIBRATED, calNote, calSummary, isScaled, partCal, scaleTo } from './calibration.mjs';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
 
@@ -40,6 +40,11 @@ test('the note says why, by how much and to what', () => {
   assert.match(calNote({ ...c, staleBefore: 2019 }, 2015), /not known; GEM's estimates from 2019 on are not scaled\.$/);
   assert.equal(calNote({ ...c, staleBefore: 2019 }, 2020), '');
   assert.equal(calNote(null, 2020), '');
+});
+
+test('every calibrated country has its code and a reason', () => {
+  for (const [country, c] of Object.entries(EIA_CALIBRATED)) assert.ok(/^[A-Z]{3}$/.test(c.iso3) && c.why.length > 20, country);
+  assert.equal(EIA_CALIBRATED.Algeria?.iso3, 'DZA');
 });
 
 test('the region’s note, with and without a year', () => {

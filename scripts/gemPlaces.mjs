@@ -23,6 +23,8 @@ export const PLACES = {
   'me-field-abu-al-bukhoosh': { at: [53.156, 25.496], note: 'The marker is at the field’s platforms, north-east of Das Island; Global Energy Monitor places it 120 km further south.', from: OGIM },
   // "about 200 km northwest of Onslow"; GEM has the project off the Kimberley, but its Nimblefoot field here
   'au-field-equus-gas': { at: [113.717, -20.181], note: `The marker is at Nimblefoot, one of the project’s fields, some 200 km north-west of Onslow; ${GEM_SAYS}`, from: 'https://www.offshore-technology.com/projects/equus-gas-project/' },
+  // GEM has it at 31.13, 8.11, among the Berkine fields
+  'af-field-hassi-messaoud-nord': { at: [6.05, 31.63], note: `The marker is in the northern part of the Hassi Messaoud field; ${GEM_SAYS}`, from: 'https://www.gem.wiki/Hassi_Messaoud_Nord_Oil_Field_(Algeria)' },
 
   ...atSites('gas flare that carries the field’s name', {
     // GEM calls these positions exact; a second sign speaks for the flare in each case
