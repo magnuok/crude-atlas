@@ -7,7 +7,7 @@ import {
   describeBasin, describeCompany, describeCountry, describeFeature, describeVessel, findLookupRecord, findSearchRow,
 } from './previewCore.mjs';
 import { iso3Of } from './iso3166.mjs';
-import { groupOf } from './companyGroups.ts';
+import { currentCompany, groupOf } from './companyGroups.ts';
 
 export const DEFAULT_DATA = 'https://data.crudeatlas.app';
 
@@ -99,6 +99,11 @@ export async function resolveTarget(target, { dataUrl, getText, withFields = fal
     if (name === 'search') main = text;
     row = findSearchRow(text, target.id);
     if (row) break;
+  }
+  if (!row && target.kind === 'company') {
+    // an old link: the company it is part of now
+    target = { ...target, id: currentCompany(target.id).id };
+    row = findSearchRow(main, target.id);
   }
   if (!row) return null;
   if (target.kind === 'company') {

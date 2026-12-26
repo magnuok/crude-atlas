@@ -6,6 +6,7 @@
  *
  * Findings: { level: 'error' | 'review' | 'warning' | 'known', code, country?, text }.
  */
+import { distinctive, groupOf } from '../shared/companyGroups.ts';
 import { iso3Of } from '../shared/iso3166.mjs';
 
 const SM3_TO_BBL = 6.2898;
@@ -157,6 +158,61 @@ export function checkShares(companies, { max = 101.5, fractions = 20 } = {}) {
   const ones = [...by].filter(([, t]) => t.share > 0.99 && t.share < 1.01);
   const wrong = ones.length >= fractions ? [{ level: 'error', code: 'shares-fraction', text: `${ones.length} fields whose owners’ shares add up to 1 % (${ones.slice(0, 3).map(([id]) => id).join(', ')} …): given as 0–1 instead of percent` }] : [];
   return wrong.concat([...by].filter(([, t]) => t.share > max).map(([id, t]) => ({ level: 'warning', code: 'shares-over', text: `${t.name} (${id}): its owners’ shares add up to ${Math.round(t.share)} %` })));
+}
+
+const kboedOf = (c) => Math.max(mboed(c.equity12 ?? 0), mboed(c.operated12 ?? 0)) * 1000;
+
+/**
+ * Companies (the groups of shared/companyGroups.ts) that may be one: an operator without a share of its own whose
+ * fields belong to one company (`owned` % of their production or more), and two names that begin with the same
+ * telling word. `operators`: field id → operator. `apart`: { id: why } looked at and left as they are.
+ */
+export function splitCompanies(companies, operators, { apart = {}, operatorKboed = 20, nameKboed = 5, owned = 95 } = {}) {
+  const groups = new Map();
+  const fields = new Map();
+  for (const c of companies) {
+    const g = groupOf(c.name);
+    if (!g.id) continue;
+    const t = groups.get(g.id) ?? { ...g, equity12: 0, operated12: 0 };
+    t.equity12 += c.equity12 ?? 0;
+    t.operated12 += c.operated12 ?? 0;
+    groups.set(g.id, t);
+    for (const f of c.fields ?? []) {
+      const x = fields.get(f.id) ?? { oe12: f.oe12, owners: [] };
+      x.owners.push([g.id, Number(f.share) || 0]);
+      fields.set(f.id, x);
+    }
+  }
+  const text = (g) => `${g.name} (${g.id}, ${Math.round(kboedOf(g))} kboe/d)`;
+  const finding = (t) => ({ level: 'warning', code: 'company-split', text: `${t} – add to NAMED in shared/companyGroups.ts, or to “apart” in scripts/data-check-baseline.json` });
+  const operated = new Map();
+  for (const [id, name] of operators) {
+    const op = name && groups.get(groupOf(name).id);
+    const f = fields.get(id);
+    if (!op || !f || op.equity12 > 0 || op.id in apart) continue;
+    const t = operated.get(op.id) ?? { oe: 0, by: new Map() };
+    t.oe += f.oe12;
+    for (const [o, share] of f.owners) t.by.set(o, (t.by.get(o) ?? 0) + (f.oe12 * share) / 100);
+    operated.set(op.id, t);
+  }
+  const out = [];
+  const units = new Set();
+  for (const [id, t] of [...operated].sort((a, b) => b[1].oe - a[1].oe)) {
+    const [owner, oe] = [...t.by].sort((a, b) => b[1] - a[1])[0] ?? [];
+    const share = Math.round((100 * (oe ?? 0)) / t.oe);
+    if (!(share >= owned) || kboedOf(groups.get(id)) < operatorKboed) continue;
+    units.add(id);
+    out.push(finding(`${text(groups.get(id))} owns nothing, and ${share} % of what it operates belongs to ${text(groups.get(owner))}`));
+  }
+  const byWord = new Map();
+  for (const g of [...groups.values()].sort((a, b) => kboedOf(b) - kboedOf(a))) {
+    const word = g.name.toLowerCase().replace(/^pt /, '').split(/[\s,(]+/)[0];
+    if (kboedOf(g) < nameKboed || g.id in apart || units.has(g.id) || word.length < 3 || !distinctive(word)) continue;
+    const first = byWord.get(word);
+    if (first) out.push(finding(`${text(first)} and ${text(g)} share a name`));
+    else byWord.set(word, g);
+  }
+  return out;
 }
 
 const WORDS = /\b(oil and gas|gas and condensate|oil|gas|condensate|asset|field|fields|project|concession|complex|development|area|block|unit|lng)\b/g;

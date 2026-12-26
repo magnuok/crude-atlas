@@ -2,6 +2,7 @@
  * "Mine": what the user has saved – fields and other infrastructure, companies, countries, tankers and spots on
  * the map. Kept on the device (localStorage); this is the plain logic, the hook is in mine.ts.
  */
+import { currentCompany } from '../../shared/companyGroups.ts';
 
 export type SavedKind = 'feature' | 'company' | 'country' | 'vessel' | 'place';
 
@@ -57,13 +58,17 @@ export function parseMine(raw: string | null): SavedItem[] {
   for (const x of data) {
     if (out.length >= MINE_MAX) break;
     if (!x || typeof x !== 'object' || !MINE_KINDS.includes(x.kind) || !str(x.id) || !str(x.name)) continue;
-    const key = `${x.kind}:${x.id}`;
+    // a company that is part of another one now (Coterra → Devon): that one, its old figure would not compare
+    const now = x.kind === 'company' ? currentCompany(x.id) : null;
+    const moved = now && now.id !== x.id;
+    const [id, name] = moved ? [now.id, now.name] : [x.id, x.name];
+    const key = `${x.kind}:${id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const item: SavedItem = { kind: x.kind, id: x.id, name: x.name, added: num(x.added) ? x.added : 0 };
-    for (const k of ['sub', 'fk', 'region', 'country'] as const) if (str(x[k])) item[k] = x[k];
+    const item: SavedItem = { kind: x.kind, id, name, added: num(x.added) ? x.added : 0 };
+    for (const k of ['sub', 'fk', 'region', 'country'] as const) if (str(x[k]) && !(moved && k === 'sub')) item[k] = x[k];
     if (Array.isArray(x.bbox) && x.bbox.length === 4 && x.bbox.every(num)) item.bbox = x.bbox;
-    if (num(x.snap)) item.snap = x.snap;
+    if (num(x.snap) && !moved) item.snap = x.snap;
     out.push(item);
   }
   return out;

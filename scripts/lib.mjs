@@ -6,6 +6,7 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isOperator } from '../shared/companyGroups.ts';
 
 export const makeLog = (tag) => (...a) => console.log(`[${tag}]`, ...a);
 
@@ -324,7 +325,7 @@ export function buildCompanies(fields, { cutoff, note }) {
       const share = (l.share ?? 0) / 100;
       c.equity12 += f.oe12 * share;
       c.remainingNet += (f.remainingOe ?? 0) * share;
-      c.fields.push({ id: f.id, name: f.name, share: round(l.share, 3), operator: f.operator === l.company, oe12: f.oe12, hc: f.hc });
+      c.fields.push({ id: f.id, name: f.name, share: round(l.share, 3), operator: isOperator(l.company, f.operator, f.licensees.map((x) => x.company)), oe12: f.oe12, hc: f.hc });
       for (const [y, v] of yearlyField) c.yearly.set(y, (c.yearly.get(y) ?? 0) + v * share);
     }
     if (f.operator) co(f.operator).operated12 += f.oe12;

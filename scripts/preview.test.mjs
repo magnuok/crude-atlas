@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resolveTarget } from '../shared/previewData.mjs';
 import {
   cacheKey, isPreviewBot, previewTarget, findSearchRow, findLookupRecord, describeFeature, describeCompany,
   describeCountry, describeBasin, describeVessel, metaTags, niceName, kboed,
@@ -144,4 +145,17 @@ test('cacheKey: one entry per shared thing and version, whatever else the addres
   assert.equal(key('id=ais-257123000.0'), key('id=ais-257123000'));
   // a feature's id cannot smuggle in a version of its own
   assert.notEqual(key('id=a%26v%3D7'), key('id=a'));
+});
+
+test('an old link to a company that is part of another one now shows that one', async () => {
+  const files = {
+    'https://d/current.json': JSON.stringify({ base: '/v1/', version: 'v1' }),
+    'https://d/v1/tiles/lookup/search.json': JSON.stringify([['devon', 'Devon Energy', 'company', 'us', [-103, 31, -96, 36], '', '9 fields', 50]]),
+    'https://d/v1/tiles/lookup/search-more.json': '[]',
+  };
+  const getText = async (u) => files[u] ?? files[u.replace(/([^:])\/\//g, '$1/')] ?? Promise.reject(new Error(u));
+  const get = (id) => resolveTarget({ kind: 'company', id }, { dataUrl: 'https://d/', getText });
+  assert.match(JSON.stringify((await get('devon')).d), /Devon Energy/);
+  assert.match(JSON.stringify((await get('coterra-energy')).d), /Devon Energy/);
+  assert.equal(await get('no-such-company'), null);
 });

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeCompanies } from '../src/app/mergeCompanies.ts';
+import { buildCompanies } from './lib.mjs';
+import { isOperator } from '../shared/companyGroups.ts';
 
 const company = (name, over = {}) => ({ id: name, name, short: name, equity12: 0, operated12: 0, remainingNet: 0, operatedFields: 0, fields: [], yearly: [], ...over });
 const file = (companies, over = {}) => ({ cutoff: '2025-12', note: 'n', companies, ...over });
@@ -32,4 +34,14 @@ test('a share that is not known stays so; one known part counts', () => {
   assert.equal(share(null, null), null);
   assert.equal(share(null, 30), 30);
   assert.equal(share(20, 30), 50);
+});
+
+test('a field its owner’s unit operates counts as operated by the owner', () => {
+  const field = { id: 'f', name: 'F', hc: 'OIL', oe12: 4, operator: 'RN-Yuganskneftegaz', licensees: [{ company: 'Rosneft PJSC', share: 100 }], monthly: [] };
+  const { companies } = mergeCompanies([buildCompanies([field], { cutoff: '2025', note: '' })]);
+  assert.deepEqual(companies.map((c) => [c.name, c.equity12, c.operated12, c.operatedFields]), [['Rosneft', 4, 4, 1]]);
+  // the licensees' list: the one named as operator, else the one it belongs to
+  assert.deepEqual(['Rosneft PJSC', 'LUKOIL PJSC'].map((c) => isOperator(c, field.operator, ['Rosneft PJSC', 'LUKOIL PJSC'])), [true, false]);
+  assert.deepEqual(['Equinor Energy AS', 'Equinor ASA'].map((c) => isOperator(c, 'Equinor Energy AS', ['Equinor Energy AS', 'Equinor ASA'])), [true, false]);
+  assert.equal(isOperator('X', null, ['X']), false);
 });

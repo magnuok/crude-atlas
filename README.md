@@ -238,7 +238,10 @@ the facilities and pipelines it operates or that serve its fields – or everyth
 the rest of the map is dimmed to a backdrop and only the focus keeps its labels; *Explore* counts only the focus (a
 company's fields at its equity share). Company names from the different sources are merged into groups
 (`shared/companyGroups.ts`: "Equinor Energy AS", "Equinor UK Limited", "Statoil ASA" → Equinor; a hand-made list for
-the ~50 largest, legal suffixes stripped for the rest; `node --test scripts/companyGroups.test.mjs`). The tiles carry
+the larger ones, with their operating companies and those merged into them; for the rest the name without legal suffixes and
+words for a unit or a country, "Talos Energy Offshore LLC" → Talos Energy; `node --test scripts/companyGroups.test.mjs`). The
+data check lists new names that look like one company (`company-split`): the same telling word, or an operator whose fields
+all belong to one owner. Add those to the list, or to `apart` in `scripts/data-check-baseline.json`. The tiles carry
 `opg` (operator group) and, for facilities, `fid` (the field they serve) for this. Links: `?company=equinor`, `?focus=NO`.
 Zoomed out, a **density** heatmap (production per 0.25° cell, plus a weaker share for active platforms & plants, log-scaled)
 shows where the oil and gas come from and where the hidden detail is; it fades out by zoom 7 and can be switched off under *Layers*. Measured with an iPhone profile: whole world at start

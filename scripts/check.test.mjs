@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
+import { mboed, twhToMboed, countryTotals, referenceTotals, checkCountries, checkWorld, checkOfficialWorld, checkRefineries, checkFacilityCaps, checkCompanyCountries, checkShares, splitCompanies, duplicateCandidates, checkDuplicates, wholeCandidates, checkWholes, errorsIn, failedSources, report, snapshotProblems } from './checkCore.mjs';
 
 const row = (id, name, country, oe12, lon = 10, lat = 60, region = 'cis') => ({ id, name, country, oe12, lon, lat, region });
 const eia = (code, name, oilTwh, gasTwh) => ({ code, name, oilProductionTwh: oilTwh, gasProductionTwh: gasTwh, oilProductionYear: 2024, gasProductionYear: 2024 });
@@ -229,4 +229,20 @@ test('the monthly refresh lists the problems also when no source failed as a who
   const step = yml.slice(yml.indexOf('- name: Report failed sources'));
   assert.match(step, /build\.mjs --failures/);
   assert.doesNotMatch(/if: (.*)/.exec(step)[1], /outputs\.failed/);
+});
+
+test('one company under two names: by the name, and by who owns the fields it operates', () => {
+  const co = (name, equity12, operated12 = 0, fields = []) => ({ name, equity12, operated12, fields });
+  const f = (id, share) => ({ id, share, oe12: 5 });
+  const operators = new Map([['f1', 'Zed Drilling'], ['f2', 'Zed Drilling'], ['f3', 'Joint Company']]);
+  const companies = [
+    co('Newco Energy Inc', 6, 0, [f('f1', 100), f('f2', 95), f('f3', 50)]), co('Newco Resources LLC', 2), co('Newco Petroleum', 0.001),
+    co('Zed Drilling', 0, 10), co('Joint Company', 0, 5), co('Other', 2.5, 0, [f('f3', 50)]),
+    co('National Oil Corp', 9), co('National Gas Holding', 9),
+  ];
+  const found = splitCompanies(companies, operators);
+  assert.deepEqual(found.map((x) => x.level), ['warning', 'warning']);
+  assert.match(found[0].text, /Zed Drilling.*98 %.*Newco Energy/);
+  assert.match(found[1].text, /Newco Energy \(newco-energy, 103 kboe\/d\) and Newco Resources \(newco-resources, 34 kboe\/d\)/);
+  assert.deepEqual(splitCompanies(companies, operators, { apart: { 'newco-resources': 'its own company', 'zed-drilling': 'a contractor' } }), [], 'looked at');
 });
