@@ -18,6 +18,7 @@ import { wellFields } from './statewells.mjs';
 import { ndicProduction } from './ndic.mjs';
 import { gotechProduction, nmFieldKey } from './gotech.mjs';
 import { alaskaGasPlan } from './alaskaGas.mjs';
+import { EIA_CALIBRATED, scaleTo } from './calibration.mjs';
 import { log, why } from './gemFeeds.mjs';
 import { fieldName, splitCountries } from './gemText.mjs';
 
@@ -175,39 +176,21 @@ function eiaTotals(iso3) {
   return null;
 }
 
-/**
- * Countries whose GEM oil estimates are mostly from before a collapse in production, with no field data to replace
- * them: the estimates older than `staleBefore` are scaled down (never up) so that the country's fields add up to the
- * EIA's crude oil production today; newer estimates are kept. Gas is left as GEM has it.
- */
-const EIA_CALIBRATED = {
-  Venezuela: { iso3: 'VEN', staleBefore: 2019, why: 'from before the collapse of Venezuela\'s production after 2015' },
-  Libya: { iso3: 'LBY', staleBefore: 2021, why: 'from before the end of Libya\'s outages of 2011–2020' },
-  'South Sudan': { iso3: 'SSD', staleBefore: 2024, why: 'from before the 2013 war or the rupture of the export pipeline through Sudan in 2024' },
-  Yemen: { iso3: 'YEM', staleBefore: 2015, why: 'from before the war that has stopped most of Yemen\'s production since 2015' },
-};
-
 export const calOf = (cal, p) => (cal && p.CountriesOrAreas ? cal.get(p.CountriesOrAreas) ?? null : null);
 
-/** country → { factor, staleBefore, why, year, crudeKbd } for the EIA_CALIBRATED countries in the region (single-country units only). */
-export function eiaCalibration(units, countryNames) {
+/**
+ * country → { factor, staleBefore, why, year, crudeKbd } for the EIA_CALIBRATED countries in the region (single-country
+ * units only). `oilOf` gives a unit's oil estimate as calibration.mjs wants it, in MSm³ a year, or null.
+ */
+export function eiaCalibration(units, countryNames, oilOf) {
   const out = new Map();
   for (const [country, c] of Object.entries(EIA_CALIBRATED)) {
     if (!countryNames.includes(country)) continue;
     const eia = eiaTotals(c.iso3);
     if (!eia) { log(`WARNING ${country}: no EIA total – GEM's estimates kept`); continue; }
-    let stale = 0, recent = 0;
-    const seen = new Set();
-    for (const { properties: p } of units) {
-      if (p.CountriesOrAreas !== country || (p.ProjectID && seen.has(p.ProjectID))) continue;
-      seen.add(p.ProjectID);
-      const y = Number(p.ProdOilYear) || 0;
-      if (!(p.ProdOil > 0) || !y || y > THIS_YEAR) continue;
-      if (y < c.staleBefore) stale += p.ProdOil / BBL_PER_SM3; else recent += p.ProdOil / BBL_PER_SM3;
-    }
-    const factor = stale > 0 ? Math.min(1, Math.max(0, (eia.oil - recent) / stale)) : 1;
+    const { factor, scaled, kept } = scaleTo(units.filter((f) => f.properties.CountriesOrAreas === country).map((f) => oilOf(f.properties)).filter(Boolean), eia.oil, c);
     const kbd = (v) => Math.round((v * 1e6 * BBL_PER_SM3) / 365 / 1000);
-    log(`${country}: GEM oil estimates from before ${c.staleBefore} (${kbd(stale)} kb/d) scaled by ${round(factor, 3)} – with the newer ones (${kbd(recent)} kb/d) the fields add up to the EIA's ${Math.round(eia.crudeKbd)} kb/d crude (${eia.year})`);
+    log(`${country}: GEM oil estimates${c.staleBefore ? ` from before ${c.staleBefore}` : ''} (${kbd(scaled)} kb/d) scaled by ${round(factor, 3)} – with the ${c.staleBefore ? 'newer' : 'published'} ones (${kbd(kept)} kb/d) the fields add up to the EIA's ${Math.round(eia.crudeKbd)} kb/d crude (${eia.year})`);
     out.set(country, { ...c, factor: round(factor, 4), year: eia.year, crudeKbd: Math.round(eia.crudeKbd) });
   }
   return out.size ? out : null;
@@ -229,11 +212,6 @@ export function northSlopeGas(units) {
   if (plan) log(`Alaska: the North Slope's gas (${round(plan.slope, 1)} bcm/y gross, ${plan.keys.size} fields) scaled by ${round(plan.factor, 3)} – with Cook Inlet (${round(plan.south, 1)} bcm) the state adds up to the EIA's marketed production`);
   else log('WARNING Alaska: no gas on the North Slope to scale – GEM\'s estimates kept');
   return plan;
-}
-
-export function calNote(c, oilYear) {
-  if (!c || !oilYear || oilYear >= c.staleBefore) return '';
-  return ` The oil estimate is ${c.why} and is scaled by ${c.factor} here, so that the country's fields add up to its crude oil production in ${c.year} as the EIA reports it (${c.crudeKbd} kb/d) – the field's own figure today is not known; GEM's estimates from ${c.staleBefore} on are not scaled.`;
 }
 
 /** Angola: the country's production spread over its blocks as the EITI reports them (eitiFields) – null without the EITI database. */
