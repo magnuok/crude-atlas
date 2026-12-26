@@ -4,7 +4,7 @@
 
 The identity is called **Paper atlas**: cream paper, ink-black type and an amber accent, after a printed
 atlas. The app opens in **Ink**, which inverts the same three colours: cream type on warm near-black. The light
-theme, **Paper**, is a choice in the menu. The icon and the social preview are in Ink too.
+theme, **Paper**, is a choice in the menu. The icon, the social preview and the pictures of shared places (`shared/ogCore.mjs`) are in Ink too.
 
 ## Mark
 

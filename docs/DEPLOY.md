@@ -192,7 +192,7 @@ get the page untouched. It reads the published data (`DATA_URL` as a Pages envir
 `npx wrangler pages dev dist` after `npm run build`. GitHub Pages has no functions: there links get the generic card.
 
 The picture of a preview is `functions/share-image.js` (`/share-image?id=…&v=<data version>`): a 1200 × 630 PNG
-of the place on the map – CARTO's vector background map (the app's), our fields, pipelines, platforms and bubbles,
+of the place on the map – CARTO's vector background map (the app's, in the dark colours of Ink), our fields, pipelines, platforms and bubbles,
 the shared thing highlighted – with a card that names it (drawing in `shared/ogCore.mjs`, made into a PNG by
 resvg/WebAssembly, font Inter from `public/share/`). Each picture is cached a week per place and
 data version (`cacheKey` in `shared/previewCore.mjs`; other parameters in the address change nothing). Anything that cannot be drawn redirects to the generic `/og.png`. **A picture takes ~0.2–0.3 s of CPU.** On
