@@ -34,7 +34,7 @@ export const OWN_CREDITS: Record<string, Credit[]> = {
     { name: 'World Bank Commodity Price Data (Pink Sheet)', url: 'https://www.worldbank.org/en/research/commodity-markets', licence: 'CC BY 4.0' },
     { name: 'U.S. Energy Information Administration', url: 'https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=F000000__3&f=A', licence: 'public domain' },
     { name: 'U.S. Bureau of Labor Statistics, consumer prices (via FRED)', url: 'https://fred.stlouisfed.org/series/CPIAUCNS', licence: 'public domain' },
-    { name: 'Federal Reserve Bank of Minneapolis, consumer prices before 1913', url: 'https://www.minneapolisfed.org/about-us/monetary-policy/inflation-calculator/consumer-price-index-1800-' },
+    { name: 'U.S. Bureau of Labor Statistics, Handbook of Labor Statistics 1973 (consumer prices before 1913)', url: 'https://fraser.stlouisfed.org/title/handbook-labor-statistics-4025/handbook-labor-statistics-1973-499008', licence: 'public domain' },
   ],
   history: [EIA, { name: 'Our World in Data', url: 'https://ourworldindata.org/energy', licence: 'CC BY 4.0' }],
 };

@@ -26,7 +26,7 @@ interface Props {
   onShowField: (id: string) => void;
 }
 
-const FUELS: HistoryFuel[] = ['oil', 'gas', 'total'];
+const FUELS: HistoryFuel[] = ['total', 'oil', 'gas'];
 
 /** Sidebar panel of the History tab: story card, world totals and the largest producers of the selected year. */
 export default function History({ data, error, state, event, onChange, onPickEvent, prices, pricesWanted, onShowField }: Props) {

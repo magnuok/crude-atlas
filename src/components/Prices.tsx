@@ -7,7 +7,7 @@ import Tile from './Tile';
 import { GAS_MARKETS } from './priceMarkets';
 import { HC_COLORS } from '../config/colors';
 import { hint } from '../lib/glossary.ts';
-import { GAS_FROM, OIL_GRAPH_FROM, changeText, dateText, dayRows, gasRatios, latest, notUpToDate, rowPrices, usGas, usdExact, yearBefore } from '../lib/pricesCore.ts';
+import { GAS_FROM, OIL_GRAPH_FROM, changeText, dateText, dayRows, dollarTicks, gasMonths, latest, notUpToDate, rowPrices, usGas, usdExact, yearBefore } from '../lib/pricesCore.ts';
 import type { LivePrices, WorldFuel } from '../types';
 
 /** A market site with the prices of this minute, for those who need them: a plain link, nothing is loaded from it. */
@@ -51,7 +51,6 @@ export default function Prices({ live, onBack, onHistory }: Props) {
   const brent = latest(live.daily.brent), wti = latest(live.daily.wti), before = yearBefore(live.daily.brent);
   const change = brent && before && changeText(brent.value, before.value);
   const gas = { us: usGas(live), europe: latest(live.monthly.europe), japan: latest(live.monthly.japan) };
-  const ratio = gasRatios(live);
   return (
     <div className="panel-body prices">
       <BackRow label="World" onBack={onBack} />
@@ -69,17 +68,14 @@ export default function Prices({ live, onBack, onHistory }: Props) {
           <YearOfOil live={live} />
         </div>
         <div>
-          <ListHead title="Gas has no world price" note={<span {...hint('mmbtu')}>$ per MMBtu</span>} action={`Since ${GAS_FROM} ›`} onAction={() => onHistory('gas')} />
+          <ListHead title="Gas" note={<span {...hint('mmbtu')}>$ per MMBtu</span>} action={`Since ${GAS_FROM} ›`} onAction={() => onHistory('gas')} />
           <div className="tiles thirds">
             {GAS_MARKETS.map((m) => {
               const p = gas[m.id];
-              return <Tile key={m.id} text={p ? usdExact(p.value) : '–'} label={<>{m.name}<Day of={p} /></>} />;
+              return <Tile key={m.id} text={p ? usdExact(p.value) : '–'} label={<><i className="price-key" style={{ background: m.color }} />{m.name}<Day of={p} /></>} />;
             })}
           </div>
-          <p className="small">
-            {ratio && <>In {monthName(ratio.month)} gas cost {times(ratio.europe)} as much in Europe as in the US, and {times(ratio.japan)} as much in Japan. </>}
-            Gas is dear to move, by pipeline or cooled down on ships (LNG), so each market has a price of its own.
-          </p>
+          <YearOfGas live={live} />
         </div>
       </div>
       <p className="source small muted">
@@ -93,14 +89,51 @@ export default function Prices({ live, onBack, onHistory }: Props) {
 /** A tile's price is from this day or month, on a line of its own. */
 const Day = ({ of }: { of: { date: string } | null | undefined }) => (of ? <span className="price-day">{dateText(of.date)}</span> : null);
 const LiveLink = () => <a href={LIVE_URL} target="_blank" rel="noreferrer">Live prices ↗</a>;
-const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
-const times = (n: number) => (Math.round(n) === n || n >= 10 ? `${Math.round(n)} times` : `${n.toFixed(1)} times`);
 
 /** Brent and WTI, day by day over twelve months. */
 function YearOfOil({ live }: { live: LivePrices }) {
   const rows = useMemo(() => dayRows(live), [live]);
+  return (
+    <YearGraph
+      rows={rows}
+      lines={[{ id: 'brent', name: 'Brent', color: HC_COLORS.OIL }, { id: 'wti', name: 'WTI', color: 'var(--muted)', thin: true }]}
+      unit="a barrel" caption="Brent and WTI over the last twelve months, dollars a barrel" note="the last 12 months"
+      when={(t) => dateIn(t, { day: 'numeric', month: 'short', year: 'numeric' })}
+    />
+  );
+}
+
+/** Gas in the three markets, month by month over twelve months. */
+function YearOfGas({ live }: { live: LivePrices }) {
+  const rows = useMemo(() => gasMonths(live), [live]);
+  return (
+    <YearGraph
+      rows={rows} lines={GAS_MARKETS} fromZero
+      unit="per MMBtu" caption="Gas in the US, Europe and Japan over the last twelve months, dollars per million Btu" note="monthly averages"
+      when={(t) => dateIn(t, { month: 'long', year: 'numeric' })}
+    />
+  );
+}
+
+const dateIn = (t: number, parts: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString('en-GB', { ...parts, timeZone: 'UTC' });
+
+interface GraphLine<K extends string> { id: K; name: string; color: string; thin?: boolean }
+interface YearGraphProps<K extends string> {
+  rows: ({ t: number } & Partial<Record<K, number>>)[];
+  /** the first one is drawn on top */
+  lines: readonly GraphLine<K>[];
+  unit: string;
+  caption: string;
+  note: string;
+  /** a point's day or month in words */
+  when: (t: number) => string;
+  fromZero?: boolean;
+}
+
+/** Prices over a year, one line each. */
+function YearGraph<K extends string>({ rows, lines, unit, caption, note, when, fromZero }: YearGraphProps<K>) {
   /** every other month, on its first day */
-  const ticks = useMemo(() => {
+  const months = useMemo(() => {
     const out: number[] = [];
     if (!rows.length) return out;
     const from = new Date(rows[0].t), to = rows[rows.length - 1].t;
@@ -111,9 +144,8 @@ function YearOfOil({ live }: { live: LivePrices }) {
     }
   }, [rows]);
   if (rows.length < 2) return null;
-  const has = { brent: rows.some((r) => r.brent != null), wti: rows.some((r) => r.wti != null) };
-  const month = (t: number) => new Date(t).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
-  const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const shown = lines.filter((l) => rows.some((r) => r[l.id] != null));
+  const dollars = fromZero ? dollarTicks(rows.flatMap((r) => shown.map((l) => r[l.id] ?? 0))) : undefined;
   return (
     <div className="chart">
       <div aria-hidden>
@@ -122,30 +154,26 @@ function YearOfOil({ live }: { live: LivePrices }) {
             <ResponsiveContainer width="100%" height={HEIGHT}>
               <LineChart data={rows} margin={{ top: 6, right: 6, left: -10, bottom: 0 }}>
                 <CartesianGrid stroke="var(--grid)" vertical={false} />
-                <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} ticks={ticks} tickFormatter={month} tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} interval={0} />
-                <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `$${v}`} />
+                <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} ticks={months} tickFormatter={(t: number) => dateIn(t, { month: 'short' })} tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} interval={0} />
+                <YAxis domain={dollars ? [0, dollars.at(-1)!] : ['auto', 'auto']} ticks={dollars} tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `$${v}`} />
                 <Tooltip
                   contentStyle={{ background: 'var(--panel-solid)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
                   labelStyle={{ color: 'var(--text)', fontWeight: 600 }}
                   itemStyle={{ color: 'var(--text)' }}
-                  labelFormatter={day}
-                  formatter={(v: number, name: string) => [`${usdExact(v)} a barrel`, name]}
+                  labelFormatter={when}
+                  itemSorter={(i) => lines.findIndex((l) => l.id === i.dataKey)}
+                  formatter={(v: number, name: string) => [`${usdExact(v)} ${unit}`, name]}
                 />
-                {has.wti && <Line key="wti" type="linear" dataKey="wti" name="WTI" stroke="var(--muted)" strokeWidth={1.5} dot={false} connectNulls isAnimationActive={false} />}
-                {has.brent && <Line key="brent" type="linear" dataKey="brent" name="Brent" stroke={HC_COLORS.OIL} strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />}
+                {[...shown].reverse().map((l) => <Line key={l.id} type="linear" dataKey={l.id} name={l.name} stroke={l.color} strokeWidth={l.thin ? 1.5 : 2} dot={false} connectNulls isAnimationActive={false} />)}
               </LineChart>
             </ResponsiveContainer>
           )}
         </Charts>
       </div>
-      <ChartTable
-        caption="Brent and WTI over the last twelve months, dollars a barrel"
-        rows={rows.map((r) => [day(r.t), [r.brent != null && `Brent ${usdExact(r.brent)}`, r.wti != null && `WTI ${usdExact(r.wti)}`].filter(Boolean).join(', ')])}
-      />
+      <ChartTable caption={caption} rows={rows.map((r) => [when(r.t), shown.flatMap((l) => (r[l.id] == null ? [] : [`${l.name} ${usdExact(r[l.id]!)}`])).join(', ')])} />
       <div className="chart-legend">
-        {has.brent && <span><i style={{ background: HC_COLORS.OIL }} />Brent</span>}
-        {has.wti && <span><i style={{ background: 'var(--muted)' }} />WTI</span>}
-        <span className="muted">the last 12 months</span>
+        {shown.map((l) => <span key={l.id}><i style={{ background: l.color }} />{l.name}</span>)}
+        <span className="muted">{note}</span>
       </div>
     </div>
   );

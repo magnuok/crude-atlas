@@ -25,7 +25,7 @@ export function useTimeline({ historyOn, wanted, startYear, setFlyTo, onPlay }: 
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [hist, setHist] = useState<HistoryState>(() => ({
     year: startYear || OPENING_YEAR,
-    fuel: 'oil',
+    fuel: 'total',
     eventId: null,
     playing: false,
     speed: 2,

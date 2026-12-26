@@ -110,6 +110,22 @@ export function dayRows(live: LivePrices): DayRow[] {
   return [...rows.values()].sort((a, b) => a.t - b.t);
 }
 
+export interface GasMonth { t: number; date: string; us?: number; europe?: number; japan?: number }
+/** Gas in the three markets, month by month, from the newest month back to the same one a year before. */
+export function gasMonths(live: LivePrices): GasMonth[] {
+  const markets = ['us', 'europe', 'japan'] as const;
+  const end = markets.map((m) => latest(live.monthly[m])?.date).filter((d) => d != null).sort().at(-1);
+  if (!end) return [];
+  const from = `${Number(end.slice(0, 4)) - 1}${end.slice(4)}`;
+  const rows = new Map<string, GasMonth>();
+  for (const m of markets) {
+    for (const [date, v] of live.monthly[m]) {
+      if (date >= from) rows.set(date, { ...(rows.get(date) ?? { t: Date.parse(`${date}-01`), date }), [m]: v });
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.t - b.t);
+}
+
 /** US gas: the day's price, or the month's while there is none. */
 export const usGas = (live: LivePrices): DatedPrice | null => latest(live.daily.us) ?? latest(live.monthly.us);
 
@@ -123,13 +139,4 @@ export function rowPrices(live: LivePrices, fuel: WorldFuel): (DatedPrice & { na
 export function notUpToDate(live: LivePrices, now = Date.now()): boolean {
   const last = Object.values(live.daily).map((p) => latest(p)?.date ?? '').sort().at(-1);
   return !last || Math.floor((now - Date.parse(last)) / DAY) > OLD_DAYS;
-}
-
-/** How many times as much gas costs in Europe and Japan as in the US, in the newest month all three have. */
-export function gasRatios(live: LivePrices): { month: string; europe: number; japan: number } | null {
-  const { us, europe, japan } = live.monthly;
-  const of = (points: PricePoint[], month: string) => points.find(([m]) => m === month)?.[1];
-  const month = us.map(([m]) => m).reverse().find((m) => of(europe, m) != null && of(japan, m) != null);
-  const base = month && of(us, month);
-  return base && base > 0 ? { month, europe: of(europe, month)! / base, japan: of(japan, month)! / base } : null;
 }
