@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { safeAreas } from './safeArea.ts';
 import { axisOf } from './swipeCore.ts';
 import { ORDER, afterDrag, createSpeed, isDrag, tapped, type Snap } from './sheetCore.ts';
 
@@ -8,17 +9,6 @@ export type { Snap };
 const HEADS = '.detail-head, .place-bar';
 /** ms in which a click belongs to the tap that was already answered */
 const SAME_TAP = 400;
-
-/** Reads the iOS safe-area insets (notch / home indicator) once per resize. */
-function safeAreas(): { top: number; bottom: number } {
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
-  document.body.appendChild(probe);
-  const cs = getComputedStyle(probe);
-  const out = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
-  probe.remove();
-  return out;
-}
 
 function heights(): Record<Snap, number> {
   const vh = window.innerHeight;
