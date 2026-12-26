@@ -9,10 +9,15 @@
  * latest EITI year gives, and each block's share over the GEM units in the block in proportion to GEM's
  * estimates – the block totals follow the EITI, the split inside a block is an approximation.
  *
- * Only Angola so far: its EITI reports give every producing block (Bloco 0, 14, 15, 15/06, 17 …), and GEM lists
+ * Angola: its EITI reports give every producing block (Bloco 0, 14, 15, 15/06, 17 …), and GEM lists
  * both the blocks and the fields inside them, so its estimates count most of the country twice.
  *
- * Usage (from fetch-gem.mjs): eitiProduction('Angola', { log }) → eitiFields(prod, units, totals)
+ * Iraq: its EITI reports give every field of the federal government (not Kurdistan's), and GEM's estimates come to a
+ * fifth more than the country produces, with single ones far off. Each field gets the oil of the latest year it is
+ * reported for, as it is (reportedFields). The gas is not used: 75 bcm a year is several times what Iraq produces.
+ *
+ * Usage (from gemReports.mjs): eitiProduction('Angola', { log }) → eitiFields(prod, units, totals);
+ * eitiProduction('Iraq', { log }) → reportedFields('Iraq', rows)
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -178,6 +183,68 @@ export function eitiFields({ country = 'Angola', year, blocks }, units, totals =
   }
   for (const [k, b] of blocks) if (!members.has(k)) unmatched.push({ block: k, name: b.name, oil: r6(b.oil * fOil), gas: r6(b.gas * fGas) });
   return { reported, blocks: outBlocks, unmatched, year, to, scaled: !!totals, factor: { oil: r6(fOil), gas: r6(fGas) } };
+}
+
+/** Countries reported per field: { country: { project name in the EITI's rows (lower case): the atlas's field id } } –
+ * a field's name can differ from year to year, and several areas of one field add up. A new country starts here. */
+export const FIELDS = {
+  iraq: {
+    rumaila: 'me-field-rumaila', zubair: 'me-field-zubair', majnoon: 'me-field-majnoon', halfaya: 'me-field-halfaya',
+    'west qurna 1': 'me-field-qurna-west-1', 'west qurna (phase 1)': 'me-field-qurna-west-1',
+    'west qurna 2': 'me-field-qurna-west-2', 'west qurna (phase 2)': 'me-field-qurna-west-2',
+    missan: 'me-field-missan', 'not disaggregated (missan fields (bazerkan, abu ghraib and faqaqa))': 'me-field-missan',
+    garraf: 'me-field-al-gharaf', ahdeb: 'me-field-ahdab', badra: 'me-field-badra', siba: 'me-field-siba',
+    faihaa: 'me-field-faihaa', 'block 9 (al fayhaa)': 'me-field-faihaa', qiyarah: 'me-field-qaiyarah', qaiyarah: 'me-field-qaiyarah',
+    'e.baghdad': 'me-field-east-baghdad', 'east baghdad (south part)': 'me-field-east-baghdad', 'east baghdad - al rashidiya': 'me-field-east-baghdad',
+    'kirkuk oil field': 'me-field-kirkuk', 'bai hassan oil field': 'me-field-bai-hassan', 'jambur oil field': 'me-field-jambur', 'khabbaz oil field': 'me-field-khabbaz',
+    'nasiriya oil field': 'me-field-nasiriyah', 'bin omar oil field': 'me-field-nahr-bin-umar', 'luhais oil field': 'me-field-luhais',
+    'artawi oil field': 'me-field-ratawi', 'tuba oil field': 'me-field-tuba', 'amara oil field': 'me-field-amara',
+    'ajil/himrin oil field': 'me-field-ajeel', 'subba oil field': 'me-field-subba', 'noor oil field': 'me-field-noor',
+  },
+};
+
+/** Fields whose newer estimate by GEM is kept, as another source gives about the same. */
+const EIA_IRAQ = 'https://www.eia.gov/international/content/analysis/countries_long/Iraq/Iraq_2025.pdf';
+export const KEPT_ESTIMATES = {
+  'me-field-ratawi': { why: 'the EIA has about 60,000 barrels a day in 2024, 9,000 were reported for 2020', url: EIA_IRAQ },
+  'me-field-faihaa': { why: 'the EIA has a capacity of 80,000 barrels a day on its way to 130,000, 44,000 were reported for 2021', url: EIA_IRAQ },
+  'me-field-nahr-bin-umar': { why: 'Basra Oil Company has 50,000 barrels a day, 18,000 were reported for 2020', url: 'https://jpt.spe.org/iraq-discovers-mega-oil-field-near-baghdad' },
+};
+
+/**
+ * A country's rows → the oil of its fields in the latest year each is reported for, as it is:
+ *   fields     field id → { country, year, kbd (1000 barrels a day), oil (MSm³ a year) }; none for a field that stood
+ *              still that year (below 1000 barrels a day) or is in KEPT_ESTIMATES
+ *   unmatched  projects with production that FIELDS does not know
+ */
+export function reportedFields(country, rows) {
+  const ids = FIELDS[country.toLowerCase()] ?? {};
+  const latest = new Map(), unmatched = new Set();
+  for (const r of rows) {
+    if (!/crude oil/i.test(r.commodity_name ?? '') || String(r.production_unit ?? '').toLowerCase() !== 'barrels') continue;
+    const id = ids[String(r.project_name ?? '').trim().toLowerCase()];
+    if (!id) {
+      if (r.production_volume > 0) unmatched.add(r.project_name);
+      continue;
+    }
+    const f = latest.get(id);
+    if (!f || r.year > f.year) latest.set(id, { year: r.year, barrels: r.production_volume });
+    else if (r.year === f.year) f.barrels += r.production_volume;
+  }
+  const fields = new Map();
+  for (const [id, { year, barrels }] of latest) {
+    const kbd = barrels / (year % 4 ? 365 : 366) / 1000;
+    if (kbd >= 1 && !KEPT_ESTIMATES[id]) fields.set(id, { country, year, kbd, oil: r6(barrels / BBL_PER_SM3 / 1e6) });
+  }
+  return { fields, unmatched: [...unmatched] };
+}
+
+/** The note of a field with a figure from reportedFields; `gem`: GEM's estimates { oil: year, oilKbd, gas: year } (none: null). */
+export function reportedNote(f, gem) {
+  const barrels = (kbd) => `${(kbd >= 1 ? Math.round(kbd) * 1000 : Math.round(kbd * 1000)).toLocaleString('en-US')} barrels a day`;
+  const notUsed = gem.oil ? ` Global Energy Monitor's estimate for ${gem.oil}, ${barrels(gem.oilKbd)}, is not used.` : '';
+  const gas = gem.gas ? ` Gas is Global Energy Monitor's latest annual estimate (${gem.gas}).` : ' There is no gas estimate.';
+  return `Oil is the production ${f.country} reported to the EITI (Extractive Industries Transparency Initiative) for ${f.year}, ${barrels(f.kbd)}, shown as a flat monthly profile.${notUsed}${gas}`;
 }
 
 // `node scripts/eiti.mjs --snapshot [Country]`: read the database and write its rows to scripts/data/eiti

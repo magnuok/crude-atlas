@@ -29,6 +29,7 @@ export const PUBLISHED = {
 /** GEM's estimates (by their year) that cannot be the field's. */
 export const WRONG = {
   'asia-field-tapis-eor': { oilYear: 2018, why: 'its 300,000 barrels a day is the figure quoted for the crude oil grade Tapis, and would empty the field’s remaining reserves in about ten weeks; the project was expected to give up to 35,000' },
+  'me-field-fakkah': { oilYear: 2026, why: 'its 270,000 barrels a day would be more than Iraq reports for the whole Missan project, of which it is one of three fields' },
   'me-field-south-pars': { oilYear: 2025, gasYear: 2026, why: 'the gas is a record winter day’s 725 million m³ taken for the whole year, and the condensate (800,000 barrels a day) is more than the plants deliver' },
 };
 
